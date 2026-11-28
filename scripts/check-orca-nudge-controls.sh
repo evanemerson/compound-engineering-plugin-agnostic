@@ -47,14 +47,20 @@
 # match before the block runs) must be text no mutant edits. Otherwise the
 # mutant goes red because the block is no longer found, the control reads
 # "killed", and the behaviour it mutated was never run. `output []` on every
-# case of a leg is the sign. Instances: three in PR #116 (HEALTHBLOCK's call
-# line, RULE2BLOCK's quote and `|| true`), and the BLOCK leg's heredoc regex,
-# which `block-unquoted-delimiter` edited until L56 (both its kills were "no
-# block to run"; now the field case kills it by what the block does). The
-# check defines each leg's needle and heredoc regex once (its SELECTORS) and
-# reports them in CEPA_NUDGE_CHECK_LEGS=select mode. Every SKILL_MUTANTS and
-# SKILLH_MUTANTS entry must leave every leg selecting the block the unmutated
-# SKILL.md gives; planted needle and gate edits prove that control goes red.
+# case of a leg is the sign. Instances: PR #116's HEALTHBLOCK call line and
+# RULE2BLOCK's quote and `|| true`; the BLOCK leg's heredoc regex, which
+# `block-unquoted-delimiter` edited until L56 (its kills were "no block to
+# run"; now the field case kills it by what the block does); and RULE2BLOCK's
+# all-or-nothing fill, which left `<cli>` unfilled in every case when
+# `rule2-no-confirm-line` dropped one field line (review of #157). The shard
+# memory/tasks.d/2026-11-27-docs-matrix-shard-flip-and-block-select-rules.md
+# keeps the probe. The check defines each leg's needle and heredoc regex once
+# (its SELECTORS) and reports them in CEPA_NUDGE_CHECK_LEGS=select mode. Every
+# SKILL_MUTANTS and SKILLH_MUTANTS entry must leave every leg selecting the
+# block the unmutated SKILL.md gives; planted needle, gate and second-block
+# edits prove that control goes red. A fill (placeholder replacement) is
+# per field, so a dropped field changes only the cases that need it; the
+# select mode does not model fills, so keep each one per field by reading.
 # A new leg that runs a SKILL.md block adds its needle to the check's
 # SELECTORS and its name to SEL_LEGS here. Limit: only SKILL.md mutants are
 # checked; check-orca-detection-controls.sh's rule 6 block is not.
@@ -880,7 +886,9 @@ SKILLH_MUTANTS = [
      {'RULE2BLOCK heredoc holds the cli, run and confirm field lines', 'RULE2BLOCK shell text in the run line runs nothing'}),
     ('rule2-no-script-check', 'if [ -z "${CEPA_ROOT:-}" ] || [ ! -f "$CEPA_ROOT/scripts/orca-rebind.sh" ]; then',
      'if [ -z "${CEPA_ROOT:-}" ]; then', {'RULE2BLOCK with the script absent is skipped'}),
-    ('rule2-no-confirm-line', "     confirm: <the same id, only after the operator's answer below; else leave this line out>\n", '', {'RULE2BLOCK heredoc holds the cli, run and confirm field lines', 'RULE2BLOCK shell text in the run line runs nothing', 'RULE2BLOCK with a run line asks when run-current does not agree', 'RULE2BLOCK with a run line re-binds the named Run', 'RULE2BLOCK with run and confirm lines re-binds', "RULE2BLOCK without a run line never takes run-current's Run"}),
+    # Before L56's per-field fill2, this one was killed by an unfilled `<cli>`
+    # in every case; now only the cases that need a confirm line go red.
+    ('rule2-no-confirm-line', "     confirm: <the same id, only after the operator's answer below; else leave this line out>\n", '', {'RULE2BLOCK heredoc holds the cli, run and confirm field lines', 'RULE2BLOCK with run and confirm lines re-binds'}),
     ('rule2-no-or-true', 'orca-rebind.sh" <<\'CEPA_FIELDS\' || true', 'orca-rebind.sh" <<\'CEPA_FIELDS\'', {'RULE2BLOCK shell text in the run line runs nothing', 'RULE2BLOCK with a run line asks when run-current does not agree', "RULE2BLOCK without a run line never takes run-current's Run"}),
     ('health-no-or-true', '"${cepa_health_argv[@]}" || true', '"${cepa_health_argv[@]}"', {'HEALTHBLOCK a cli line with spaces stays one argument', 'HEALTHBLOCK ack form passes each key as one argument', 'HEALTHBLOCK cli with a command substitution runs nothing', 'HEALTHBLOCK passes the named Run as its own argument'}),
     ('health-no-script-check', 'if [ -z "${CEPA_ROOT:-}" ] || [ ! -f "$CEPA_ROOT/scripts/orca-health.sh" ]; then',
@@ -900,6 +908,10 @@ SKILL_MUTANTS = [
     # `$(…)`. Before L56 instance 4 the selector failed instead.
     ("block-unquoted-delimiter", "orca-send.sh\" <<'CEPA_FIELDS' || true", "orca-send.sh\" <<CEPA_FIELDS || true",
      {'BLOCK heredoc holds only field lines', 'BLOCK shell text in a field runs nothing'}),
+    # The heredoc regex accepts a lost `|| true`, so the block runs and the
+    # refused send's non-zero exit stops it under `bash -e`.
+    ("block-no-or-true", "orca-send.sh\" <<'CEPA_FIELDS' || true", "orca-send.sh\" <<'CEPA_FIELDS'",
+     {'BLOCK a refused send still exits 0 under bash -e'}),
 ]
 SEND = "plugins/cepa/scripts/orca-send.sh"
 HEALTH = "plugins/cepa/scripts/orca-health.sh"
@@ -1070,8 +1082,11 @@ SEL_LEGS = {"BLOCK", "RULE2BLOCK", "HEALTHBLOCK"}
 def selects(text, name):
     path = os.path.join(TMP, "select-%s.md" % name)
     open(path, "w", encoding="utf-8").write(text)
-    r = subprocess.run(["bash", CHECK, SCRIPT, SEND, HEALTH, path], capture_output=True, text=True, timeout=120,
-                       env=dict(os.environ, CEPA_NUDGE_CHECK_LEGS="select"))
+    try:
+        r = subprocess.run(["bash", CHECK, SCRIPT, SEND, HEALTH, path], capture_output=True, text=True, timeout=120,
+                           env=dict(os.environ, CEPA_NUDGE_CHECK_LEGS="select"))
+    except (subprocess.SubprocessError, OSError) as e:
+        return "exception %s" % type(e).__name__, {}
     got = {}
     for line in r.stdout.splitlines():
         sm_ = re.fullmatch(r"SELECT (\S+) blocks=(\d+) gate=(yes|no|none)", line)
@@ -1101,6 +1116,9 @@ SEL_PLANTS = [
      "cepa_health_args=$(cat", {"HEALTHBLOCK"}),
     ("the BLOCK heredoc gate edited", lambda t: t.replace("orca-send.sh\" <<'CEPA_FIELDS'", "orca-send.sh\" <<'cepa_fields'"),
      "orca-send.sh\" <<'CEPA_FIELDS'", {"BLOCK"}),
+    ("the RULE2BLOCK heredoc gate edited",
+     lambda t: t.replace("orca-rebind.sh\" <<'CEPA_FIELDS'", "orca-rebind.sh\" <<'cepa_fields'"),
+     "orca-rebind.sh\" <<'CEPA_FIELDS'", {"RULE2BLOCK"}),
     ("the BLOCK needle in a second block",
      lambda t: t + '\n```bash\nbash "$CEPA_ROOT/scripts/orca-send.sh" <<\'X\'\nX\n```\n', None, {"BLOCK"}),
 ]

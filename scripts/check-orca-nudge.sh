@@ -198,8 +198,9 @@
 #              lines equal both delimiters, followed by shell text, is sent
 #              byte for byte as the body, runs nothing, and its file is gone.
 #              A field value holding `$(…)` runs nothing (the quoted
-#              delimiter; L56 instance 4). The heredoc regex accepts a
-#              lost quote, so an unquoted-delimiter mutant runs the block.
+#              delimiter; L56 instance 4), and its refused send still exits
+#              0 under `bash -e` (`|| true`). The heredoc regex accepts a lost
+#              quote or `|| true`, so a mutant of either runs the block.
 #   SESSION  — punch-list L38 (#21): an optional `session:` field. Each ending
 #              line about the target then names `<session> (<handle>)` (a
 #              refused, failed or nudge-skipped send, the nudge's own line
@@ -332,7 +333,8 @@ if LEGS not in ("all", "nudge", "send", "health", "select"):
 # The selectors of the legs that run a SKILL.md block (BLOCK, RULE2BLOCK,
 # HEALTHBLOCK): the needle that picks the one ```bash block, and the heredoc
 # regex that must match before the block runs. Defined once, here, so the
-# controls test these very selectors (SELECTORS below, and the header rule).
+# controls test these very selectors (the SELECTORS rule in the header of
+# check-orca-nudge-controls.sh).
 import re as _sel_re, textwrap as _sel_tw
 # A lost quote or `|| true` still matches, so a mutant of either is killed by
 # what the block does, never by "no block to run" (punch-list L56).
@@ -2176,9 +2178,9 @@ if LEGS in ("all", "send"):
     # --- BLOCK (punch-list L41): §12b rule 1's own block, read from SKILL.md
     # and run. Its heredoc holds only field lines, and a message line equal to
     # either delimiter, followed by shell text, is sent as text: nothing runs.
-    # Selected by SEL["BLOCK"] (top of the script), which tolerates a lost
-    # quote, so the unquoted-delimiter mutant runs and is killed by the field
-    # case below; the first case pins the quote.
+    # Selected by SEL["BLOCK"] (defined after the LEGS check above), which
+    # tolerates a lost quote or `|| true`, so either mutant runs the block and
+    # is killed by a case below; the first case also pins the quote.
     skill = open(SKILL_FILE, encoding="utf-8").read()
     blocks = skill_blocks(skill, SEL["BLOCK"][0])
     hm = _re.search(SEL["BLOCK"][1], blocks[0], _re.S) if len(blocks) == 1 else None
@@ -2186,7 +2188,8 @@ if LEGS in ("all", "send"):
     good = bool(hlines) and hm.group(1) == "'" and all(_re.fullmatch(r"[a-z]+: <[a-z]+>", l) for l in hlines) \
         and "file: <file>" in hlines
     (ok if good else miss)("BLOCK heredoc holds only field lines" if good else
-                           "BLOCK heredoc holds only field lines: %d blocks, lines %r" % (len(blocks), hlines[:8]))
+                           "BLOCK heredoc holds only field lines: %d blocks, quote %r, lines %r"
+                           % (len(blocks), hm.group(1) if hm else None, hlines[:8]))
     if hm:
         plug = os.path.join(TMP, "plug")
         os.makedirs(os.path.join(plug, "scripts"))
@@ -2201,18 +2204,18 @@ if LEGS in ("all", "send"):
         hfile = msg_file(SUBJ + "\n" + hbody + "\n")
         os.makedirs(os.path.join(TMP, "home"), exist_ok=True)
 
-        def run1(session, path):
+        def run1(session, path, prefix=""):
             filled = blocks[0]
             for k, v in (("<cli>", "orca-ide"), ("<target>", H), ("<type>", "status"), ("<nudge>", "no-nudge"),
                          ("<session>", session), ("<file>", path)):
                 filled = filled.replace(k, v)
             bpath = os.path.join(TMP, "block.sh")
-            open(bpath, "w").write(filled)
-            return run([], script=bpath, env_extra={
+            open(bpath, "w").write(prefix + filled)
+            return filled, run([], script=bpath, env_extra={
                 "CEPA_PLUGIN_ROOT": plug, "CLAUDE_PLUGIN_ROOT": "", "CEPA_DEV": "",
                 "HOME": os.path.join(TMP, "home"),
                 "STUB_OSEND": osend(), "STUB_OSEND_RC": "0", "STUB_INBOX": inbox()})
-        rc_, out, calls = run1("coord@main", hfile)
+        rc_, out, calls = run1("coord@main", hfile)[1]
         oc = [strip_req(c) for c in calls if c[:2] == ["orchestration", "send"]]
         want = [["orchestration", "send", "--to", H, "--type", "status", "--subject", SUBJ, "--body", hbody,
                  "--retry-request", "<uuid>", "--json", "--full"]]
@@ -2229,15 +2232,27 @@ if LEGS in ("all", "send"):
                               "BLOCK hostile message is sent as text")
         # A field value with shell text reaches orca-send.sh as text: the
         # quoted delimiter keeps the heredoc from expanding it. Unquoted,
-        # `$(touch …)` runs. Only the mark is asserted: what orca-send.sh then
-        # does with the value is the SESSION leg's, so its mutants stay there.
-        run1("coord@main$(touch %s)" % mark, msg_file(SUBJ + "\nbody\n"))
-        why = ["a field value ran as a shell command"] if os.path.exists(mark) else []
+        # `$(touch …)` runs. Its own mark, so the case above cannot redden it.
+        # Run under `bash -e`, as the agent runs it (repo rule): orca-send.sh
+        # refuses the session name, and `|| true` keeps the block at exit 0.
+        # Neither asserts orca-send.sh's output: what it does with the value
+        # is the SESSION leg's, so its mutants stay there.
+        fmark = os.path.join(TMP, "block-field-ran")
+        hostile = "coord@main$(touch %s)" % fmark
+        filled, (rc_, out, calls) = run1(hostile, msg_file(SUBJ + "\nbody\n"), prefix="set -e\n")
+        why = []
+        if hostile not in filled:
+            why.append("no session placeholder took the hostile value")
+        if os.path.exists(fmark):
+            why.append("a field value ran as a shell command")
         (miss if why else ok)("BLOCK shell text in a field runs nothing: " + "; ".join(why) if why else
                               "BLOCK shell text in a field runs nothing")
+        (ok if rc_ == 0 else miss)("BLOCK a refused send still exits 0 under bash -e" if rc_ == 0 else
+                                   "BLOCK a refused send still exits 0 under bash -e: rc=%s out=%r" % (rc_, out[:3]))
     else:
         miss("BLOCK hostile message is sent as text: no block to run")
         miss("BLOCK shell text in a field runs nothing: no block to run")
+        miss("BLOCK a refused send still exits 0 under bash -e: no block to run")
 
     # --- SESSION (punch-list L38, #21): an optional session name, printed
     # beside the handle in every ending line about the target.
@@ -3811,10 +3826,17 @@ if LEGS in ("all", "health"):
     (ok if good else miss)("RULE2BLOCK heredoc holds the cli, run and confirm field lines" if good else
                            "RULE2BLOCK heredoc holds the cli, run and confirm field lines: lines %r" % h2[:6])
     def fill2(run_v=None, confirm_v=None):
+        # Each field line is filled by its own key, so a mutant that drops
+        # one line changes only the cases that need it (L56: an all-or-
+        # nothing fill is a second selector, and it once let a mutant that
+        # dropped the confirm line be killed by an unfilled `<cli>`).
         t = b2 or ""
-        if len(h2) == 3:
-            t = t.replace(h2[0], "cli: orca-ide").replace(h2[1] + "\n", "" if run_v is None else "run: %s\n" % run_v)
-            t = t.replace(h2[2] + "\n", "" if confirm_v is None else "confirm: %s\n" % confirm_v)
+        new = {"cli": "cli: orca-ide\n", "run": "" if run_v is None else "run: %s\n" % run_v,
+               "confirm": "" if confirm_v is None else "confirm: %s\n" % confirm_v}
+        for l in h2:
+            k = l.split(":", 1)[0]
+            if k in new:
+                t = t.replace(l + "\n", new[k], 1)
         return t
     rb_plug = plugdir("plug-rebind", {"orca-rebind.sh": REBIND_SCRIPT})
     RB_ENV = {"CEPA_PLUGIN_ROOT": rb_plug, "ORCA_TERMINAL_HANDLE": H, "STUB_RUNCUR": rrun(RB_RUN, DEAD),
