@@ -2,7 +2,7 @@
 
 ## 2026-07-29 — /cepa:review pr-24 (todos/review-2026-07-29-080933.md)
 
-- [ ] P2 — plugins/cepa/skills/file-todos/SKILL.md — add `dispatch_models`
+- [ ] P2 — plugins/cepa/skills/file-todos/SKILL.md (punch-list L113) — add `dispatch_models`
   Run Metadata field so a dropped model override is observable (finding #4,
   judgment: spec-surface change)
 - [x] P2 — plugins/cepa/skills/autonomy/SKILL.md — state the dispatch-model

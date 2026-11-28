@@ -11,7 +11,7 @@ summary spec). The four below were deferred by human decision — all
 
 ### Deferred
 
-- [ ] P2 — `plugins/cepa/commands/compound.md` — a compound run has no
+- [ ] P2 — `plugins/cepa/commands/compound.md` (punch-list L113) — a compound run has no
   instruction routing a live defect its sub-agents verify *outside* the run's
   diff scope to a canonical sink. Grepping for `residual`, `todos/`,
   `tasks.d`, `out of scope` returns one hit (line 186, the brain-writeback
@@ -24,7 +24,7 @@ summary spec). The four below were deferred by human decision — all
   `fix:` PR. Fix: add the step citing §5 rather than restating it (review
   finding #2, confidence 85).
 
-- [ ] P2 — `CONCEPTS.md:155` — third append to the `## Flagged ambiguities`
+- [ ] P2 — `CONCEPTS.md:155` (punch-list L113) — third append to the `## Flagged ambiguities`
   tail that CLAUDE.md names as a known unsharded multi-writer sink, written
   by both `/cepa:compound` and `/cepa:compound-refresh`. The note entered at
   `e24814c` (PR #23); `efeaaca` and `d84d889` have appended since without

@@ -74,7 +74,7 @@ Below is what could not land in a config-adoption PR.
   `memory/tasks.d/2026-08-09-fix-ci-template-runtime.md`, per autonomy §5's
   per-branch shard rule — not appended here. This line is the pointer.
 
-- [ ] P2 — **nothing re-reads the two repo settings the adoption depends on.**
+- [ ] P2 — **nothing re-reads (punch-list L113) the two repo settings the adoption depends on.**
   Raised independently by silent-failure-hunter and adversarial-reviewer.
   `vulnerability-alerts` and `automated-security-fixes` were enabled out of tree
   and verified once, in a session, then discarded — the repo's own

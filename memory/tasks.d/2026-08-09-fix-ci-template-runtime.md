@@ -12,7 +12,7 @@ misfiled residuals, a wrong severity tally, and the installed-copy drift check.
 
 ### Open
 
-- [ ] P2 — **fix mode still cannot repair an installed workflow, only report
+- [ ] P2 — **fix mode still (punch-list L113) cannot repair an installed workflow, only report
   it.** PR #45 added the detection half: `check-health.sh` compares the
   project's `uses:` pins against the templates the plugin currently ships and
   reports drift, and `setup.md` now requires that be surfaced as its own
@@ -26,7 +26,7 @@ misfiled residuals, a wrong severity tally, and the installed-copy drift check.
   command that edits a user's existing workflow is a real scope change and
   `setup.md`'s never-overwrite rule exists for good reasons.
 
-- [ ] P2 — **the drift check sees copies falling behind the template; nothing
+- [ ] P2 — **the drift check (punch-list L113) sees copies falling behind the template; nothing
   sees the TEMPLATE falling behind the runtime.** These are different
   populations and only the first is now covered. The next Node retirement finds
   the shipped templates the same way this one did — a human noticing. Moved

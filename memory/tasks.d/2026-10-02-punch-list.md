@@ -3264,6 +3264,83 @@ L107. ~~**`orca-send.sh` to the sender's own bot reads as a failed store and ask
     LIVE 2026-11-28: orca-lab re-measured 1.63.4 from its Home chat
     (msg_e2741d6c36a3): refused, exit 4, no paste ask, no alert file. (4 deferred review P3s, open).
 
+L108. **The weekly mutation sweep fails on its shard time budget (issue #137).**
+    status: pending
+    severity: P1
+    owner: formulation (tab61@formulation)
+    Found 2026-11-28 by coord@main's P2 triage (`gh issue list`). Scheduled
+    runs 43900385679 (2026-11-16) and 45235490370 (2026-11-23) on main both
+    failed; 2026-11-09 and earlier passed. Both runs classified 98 of 98
+    mutants, so no mutant escaped: the red is BUDGET only. 2026-11-23: shard
+    2/8 5216s and 8/8 4917s, against 4320s (60% of SHARD_STEP_MINUTES=120).
+    Probe: `gh issue view 137 --json comments --jq '.comments[-1].body' |
+    grep 'finished'`. The workflow header says growth lands on SHARD_COUNT
+    (with its literal matrix list). Fix there, prove it with one
+    workflow_dispatch sweep on the branch, then close #137.
+
+L109. **The runtime detector's escalation clock never resets (model-pins.yml).**
+    status: pending
+    severity: P2
+    owner: matrix (tab62@matrix)
+    From `memory/tasks.d/2026-08-06-feat-runner-runtime-detector.md` (PR #44
+    adversarial review). Re-measured 2026-11-28 on 9da643b: the clean path
+    (`no runtime deprecation warnings`, ~line 417) exits 0 with no issue
+    check, and nothing closes the tracking issue (`grep -rn 'issue close'
+    .github/ scripts/` = 0). So the next runtime cycle finds the old open
+    issue, reads its age as hundreds of days, and `exit 1` (~line 444) fires
+    on the first detection, above the event guard, so it reddens PRs too.
+    No such issue is open today (`gh issue list --state all`).
+
+L110. **The REBIND leg has no case with a hanging Orca call.**
+    status: pending
+    severity: P2
+    owner: optimization (tab63@optimization)
+    From `memory/tasks.d/2026-11-01-fix-roles-rename-rebind-hardening.md`
+    (finding 21). Re-measured 2026-11-28: orca-rebind.sh:358 runs
+    `timeout -k 2 15`, and no REBIND case in check-orca-nudge.sh hangs, so the
+    bound and the 225 s total are not pinned. Copy the TITLE leg's hang
+    pattern.
+
+L111. **check-model-pins.sh leg 4's zero-coverage floor is met by its own source.**
+    status: pending
+    severity: P2
+    owner: unassigned (next free lane)
+    From `memory/tasks.d/2026-08-03-fix-hang-path-executable-guard.md:139`.
+    Re-measured 2026-11-28: CITE_ROOTS (line 484) still holds `scripts`, where
+    the checker's own comments carry section tokens, so the `checked -eq 0`
+    floor (line 763) can fire only if the file is gone.
+
+L112. **check-dispatch-isolation.sh: a `--points-at` mutant on the gone path survives.**
+    status: pending
+    severity: P2
+    owner: unassigned (next free lane)
+    From `memory/tasks.d/2026-11-27-fix-formulation-agent-worktree-leftovers.md`
+    (#15). Needs a fixture repo with an ancestor-only commit.
+
+L113. **P2 design backlog: nine open decisions from the 2026-07 to 2026-10 shards.**
+    status: deferred
+    severity: P2
+    owner: unassigned — each needs a design choice before a worker can start
+    Triaged 2026-11-28; each was re-checked as still true on 9da643b.
+    (a) `dispatch_models` Run Metadata field (2026-07-29 shard; autonomy
+        SKILL.md:905 still names it deferred).
+    (b) A `refuse` expectation mode for the sweep (2026-08-03 shard :228).
+    (c) compound.md has no step that routes an out-of-scope live defect to a
+        sink (2026-07-30 shard :14).
+    (d) CONCEPTS.md `## Flagged ambiguities` is an unsharded multi-writer
+        sink (2026-07-30 shard :27; CLAUDE.md still names it).
+    (e) Pin the runtime match to a historical fixture? (2026-08-06 :208).
+    (f) Nothing re-reads the two Dependabot repo settings (2026-08-09
+        adopt-dependabot :77).
+    (g) setup fix mode cannot repair an installed workflow (2026-08-09
+        ci-template-runtime :15).
+    (h) Nothing sees a shipped template fall behind the runner runtime
+        (same shard :29).
+    (i) A title with ` · file: x` stands in for a missing file row
+        (2026-10-22 required-fields :14).
+    Two more P2 lines were duplicates: macOS `timeout` is L22, and the idle
+    coordinator wake path is L102's open part.
+
 L63 OPERATOR LANE NAMES 2026-11-02 (all coord@main sessions restarted on
 1.55.1 by the operator): dpc-pro apgar bath cori levi taussig wright
 (rebuild same names); artist360 cake lucero sonvolt (rebuild) + ozomatli

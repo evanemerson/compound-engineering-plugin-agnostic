@@ -161,7 +161,7 @@ this repo.
   a future observation at all. Labelling an unverified claim does not discharge
   the duty to verify it when verification is cheap.
 
-- [ ] P2 — **the escalation clock never resets, so a future runtime cycle
+- [ ] P2 — **the escalation clock never resets (punch-list L109), so a future runtime cycle
   reddens the very PR that fixes it** (PR #44 adversarial review; trace
   verified). Nothing in the repo ever closes the tracking issue —
   `grep -rn 'issue close' .github/ scripts/` returns zero. The clean path at
@@ -205,7 +205,7 @@ this repo.
   `.github/`, not a repo-level Actions variable set in the web UI nor one
   exported at runtime via `$GITHUB_ENV`.
 
-- [ ] P2 — **pin the match to a historical fixture instead of a generic shape?**
+- [ ] P2 — **pin the match (punch-list L113) to a historical fixture instead of a generic shape?**
   (second review, finding 8, conf 50.) The structural match
   (`Node.js <N> is deprecated`) is assumed to survive the next runtime cycle's
   wording. A literal historical fixture would be provably not self-updating but

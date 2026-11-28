@@ -61,7 +61,7 @@ Numbers are that file's.
 
 - [ ] **#14 P3** — `plugins/cepa/skills/autonomy/SKILL.md` §11 intro: add a
   pointer saying forced isolation on readers makes §11b depend on `<ids>`.
-- [ ] **#15 P2** — `scripts/check-dispatch-isolation.sh`: the gone path's tip
+- [ ] **#15 P2** (punch-list L112) — `scripts/check-dispatch-isolation.sh`: the gone path's tip
   test is pinned only at a tip equal to an origin ref; a `--points-at` mutant
   would survive. Needs a fixture repo with an ancestor-only commit.
 - [ ] **#16 P3** — `scripts/check-dispatch-isolation.sh`: no unknown-mode

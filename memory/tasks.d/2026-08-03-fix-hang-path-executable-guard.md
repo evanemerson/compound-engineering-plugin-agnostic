@@ -136,7 +136,7 @@ source by the prevention agent; none is fixed.
   control→mutant rule exists to prevent. The assertion arrives with the sweep
   tier below.
 
-- [ ] P2 — **leg 4's zero-coverage floor greps its own source.**
+- [ ] P2 — **leg 4's zero-coverage floor (punch-list L111) greps its own source.**
   `scripts/check-model-pins.sh:470` + `:663`. `CITE_ROOTS` includes `scripts`,
   where the checker lives, and its own comments carry 29 `§` tokens — so the
   floor is satisfied by the file's header block and can fire only if the file is
@@ -225,7 +225,7 @@ source by the prevention agent; none is fixed.
   grandchildren in their own process groups that survive the outer group-kill —
   so the exported marker is the only bound on depth.
 
-- [ ] P2 — **a `refuse` expectation mode, so guards that kill by refusing can be
+- [ ] P2 — **a `refuse` expectation mode (punch-list L113), so guards that kill by refusing can be
   registered.** Needed by `sweep-nap-margin` and by #37's `run_checker` bound
   guard, which is currently a runtime refusal with no assertion. Design
   constraint that makes it non-trivial: keying `refuse` on HARNESS-ERROR alone
