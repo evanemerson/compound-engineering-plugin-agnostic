@@ -853,11 +853,12 @@ jobs:
     # resolves it to the one live coord@main, orca-health.sh reports what is
     # undelivered, and orca-outbox.sh is the receiver's drain. The check runs
     # them in throwaway git repos against a stub CLI and a temp outbox and
-    # never reaches a real Orca; the controls mutate them. About 45 seconds
-    # locally. Headers own the legs and limits. Static commands, no
-    # workflow-context interpolation.
+    # never reaches a real Orca; the controls mutate them. The controls step
+    # took 9.5 minutes on main and 12.5 minutes with PR #156's cases on the
+    # hosted runner (2026-11-28), so the bound is 25. Headers own the legs and
+    # limits. Static commands, no workflow-context interpolation.
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check Orca outbox
