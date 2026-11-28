@@ -3022,8 +3022,8 @@ L100. ~~**A repo-less alert file (`repo=unknown`) shows in every coordinator, an
     alternatives are item 13 of
     `memory/tasks.d/2026-11-27-feat-optimization-bot-coordinator-mode.md`.
 
-L101. **A merge approval relayed by Orca message does not pass the worker's auto-mode classifier.**
-    status: pending
+L101. ~~**A merge approval relayed by Orca message does not pass the worker's auto-mode classifier.**~~
+    status: completed
     severity: P3
     owner: unassigned
     Note only, no fix asked. From orca-lab coord@main (same outbox file as
@@ -3032,6 +3032,11 @@ L101. **A merge approval relayed by Orca message does not pass the worker's auto
     another session, not typed in that tab. The worker stopped and asked. This
     matters for a bot coord@main (L98): an approval given in a bot's chat may
     not count in a worker's terminal. Wait for orca-lab's bot pilot results.
+    CLOSED 2026-11-28, not needed for bots: orca-lab (msg_702eb5116aae,
+    sender-measured, pilot M8, orca-lab PR #67, 2026-11-27): Evan pressed
+    "Merge it" on an item card and the bot ran the 3 checks and the merge
+    under auto mode with no prompt. No worker needs a relayed approval;
+    workers still never merge.
 
 L102. **A coord@main in an Orca structured session (no `ORCA_TERMINAL_HANDLE`) cannot re-bind, receive `coord:` mail, or know to drain its outbox.**
     status: pending
@@ -3062,6 +3067,11 @@ L102. **A coord@main in an Orca structured session (no `ORCA_TERMINAL_HANDLE`) c
     its repo's outbox (#153). Still open: a plain chat coord@main that is
     not a repo bot has no coord:<repo> address. owner: unassigned; waits
     for orca-lab's chat probes (items 4-7 of the #153 shard).
+    2026-11-28: probes 5-7 measured by orca-lab (msg_702eb5116aae): run-use
+    from a chat moves run-current but sets no coordinator_handle (so the
+    coord:<repo> resolver still has nothing to find); inbox from a chat is
+    the whole store; run-current is per chat. Probe 4 (restart) waits for
+    Evan's OK in orca-lab. Still unassigned.
 
 L103. ~~**Bot and chat coordinator mode (orca-lab L27 + L29 R2: C1–C6).**~~
     status: completed
