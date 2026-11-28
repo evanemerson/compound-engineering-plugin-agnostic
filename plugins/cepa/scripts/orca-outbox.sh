@@ -60,6 +60,16 @@
 # it enters the operator question, and records each strip under §12c's
 # `orca: stripped …` line with the file name as its id (rule 8).
 #
+# THE CAP (review of PR #127, #16). One show prints at most 10 files, and at
+# most 64 KiB of their bodies (a file may hold 28 KB, so a looping or hostile
+# sender could fill the coordinator's context). Pending files are picked
+# before delivered re-shows (review of PR #156: a pending file is a message
+# nobody received, and a re-show was very likely read by the coordinator it
+# reached), each group oldest first; the picked files then print oldest
+# first. The rest wait for the next turn, counted on an `ORCA outbox: <n>
+# more …` line. The first pick is always shown (each file is at most 64 KiB
+# by the relay guard).
+#
 # SHOWING CHANGES NOTHING (#13). Only `ack` moves a file: a pending file to
 # delivered/<stem>.drained.md, a delivered `.to-<handle>` file to the same
 # name. A file not acked is shown again next turn.
@@ -77,6 +87,12 @@
 #     a sender is a claim, never proven.
 #   - Two coord@main sessions of one repo would each show the same files;
 #     orca-send.sh treats that state as ambiguous and stops delivering.
+#   - The outbox key is slug(<repo>), not a repo identity: two repos whose
+#     names slug alike (`foo.bar` and `foo-bar`, or two clones of one name)
+#     share one outbox directory, and each drains the other's files (#22).
+#   - `_invalid`, `refused` and `delivered` are names the outbox keeps for
+#     itself: a repo whose slug is one of them is refused here, as
+#     orca-send.sh refuses it as a `coord:` target (#18).
 set -u
 
 cepa_ob_cli=${1-}
@@ -149,6 +165,11 @@ esac
 cepa_ob_key=$(LC_ALL=C; printf '%s' "$cepa_ob_repo" | tr -c 'A-Za-z0-9_-' '-' | tr -s '-')
 cepa_ob_key=${cepa_ob_key#-} cepa_ob_key=${cepa_ob_key%-}
 [[ $cepa_ob_key =~ ^[A-Za-z0-9_-]{1,100}$ ]] || refuse "this repo's name has no slug"
+# Case-folded (review of PR #156): a case-insensitive file system (macOS,
+# a drvfs path) maps `Refused` onto `refused`.
+case "$(LC_ALL=C; printf '%s' "$cepa_ob_key" | tr 'A-Z' 'a-z')" in
+  _invalid|refused|delivered) refuse "this repo's slug is a name the outbox keeps for itself (_invalid, refused, delivered)" ;;
+esac
 cepa_ob_dir=$cepa_ob_root/$cepa_ob_key
 
 if [ "$cepa_ob_act" = ack ]; then
@@ -296,7 +317,18 @@ for n in listing(os.path.join(d, "delivered")):
     else:
         shown.append((n, ("delivered to %s, which is not live now" if LIVE_KNOWN[0] else
                           "delivered to %s; liveness unknown (an Orca read failed)") % to, h))
-shown.sort(key=lambda x: x[0])
+# THE CAP (header, #16): at most 10 files and 64 KiB of bodies per show.
+MAXF, MAXB = 10, 65536
+kept, size = [], 0
+# Pending first (header, THE CAP): its why does not start with "delivered".
+for x in sorted(shown, key=lambda x: (x[1].startswith("delivered"), x[0])):
+    b = len(x[2]["body"].encode("utf-8"))
+    if kept and (len(kept) >= MAXF or size + b > MAXB):
+        break
+    kept.append(x)
+    size += b
+more = len(shown) - len(kept)
+shown = sorted(kept, key=lambda x: x[0])
 if held:
     print("ORCA outbox: %d file%s under 10 minutes old not shown yet (a send may still be in progress)"
           % (held, "" if held == 1 else "s"))
@@ -352,6 +384,9 @@ for n, why, h in shown:
     print("  CEPA-OUTBOX-BODY-END %s" % nonce)
     if gone:
         print("  orca: stripped %d reserved-prefix line%s in %s" % (gone, "" if gone == 1 else "s", n))
+if more:
+    print("ORCA outbox: %d more message%s for coord:%s not shown (at most 10 files or 64 KiB a turn); "
+          "they show after these are acked" % (more, "" if more == 1 else "s", key))
 print("Ending first line: Needed from you: read the outbox messages below and say what to do with each")
 sys.exit(1)
 PY

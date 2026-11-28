@@ -761,6 +761,9 @@ REASONS = [re.compile(x) for x in (
     r"the (Run list|terminal list) could not be read", r"worktree ps could not be read",
     r"the Run list has more than 20 pages", r"the terminal list or worktree ps was truncated",
     r"the Orca output has a shape this reader does not know",
+    # 1.63.3 (punch-list L69, review of PR #127 #17, #18).
+    r"the resolver passed its \d{1,2}-second deadline",
+    r"the coord: repo is a name the outbox keeps for itself \(_invalid, refused, delivered\)",
     r"more than one live coord@main claims [A-Za-z0-9_-]{1,100}: term_[0-9a-f-]{36}( term_[0-9a-f-]{36}){1,9}",
     r"a live session claims coord@main of [A-Za-z0-9_-]{1,100} outside its main checkout: "
     r"term_[0-9a-f-]{36}( term_[0-9a-f-]{36}){0,9}",
