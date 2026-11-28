@@ -33,17 +33,37 @@ what cepa 1.63.0 prints.
    start a new chat of the bot (`bot new-chat` or a restart), run
    `orchestration run-current --json --full` there. — `orca-rebind.sh`
    (THE CHAT)
+   2026-11-28: still not measured (it ends the bot's conversation; orca-lab
+   asks Evan first). Expected from item 7: a new Home chat reads run null
+   and needs run-use.
+   MEASURED 2026-11-28 by orca-lab (msg_fd2c13181236, sender-measured):
+   after `bot new-chat`, the new Home chat AND the old chat read runId
+   null; the Run survives (run-show ok); one `run-use --id <run>` takes it
+   back. So today's ask-and-create-a-new-Run path is the wrong default.
+   Follow-up filed as punch-list L114.
 5. [P2] Not measured: `run-use --id <run>` from a chat (does it bind, raise
    `consumer_generation`, set `coordinator_handle`?). cepa never calls it
    from a chat today; a measured result could let a bot re-take its own Run
    after a restart. Use a throwaway Run. — `orca-rebind.sh` (THE CHAT)
+   MEASURED 2026-11-28 by orca-lab (msg_702eb5116aae, sender-measured, Orca
+   1.4.280): from a chat, run-use moves the chat's run-current to the named
+   Run, sets no coordinator_handle, and raises the generation of the Run
+   LEFT, not the Run taken. Also: run-create from a chat switches that chat's
+   run-current to the new Run at once. Open: whether rebind should call
+   run-use from a chat after a restart (needs item 4).
 6. [P3] Not measured: which mailbox `orchestration inbox --limit 200 --json
    --full` lists from a chat (the whole store, as from a terminal, or only
    the chat's Run). The `question:` and `awaited:` alerts assume the whole
    store. — `orca-health.sh` (BOT MODE)
+   MEASURED 2026-11-28 by orca-lab (msg_702eb5116aae): the whole store
+   (200 rows across many Runs and orca_session_id: handles). The alerts'
+   assumption holds. DONE.
 7. [P3] Not measured: whether `run-current` from a chat can report another
    chat's Run. Health and rebind trust it as the chat's own.
    — `orca-health.sh`, `orca-rebind.sh`
+   MEASURED 2026-11-28 by orca-lab (msg_702eb5116aae): run-current is per
+   chat session, not per bot; a second chat of the same bot read
+   {"run": null}. A chat cannot see another chat's Run. DONE.
 
 ## Undone items (2026-11-27)
 
