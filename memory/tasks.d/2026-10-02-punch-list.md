@@ -3260,8 +3260,9 @@ L107. ~~**`orca-send.sh` to the sender's own bot reads as a failed store and ask
     70/70 green. optimization parked, branch deleted, tab60's terminal gone
     from terminal list, loaded plugin 1.63.4 (freshness rc=0). Residuals:
     `memory/tasks.d/2026-11-28-fix-optimization-skip-alerts-self-send.md`
-    Refuses before the send with exit 4, only from the bot's Home chat. NOT
-    measured here: orca-lab re-measure on 1.63.4 asked. (4 deferred review P3s, open).
+    Refuses before the send with exit 4, only from the bot's Home chat.
+    LIVE 2026-11-28: orca-lab re-measured 1.63.4 from its Home chat
+    (msg_e2741d6c36a3): refused, exit 4, no paste ask, no alert file. (4 deferred review P3s, open).
 
 L63 OPERATOR LANE NAMES 2026-11-02 (all coord@main sessions restarted on
 1.55.1 by the operator): dpc-pro apgar bath cori levi taussig wright

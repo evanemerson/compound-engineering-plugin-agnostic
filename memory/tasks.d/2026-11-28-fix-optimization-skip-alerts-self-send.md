@@ -34,6 +34,6 @@ not-ok list and `coord:` path cases.
 - [ ] **P3 — Two older skips may strand mail with no alert** (misaddressed
   reply; downgraded send stored for a non-term_ handle). Not added by this PR.
   `file: plugins/cepa/scripts/orca-send.sh` · finding 10
-- [ ] **P3 — THE SELF SEND is not measured on this machine.** The refusal
+- [x] DONE 2026-11-28: orca-lab re-measured 1.63.4 from its Home chat (msg_e2741d6c36a3): exit 4, no paste ask, no alert file. **P3 — THE SELF SEND is not measured on this machine.** The refusal
   shape is orca-lab's sender report on Orca 1.4.280; a re-measure from a bot's
   Home chat on cepa 1.63.4 would confirm the early refusal fires there.
