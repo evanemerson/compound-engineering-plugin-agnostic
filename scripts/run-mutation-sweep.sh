@@ -107,7 +107,7 @@ done
 # run another shard's set twice while a third shard ran nowhere.
 SHARD_K=''; SHARD_N=''
 # An EMPTY value is refused too: read as "no shard", it would widen a shard
-# job to the full registry — the job then runs ~8x its budget.
+# job to the full registry — the job then runs ~SHARD_COUNT times its budget.
 if [ "$SHARD_SET" -eq 1 ]; then
   # Each side is capped at four digits BEFORE any numeric test. Past int64,
   # `[ -lt ]` errors out (every test in the chain reads false, so the guard
