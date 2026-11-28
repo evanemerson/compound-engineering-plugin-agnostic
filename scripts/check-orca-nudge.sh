@@ -269,7 +269,9 @@
 #              the header's worst case and both tool-timeout minutes match
 #              that path's sum. A hung run-current or run-use (deaf to TERM)
 #              is killed and fails, run on a copy shrunk to
-#              `timeout -k 0.1 0.3` as the TITLE leg does. REBINDREF:
+#              `timeout -k 0.3 1` as the TITLE leg does. A read that
+#              hits the vsock error twice fails after two tries, and the
+#              cli runs nowhere but inside the bound. REBINDREF:
 #              arguments, a missing or bad cli (a path unless equal to
 #              ORCA_CLI_COMMAND), a run id outside `run_[A-Za-z0-9_]`, a
 #              confirm that is not equal to run, an unknown or repeated
@@ -399,7 +401,7 @@ STUB = os.path.join(BIN, "orca-ide")
 open(STUB, "w").write(r'''#!/usr/bin/env bash
 [ -n "${STUB_SHORT_INNER-}" ] || printf '%s\0' "$#" "$@" >>"$STUB_LOG"
 # L110: STUB_HANG_VERB hangs that verb, deaf to TERM, so only a kill ends it.
-if [ "$1 $2" = "${STUB_HANG_VERB-}" ]; then trap '' TERM; exec ''' + "'%s'" % shutil.which("sleep") + r''' 30; fi
+if [ "$1 $2" = "${STUB_HANG_VERB-}" ]; then trap '' TERM; exec ''' + "'%s'" % shutil.which("sleep") + r''' 60; fi
 case "$1 $2" in
   "orchestration inbox"|"orchestration run-current"|"orchestration run-show"|"orchestration run-list"|"orchestration worker-list"|"orchestration worker-show"|"orchestration send"|"orchestration reply")
     full=0; for a in "$@"; do [ "$a" != --full ] || full=1; done
@@ -3716,6 +3718,11 @@ if LEGS in ("all", "health"):
     rebind("REBIND run-current bad shape fails", 3,
            ["ORCA rebind failed: run-current returned a shape this reader does not know", FAILEND],
            cur=rrun(RB_RUN, "term_x; id"), calls_want=[RCUR])
+    # L110 review: a read tries twice at most, so a read costs at most two
+    # bounds (the header's worst case counts on it).
+    rebind("REBIND run-current vsock twice fails after two tries", 3, ["ORCA rebind failed: run-current failed", FAILEND],
+           env_extra={"STUB_ERR_VERB": "orchestration run-current", "STUB_ERR_TIMES": "2", "STUB_ERR": VSOCK},
+           calls_want=[RCUR, RCUR])
     rebind("REBIND run-current vsock once", 0, [DONE],
            env_extra={"STUB_ERR_VERB": "orchestration run-current", "STUB_ERR_TIMES": "1", "STUB_ERR": VSOCK},
            calls_want=[RCUR] + FULL)
@@ -3727,17 +3734,24 @@ if LEGS in ("all", "health"):
            calls_want=FULL)
     # L110 (#116 finding 21): the per-call bound and the stated total. The
     # shipped script holds the bound literal exactly once, in cepa_rb_orca.
-    # The hang cases run a temp copy with it shrunk to `timeout -k 0.1 0.3`,
+    # The hang cases run a temp copy with it shrunk to `timeout -k 0.3 1`,
     # as check-orca-detection.sh's TITLE leg does, so a hang costs about
-    # 0.4 s; with no literal to shrink they do not run, and the literal case
+    # 1.3 s; with no literal to shrink they do not run, and the literal case
     # is the one that goes red. The hang stub ignores TERM, so only the -k
-    # kill ends it; without the kill a case runs into run()'s 30-second bound.
+    # kill ends it; the stub sleeps 60 s, so without the kill run()'s
+    # 30-second bound ends the case and the timing case goes red.
     import time as _rb_time
     RB_BOUND = 'timeout -k 2 15 "$cepa_rb_cli" "$@" '
     _rb_src = open(REBIND_SCRIPT, encoding="utf-8").read()
     _rb_n = _rb_src.count(RB_BOUND)
-    (ok if _rb_n == 1 else miss)("REBIND the Orca calls share one `timeout -k 2 15` bound" +
-                                 ("" if _rb_n == 1 else ": %d copies of %r, want 1" % (_rb_n, RB_BOUND)))
+    # The cli in command position (line start, after ; & | ( or $( ), with an
+    # argument: a call that the bound does not wrap. Limit: a call through
+    # another wrapper (env, exec, xargs) is not seen.
+    _rb_bare = _sel_re.findall(r'(?m)(?:^|[;&|(]|\$\()[ \t]*"?\$\{?cepa_rb_cli\}?"?[ \t]+\S.*', _rb_src)
+    _rb_bwhy = ([] if _rb_n == 1 else ["%d copies of %r, want 1" % (_rb_n, RB_BOUND)]) + \
+               (["the cli runs outside the bound: %r" % _rb_bare] if _rb_bare else [])
+    (miss if _rb_bwhy else ok)("REBIND the Orca calls share one `timeout -k 2 15` bound" +
+                               (": " + "; ".join(_rb_bwhy) if _rb_bwhy else ""))
     # The longest path: five omitted hosts and five more WSL hosts, each read
     # on its own server. Every call the stub logs must go through timeout at
     # 15 s, and the header's worst case is that path's sum: 17 s a call (15
@@ -3766,9 +3780,10 @@ if LEGS in ("all", "health"):
     _rb_hdr = _sel_re.findall(r"^#   - Worst case (\d+) seconds", _rb_src, _sel_re.M)
     if _rb_hdr != [str(_rb_worst)]:
         _rb_why.append("header worst case %r, the longest path sums to %d s" % (_rb_hdr, _rb_worst))
-    _rb_min = _sel_re.findall(r"timeout of at least (\d+) minutes", _rb_src)
+    # Comment lines are joined first, so a re-wrap cannot hide the number.
+    _rb_min = _sel_re.findall(r"timeout of at least (\d+) minutes", _sel_re.sub(r"\n#\s+", " ", _rb_src))
     _rb_smin = [m for b in skill_blocks(open(SKILL_FILE, encoding="utf-8").read(), SEL["RULE2BLOCK"][0])
-                for m in _sel_re.findall(r"timeout of at least (\d+) minutes", b)]
+                for m in _sel_re.findall(r"timeout of at least (\d+) minutes", _sel_re.sub(r"\n\s*#\s+", " ", b))]
     if len(_rb_min) != 1 or _rb_smin != _rb_min or int(_rb_min[0]) * 60 < _rb_worst:
         _rb_why.append("header says %r minutes and rule 2 says %r, want one value of at least %d s"
                        % (_rb_min, _rb_smin, _rb_worst))
@@ -3776,7 +3791,7 @@ if LEGS in ("all", "health"):
                               (": " + "; ".join(_rb_why) if _rb_why else ""))
     if _rb_n == 1:
         RB_FAST = os.path.join(TMP, "orca-rebind-fast.sh")
-        open(RB_FAST, "w", encoding="utf-8").write(_rb_src.replace(RB_BOUND, 'timeout -k 0.1 0.3 "$cepa_rb_cli" "$@" '))
+        open(RB_FAST, "w", encoding="utf-8").write(_rb_src.replace(RB_BOUND, 'timeout -k 0.3 1 "$cepa_rb_cli" "$@" '))
         for _n, _verb, _rc, _want, _kw in (
                 ("REBIND hung run-current is killed and fails", "orchestration run-current", 3,
                  ["ORCA rebind failed: run-current failed", FAILEND], {"calls_want": [RCUR]}),
@@ -3789,8 +3804,8 @@ if LEGS in ("all", "health"):
             _t0 = _rb_time.time()
             rebind(_n, _rc, _want, script=RB_FAST, env_extra={"STUB_HANG_VERB": _verb}, **_kw)
             _took = _rb_time.time() - _t0
-            (ok if _took < 3 else miss)("%s within one shrunk bound" % _n +
-                                        ("" if _took < 3 else ": took %.1fs" % _took))
+            (ok if _took < 5 else miss)("%s within one shrunk bound" % _n +
+                                        ("" if _took < 5 else ": took %.1fs" % _took))
     rebind("REBIND cli path equal to ORCA_CLI_COMMAND re-binds", 0, [DONE],
            stdin="cli: %s\nrun: %s\n" % (os.path.join(BIN, "orca-ide"), RB_RUN),
            env_extra={"ORCA_CLI_COMMAND": os.path.join(BIN, "orca-ide")}, calls_want=FULL)
