@@ -3224,8 +3224,8 @@ L105. ~~**`orca-send.sh` reports a send re-routed to the target worker's own Dis
     `memory/tasks.d/2026-11-28-fix-formulation-dispatch-reroute-delivered.md`;
     its P2 is filed as L106.
 
-L106. **A re-route, chat or downgraded nudge skip in `orca-send.sh` writes no `nudge_skipped` alert.**
-    status: pending
+L106. ~~**A re-route, chat or downgraded nudge skip in `orca-send.sh` writes no `nudge_skipped` alert.**~~
+    status: completed
     severity: P2
     owner: optimization (tab60@optimization, with L107)
     From tab57's review of #154 (finding 1; older than #154). The header says
@@ -3237,9 +3237,15 @@ L106. **A re-route, chat or downgraded nudge skip in `orca-send.sh` writes no `n
     skips as alert-free. Source:
     `memory/tasks.d/2026-11-28-fix-formulation-dispatch-reroute-delivered.md`
     (the P2 line).
+    DONE 2026-11-28: PR #158 merged `8133832` (1.63.4). tab60 done
+    (msg_f97801c0aeda), head e6a0037 = Handoff; update-branch to 4fd283c, CI
+    70/70 green. optimization parked, branch deleted, tab60's terminal gone
+    from terminal list, loaded plugin 1.63.4 (freshness rc=0). Residuals:
+    `memory/tasks.d/2026-11-28-fix-optimization-skip-alerts-self-send.md`
+    Choice: write the alert for all three skips. (4 deferred review P3s, open).
 
-L107. **`orca-send.sh` to the sender's own bot reads as a failed store and asks to paste.**
-    status: pending
+L107. ~~**`orca-send.sh` to the sender's own bot reads as a failed store and asks to paste.**~~
+    status: completed
     severity: P3
     owner: optimization (tab60@optimization, with L106)
     From orca-lab re-measure of 1.63.2 (msg_f934602b75f4, sender-measured,
@@ -3249,6 +3255,13 @@ L107. **`orca-send.sh` to the sender's own bot reads as a failed store and asks 
     stored … (runtime_error)", exit 5, with a paste ask. Sender's ask:
     detect a self-target (the sender's ORCA_AGENT_SESSION_ID is an open chat
     of the target bot) and refuse early with a plain message.
+    DONE 2026-11-28: PR #158 merged `8133832` (1.63.4). tab60 done
+    (msg_f97801c0aeda), head e6a0037 = Handoff; update-branch to 4fd283c, CI
+    70/70 green. optimization parked, branch deleted, tab60's terminal gone
+    from terminal list, loaded plugin 1.63.4 (freshness rc=0). Residuals:
+    `memory/tasks.d/2026-11-28-fix-optimization-skip-alerts-self-send.md`
+    Refuses before the send with exit 4, only from the bot's Home chat. NOT
+    measured here: orca-lab re-measure on 1.63.4 asked. (4 deferred review P3s, open).
 
 L63 OPERATOR LANE NAMES 2026-11-02 (all coord@main sessions restarted on
 1.55.1 by the operator): dpc-pro apgar bath cori levi taussig wright

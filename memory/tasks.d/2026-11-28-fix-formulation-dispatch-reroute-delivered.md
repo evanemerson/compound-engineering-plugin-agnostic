@@ -40,7 +40,7 @@ header and inline comment name THE VSOCK RETRY and where THE OWN DISPATCH
 lives, a `terminal: null` case, and a case plus mutant for a non-`ctx_` id.
 Findings file: `todos/` (this run's review file).
 
-- [ ] **P2 — A re-route skip writes no `nudge_skipped` alert (older gap; now
+- [x] DONE 2026-11-28 (#158, L106). **P2 — A re-route skip writes no `nudge_skipped` alert (older gap; now
   also reached by a failed own-Dispatch read).** The header says every nudge
   skip but one on the target's own row writes an alert; the
   `stored for another handle` skip (and the chat and downgraded skips) write
