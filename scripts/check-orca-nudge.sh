@@ -119,6 +119,13 @@
 #              never another address. BOTREF: an empty name, a
 #              leading dash, shell text, a space, 106 characters and `on:` are
 #              refused before any call.
+#   SELFSEND — punch-list L107: a chat's `bot:` send whose `bot chats` list
+#              holds this chat open is refused before the send: exit 4, one
+#              `bot chats` call, no send, no alert file, `Needed from you:
+#              nothing`. Another chat of the bot, a closed chat, another
+#              bot's list, a failed or non-JSON list and this id only quoted in a
+#              title
+#              each send once, as before.
 #   BOTRUN   — punch-list L104: a bot whose Home chat is bound to a Run gets
 #              its mail in `run:<id>`. The send, re-read, `run-show --id <id>`
 #              and `bot chats` argv are pinned; it counts only when THIS msg
@@ -1406,6 +1413,38 @@ if LEGS in ("all", "send"):
         osend_json=osend(to=None, warnings=False), inbox_json=inbox(brow(to=BCHAT, typ="handoff")))
     bot("BOT a name of 105 characters is accepted", 0, ["Orca send stored: %s for %s" % (MID, BCHAT)],
         mode="no-nudge", target="bot:" + "a" * 105, chats=bchats(bot="a" * 105))
+    # --- SELFSEND (punch-list L107; orca-lab, Orca 1.4.280, sender report):
+    # a chat's send to its own bot is refused before the send, exit 4, with
+    # no paste ask and no alert file. HOMEC is this chat (SID) in bchats().
+    SELFLINES = ["Orca send refused: this session is %s, an open chat of %s, so the message is to itself; nothing was sent"
+                 % (ME_CHAT, BOT), END + "Needed from you: nothing; this chat is %s, so act on the message here" % BOT]
+    shutil.rmtree(ALERTS, ignore_errors=True)
+    calls = bot("SELFSEND a chat's send to its own bot is refused", 4, SELFLINES, env_extra=CHATENV)
+    check = [strip_req(c) for c in calls] == [["bot", "chats", "--bot", "orca-lab-bot", "--json"]] \
+        and not (os.path.isdir(ALERTS) and os.listdir(ALERTS))
+    (ok if check else miss)("SELFSEND reads one bot chats, sends nothing, writes no alert" if check else
+                            "SELFSEND reads one bot chats, sends nothing, writes no alert: %r" % calls)
+    OTHERC = "cfb3024d-bf6a-4d25-a938-498a738592f8"
+    for name, rc, want, kw in [
+            # Another chat of the bot sends as before (its Home chat is open).
+            ("SELFSEND another chat of the bot sends", 0, [BSTORED, BNN],
+             {"env_extra": dict(CHATENV, ORCA_AGENT_SESSION_ID=OTHERC),
+              "chats": bchats(chats=[{"id": HOMEC, "closed": False}])}),
+            # A closed chat is not this session: sent, then not proven as before.
+            ("SELFSEND a closed own chat sends", 5, [BNOT, BPASTE],
+             {"env_extra": CHATENV, "chats": bchats(chats=[{"id": HOMEC, "closed": True}])}),
+            ("SELFSEND another bot's list sends", 5, [BUNREAD, BPASTE],
+             {"env_extra": CHATENV, "chats": bchats(bot="fleet")}),
+            ("SELFSEND chats not JSON send", 5, [BUNREAD, BPASTE],
+             {"env_extra": CHATENV, "chats": "Home 2fe95de0"}),
+            ("SELFSEND unreadable chats send", 5, [BUNREAD, BPASTE],
+             {"env_extra": CHATENV, "chats": "", "chats_rc": 1}),
+            # Quoted shape: this chat's id only in another chat's text.
+            ("SELFSEND own id quoted in a title sends", 5, [BNOT, BPASTE],
+             {"env_extra": CHATENV, "chats": bchats(chats=[{"id": OTHERC, "title": HOMEC, "closed": False}])})]:
+        calls = bot(name, rc, want, **kw)
+        n = len([c for c in calls if c[:2] == ["orchestration", "send"]])
+        (ok if n == 1 else miss)(name + ": one send" if n == 1 else "%s: %d sends %r" % (name, n, calls))
     bot("BOT read back of a Run row is not proven", 5,
         [UNPROVEN + "%s; the inbox holds %s for run:run_abc with this send's text, but no Orca reply names it, and "
          "no Orca read ties that Run to %s" % (EMPTY1, MID, BOT), BPASTE], osend_rc=1, osend_json="",
@@ -2361,6 +2400,19 @@ if LEGS in ("all", "send"):
     alert_case("ALERT nudge lost to an Orca reply that is not ok writes one file", 1,
                ("nudge_skipped", H, H, "question", 'an Orca call did not return "ok": true'), ps_json='{"ok": false}')
     alert_case("ALERT busy target skip writes none", 1, None, ps_json=ps(row("working")))
+    # L106: a skip for mail stored where nothing prompts it writes one file.
+    alert_case("ALERT nudge skip stored for another handle writes one file", 1,
+               ("nudge_skipped", H, H, "question", "Orca stored it for %s, not the target" % OTHER),
+               osend_json=osend(to=OTHER), inbox_json=inbox({"id": MID, "to_handle": OTHER}))
+    alert_case("ALERT downgraded send stored for another handle writes one file", 1,
+               ("nudge_skipped", H, "dispatch:ctx_abcdef", "status", "Orca stored it for %s, not the target" % OTHER),
+               target="dispatch:ctx_abcdef", typ="status", osend_json=osend(to=OTHER),
+               inbox_json=inbox({"id": MID, "to_handle": OTHER}))
+    alert_case("ALERT reply stored for a chat writes one file", 1,
+               ("nudge_skipped", H, QID, "reply", "Orca stored it for %s, a chat; whether Orca wakes it is not measured" % CHAT),
+               argv=RARGS, stdin=RBODY, osend_json=oreply(to=CHAT), inbox_json=inbox({"id": MID, "to_handle": CHAT}))
+    alert_case("ALERT nudge to a Run mailbox writes none", 0, None,
+               osend_json=osend(to="run:run_abc"), inbox_json=inbox({"id": MID, "to_handle": "run:run_abc"}))
 
     def alert_dir_case(name, adir, why_line):
         env = {"CEPA_ORCA_ALERT_DIR": adir, "STUB_OSEND": "", "STUB_OSEND_RC": "1", "STUB_INBOX": inbox()}
@@ -2697,8 +2749,12 @@ if LEGS in ("all", "health"):
     nsrc = open(os.path.join(os.path.dirname(SEND_SCRIPT), "orca-nudge.sh")).read()
     nl = _re.findall(r"""(?:skip|fail) (?:"([^"$]+)"|'([^'$]+)')""", nsrc)
     nl = sorted(set(a or b for a, b in nl if not (a or b).startswith("the target")))
-    nl += [l.replace("$cepa_send_nrc", "2") for l in
-           _re.findall(r'cepa_send_alert nudge_skipped "([^"]+)"', open(SEND_SCRIPT).read()) if "{" not in l]
+    # L106: $cepa_send_to is a checked address; each shape it takes is listed.
+    NCHAT = "orca_session_id:2fe95de0-c891-4822-aadd-efec37000852"
+    nl += [x for l in _re.findall(r'cepa_send_alert nudge_skipped "([^"]+)"', open(SEND_SCRIPT).read()) if "{" not in l
+           for x in ([l.replace("$cepa_send_to", a) for a in
+                      ((NCHAT,) if "a chat" in l else (OTHER, "dispatch:ctx_abcdef", NCHAT))]
+                     if "$cepa_send_to" in l else [l.replace("$cepa_send_nrc", "2")])]
     nfiles = {"%d-N%04d.alert" % (NOW - 60, i): afile(kind="nudge_skipped", reason=r) for i, r in enumerate(nl)}
     rc, out, calls = run(["orca-ide"], script=HEALTH_SCRIPT, cwd=HWT, env_extra={
         "CEPA_ORCA_ALERT_DIR": HDIR, "STUB_RUNCUR": HNORUN, "STUB_INBOX": hinbox(), "ORCA_TERMINAL_HANDLE": H}) \
