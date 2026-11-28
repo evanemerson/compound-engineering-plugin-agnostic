@@ -161,7 +161,7 @@ this repo.
   a future observation at all. Labelling an unverified claim does not discharge
   the duty to verify it when verification is cheap.
 
-- [ ] P2 — **the escalation clock never resets (punch-list L109), so a future runtime cycle
+- [x] ~~P2 — **the escalation clock never resets (punch-list L109), so a future runtime cycle
   reddens the very PR that fixes it** (PR #44 adversarial review; trace
   verified). Nothing in the repo ever closes the tracking issue —
   `grep -rn 'issue close' .github/ scripts/` returns zero. The clean path at
@@ -183,7 +183,15 @@ this repo.
   Undocumented escape hatch found in the same trace, worth writing down: because
   line 401 queries `state=open` only, manually closing the issue while the
   condition stands makes line 444 file a FRESH one with a fresh clock. Closing
-  it every 20 days defeats escalation indefinitely.
+  it every 20 days defeats escalation indefinitely.~~
+  **Fixed 2026-11-28 in `fix/matrix/runtime-issue-reset` (tab62@matrix).** A
+  clean pass on a push to the default branch now comments and closes the open
+  issue; a QUALIFIED or UNVERIFIED pass never closes it. The escalation `exit 1`
+  fires only on that push — on a PR it is a warning naming the age, rc 0. The
+  two lookups are one, and a failed lookup no longer reads as "no issue". The
+  escape hatch is written down in the job. Cases and mutants:
+  `bash scripts/check-runtime-deprecation.sh`. Residuals:
+  `memory/tasks.d/2026-11-28-fix-matrix-runtime-issue-reset.md`.
 
 - [x] ~~P2 — **`FORCE_JAVASCRIPT_ACTIONS_TO_NODE24=true`** is a runner opt-in that
   forces the newer runtime today. Worth setting as a forward-compatibility probe

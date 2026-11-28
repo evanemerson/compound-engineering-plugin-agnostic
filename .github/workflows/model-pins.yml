@@ -97,6 +97,12 @@ jobs:
       - name: Check model-pin checker controls
         if: always()
         run: bash scripts/check-model-pins-controls.sh
+      # Runs the `runtime-deprecation` job's run: block below against a
+      # stubbed `gh`, case by case, plus mutants. Stubs only: no token, no
+      # network, so it is safe in this PR-head job.
+      - name: Check runtime-deprecation observer cases
+        if: always()
+        run: bash scripts/check-runtime-deprecation.sh
       # The runner has defaulted to Node 24 since 2026-06-16, so
       # FORCE_JAVASCRIPT_ACTIONS_TO_NODE24 is a no-op today and is deliberately
       # NOT set — it was correct advice in the 2025-09-19 changelog and the
@@ -250,7 +256,7 @@ jobs:
       # `actions: read` alone would 403 on the check-runs calls.
       actions: read   # list workflows and their runs
       checks: read    # check-suites -> check-runs -> annotations
-      issues: write   # the observer itself
+      issues: write   # open, comment on and close the tracking issue
     steps:
       - name: Runtime deprecation observer
         env:
@@ -261,7 +267,8 @@ jobs:
           # records where that leads: failing unrelated PRs is how a signal gets
           # routed around. But warn-forever is the same no-observer failure one
           # layer up, so the check goes red once the tracking issue has been
-          # open this long. The clock is the issue's own created_at — NOT a
+          # open this long — on a push to the default branch only, never on a
+          # PR (the block below says why). The clock is the issue's own created_at — NOT a
           # countdown to a hardcoded removal date, which would reintroduce the
           # policy table this design deleted and would itself go stale. What is
           # worth reddening a PR over is not the calendar; it is "this has been
@@ -409,27 +416,108 @@ jobs:
             exit 0
           fi
 
+          # WHICH RUNS MAY WRITE TO THE TRACKING ISSUE, AND WHICH MAY GO RED.
+          # Only a push to the default branch does either. Two reasons:
+          #
+          #  - A fork `pull_request` token is read-only whatever the
+          #    permissions block says, so a write on a PR fails for a reason
+          #    unrelated to the finding.
+          #  - Every verdict this job reaches describes the DEFAULT BRANCH, not
+          #    the event's head: the runs it reads are selected with
+          #    `branch=$tip`. A red on a PR would therefore be red for a
+          #    condition the PR did not cause — including the very bump PR that
+          #    fixes it. So on any other event the escalation is a warning that
+          #    names the age, rc 0, and the red lands on the next push.
+          #
+          # The clock is the open issue's created_at, so the issue must be
+          # CLOSED when the condition clears, or the next runtime cycle finds
+          # last cycle's issue, reads its age as hundreds of days and escalates
+          # on the first detection, skipping the whole warning window above.
+          # The clean path below closes it. It does not close on a QUALIFIED
+          # pass (unread annotations: the unread check-run may hold the very
+          # warning) nor on an UNVERIFIED one (handled above: no evidence at
+          # all). Skipped workflows do NOT block the close: in steady state
+          # `changelog` is skipped as stale on every run, so a rule that waited
+          # for zero skips would never close and would restore the defect.
+          # The close comment names the skip count instead.
+          #
+          # Known escape hatch, by design: closing the issue by hand while the
+          # condition stands makes the next push file a FRESH issue with a fresh
+          # clock. Closing is the reset; a human who closes it owns that.
+          default_push=0
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/$tip" ]; then
+            default_push=1
+          fi
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+          # ONE lookup — two queries could disagree if the issue closed between
+          # them. The title is matched through env, never spliced into the jq
+          # program. Fails distinguishably: a failed query must not read as "no
+          # issue", which would file a duplicate with a fresh clock.
+          num=""; opened=""
+          find_issue() {
+            local row
+            if ! row=$(api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
+                         --jq '[.[] | select(.title == env.ISSUE_TITLE and (has("pull_request") | not))] | .[0] | select(. != null) | [.number, .created_at] | @tsv'); then
+              printf '::warning::could not query the tracking issue: %s\n' "$(head -c 200 "$err" | head -1)"
+              return 1
+            fi
+            [ -n "$row" ] || return 0
+            num=$(printf '%s' "$row" | cut -f1)
+            opened=$(printf '%s' "$row" | cut -f2)
+            case "$num" in
+              ''|*[!0-9]*)
+                printf '::warning::the tracking issue query returned a malformed number\n'
+                num=""; opened=""
+                return 1 ;;
+            esac
+          }
+
           if [ -z "$hits" ]; then
             if [ "$unread" -gt 0 ]; then
               printf '::warning::no deprecation warnings found, but %s check-run(s) would not surrender their annotations — this pass is QUALIFIED, not clean\n' "$unread"
             fi
             printf 'no runtime deprecation warnings: inspected %s run(s), read %s annotation(s), %s unreadable, skipped %s workflow(s) with stale or missing runs\n' \
               "$inspected" "$annotations" "$unread" "$skipped"
+            if [ "$unread" -gt 0 ]; then
+              printf 'not closing any tracking issue: a QUALIFIED pass is not evidence the condition cleared\n'
+              exit 0
+            fi
+            if [ "$default_push" -ne 1 ]; then
+              printf 'not closing any tracking issue: event is %s, not a push to %s\n' "$GITHUB_EVENT_NAME" "$tip"
+              exit 0
+            fi
+            find_issue || exit 0
+            if [ -z "$num" ]; then
+              printf 'no open tracking issue to close\n'
+              exit 0
+            fi
+            body="$RUNNER_TEMP/close-body.md"
+            {
+              printf 'Closing: run %s found no runtime deprecation warning.\n\n' "$run_url"
+              printf 'Inspected %s run(s), read %s annotation(s), 0 unreadable; skipped %s workflow(s) with stale or missing runs (those carry no evidence either way).\n\n' \
+                "$inspected" "$annotations" "$skipped"
+              printf 'Closed so the escalation clock resets: the next detection opens a fresh issue.\n'
+            } > "$body"
+            if api -X POST "repos/$GITHUB_REPOSITORY/issues/$num/comments" -F "body=@$body" >/dev/null \
+               && api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$num" -f state=closed -f state_reason=completed >/dev/null; then
+              printf 'closed tracking issue #%s\n' "$num"
+            else
+              printf '::warning::could not close tracking issue #%s: %s — the escalation clock will not reset\n' \
+                "$num" "$(head -c 200 "$err" | head -1)"
+            fi
             exit 0
           fi
 
           printf '::warning::a pinned action targets a deprecated runner runtime:%s\n' "$hits"
 
-          # The issue is the observer. Filed only on push to the default branch:
-          # a fork `pull_request` token is read-only regardless of the
-          # permissions block, so attempting it on a PR would fail for a reason
-          # unrelated to the finding.
-          num=$(api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
-                  --jq "[.[] | select(.title == \"$ISSUE_TITLE\")] | .[0].number // \"\"") || num=""
-          opened=$(api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
-                  --jq "[.[] | select(.title == \"$ISSUE_TITLE\")] | .[0].created_at // \"\"") || opened=""
+          if ! find_issue; then
+            printf '::warning::tracking issue state unknown — escalation clock UNVERIFIED, and no issue is filed (a blind create could duplicate one)\n'
+            exit 0
+          fi
 
-          if [ -n "$opened" ]; then
+          over=0
+          if [ -n "$num" ]; then
             # Parsed into a variable and gated BEFORE the arithmetic. Inlined,
             # an unparseable timestamp leaves the operand empty, `[ "" -gt N ]`
             # errors, `if` reads that error as false, and control falls to the
@@ -439,34 +527,43 @@ jobs:
             if ts=$(date -u -d "$opened" +%s 2>/dev/null) && [ -n "$ts" ]; then
               age=$(( ( $(date -u +%s) - ts ) / 86400 ))
               if [ "$age" -gt "$ESCALATE_AFTER_DAYS" ]; then
-                printf '::error::this has been open %s days (issue #%s, since %s), past its %s-day bound. Bump the pin\n' \
-                  "$age" "$num" "$opened" "$ESCALATE_AFTER_DAYS"
-                exit 1
+                over=1
+              else
+                printf 'tracking issue #%s open %s days of %s\n' "$num" "$age" "$ESCALATE_AFTER_DAYS"
               fi
-              printf 'tracking issue #%s open %s days of %s\n' "$num" "$age" "$ESCALATE_AFTER_DAYS"
             else
               printf '::warning::could not parse tracking issue #%s created_at %s — escalation clock UNVERIFIED\n' \
                 "$num" "$opened"
             fi
           fi
 
-          if [ "$GITHUB_EVENT_NAME" != "push" ]; then
+          if [ "$default_push" -ne 1 ]; then
+            if [ "$over" -eq 1 ]; then
+              printf '::warning::tracking issue #%s has been open %s days (since %s), past its %s-day bound. Not red here: this is a %s event and the verdict describes %s, not this change — the next push to %s goes red\n' \
+                "$num" "$age" "$opened" "$ESCALATE_AFTER_DAYS" "$GITHUB_EVENT_NAME" "$tip" "$tip"
+            fi
             printf 'not filing an issue: event is %s, and a fork pull_request token is read-only\n' "$GITHUB_EVENT_NAME"
             exit 0
           fi
           body="$RUNNER_TEMP/issue-body.md"
           {
             printf 'The runner reports a pinned action on a deprecated JS runtime.\n\n'
-            printf 'Run: %s/%s/actions/runs/%s\n\n```\n' \
-              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
+            printf 'Run: %s\n\n```\n' "$run_url"
             printf '%s\n' "$hits"
             printf '```\n\nThe warning names the action by its pinned SHA. Bump it per the\n'
             printf 'action-pinning recipe in `.github/workflows/model-pins.yml`.\n'
           } > "$body"
+          # REST, not `gh issue …`: this job has no checkout, so gh has no
+          # local repository to infer the target from.
           if [ -n "$num" ]; then
-            gh issue comment "$num" --body-file "$body" \
+            api -X POST "repos/$GITHUB_REPOSITORY/issues/$num/comments" -F "body=@$body" >/dev/null \
               || printf '::warning::could not comment on issue #%s\n' "$num"
           else
-            gh issue create --title "$ISSUE_TITLE" --body-file "$body" \
+            api -X POST "repos/$GITHUB_REPOSITORY/issues" -f title="$ISSUE_TITLE" -F "body=@$body" >/dev/null \
               || printf '::warning::could not open the tracking issue\n'
+          fi
+          if [ "$over" -eq 1 ]; then
+            printf '::error::this has been open %s days (issue #%s, since %s), past its %s-day bound. Bump the pin\n' \
+              "$age" "$num" "$opened" "$ESCALATE_AFTER_DAYS"
+            exit 1
           fi
