@@ -1746,8 +1746,8 @@ L55. **One lane lifecycle through Orca: create named + setup, remove with hooks.
     sidebar row, no removal rule, global CLAUDE.md "New lane". The global
     CLAUDE.md edit is drafted for the operator, never applied by cepa.
 
-L56. **Repo rule: a test leg that runs a fenced block selects it by a line no mutant edits.**
-    status: pending
+L56. ~~**Repo rule: a test leg that runs a fenced block selects it by a line no mutant edits.**~~
+    status: completed
     severity: P3
     owner: matrix (tab59@matrix, 2026-11-28: instance 4 + the mechanical check)
     2026-11-28: rule RECORDED by PR #150 (bfde0cd, CLAUDE.md "A leg that runs
@@ -1760,6 +1760,15 @@ L56. **Repo rule: a test leg that runs a fenced block selects it by a line no mu
     From tab25@roles (L46): three of its mutants first went red only because
     the block they mutated was no longer found, not because the leg caught
     the defect. Source: `memory/tasks.d/2026-11-01-fix-roles-rename-rebind-hardening.md`.
+    DONE 2026-11-28: PR #157 merged `a4a0c55` (test only, no bump). tab59
+    done (msg_4c562c2a4287), head 77c1caa = Handoff; update-branch after
+    #156 -> deae7af, CI 70/70 green. Instance 4 fixed (BLOCK accepts both
+    quote forms; `|| true` pinned by case + mutant block-no-or-true);
+    mechanical selector check built in check-orca-nudge-controls.sh (rule
+    text moved to its header, CLAUDE.md a pointer); review also made
+    RULE2BLOCK's fill2 per field. Controls 561/561 over 527 mutants, every
+    leg keeps a unique kill. matrix parked, branch deleted. Residuals (3
+    P3s): `memory/tasks.d/2026-11-28-test-matrix-block-select-check.md`.
 
 L57. **An open AskUserQuestion drops out of NEEDS YOU before the operator sees it.**
     status: completed
@@ -2074,8 +2083,8 @@ L68. **Gate lock held through a cold `up -d --build` (PR #126 deferred P2 #7).**
     gate, `make up` runs only `up -d`. Other deferred P3s:
     `memory/tasks.d/2026-11-02-feat-roles-stack-gate.md`.
 
-L69. **L61 follow-ups from PR #127's review (finding #15 + P3s #16-#26).**
-    status: pending
+L69. ~~**L61 follow-ups from PR #127's review (finding #15 + P3s #16-#26).**~~
+    status: completed
     severity: P2
     owner: optimization (tab58@optimization, 2026-11-28: #16-#26)
     #15 (P2): a new coord@main is shown, for 7 days, every message its
@@ -2091,6 +2100,16 @@ L69. **L61 follow-ups from PR #127's review (finding #15 + P3s #16-#26).**
     answers, and `gh pr merge` needs the operator's approval. Revisit only if
     L63's roll-out makes re-shows noisy.
     #16-#26: `todos/review-2026-11-02-094119-feat-gain-coord-outbox.md`.
+    DONE 2026-11-28: PR #156 merged `f918ce9` (1.63.3). tab58 done
+    (msg_82e9ab54cf92), head 9a20d67 = Handoff; update-branch -> b269e33,
+    where the orca-outbox job was cancelled at its 10-minute bound (controls
+    12.5 min, every step green; main took 9.5 min). coord@main raised that
+    job's timeout-minutes to 25 on the branch (6c8b39a), CI 70/70 green.
+    All of #16-#26 re-measured as still holding; fixed #16-#19, #21, #22,
+    #24-#26; deferred #20 and #23 (operator choices) plus review P3s to
+    `memory/tasks.d/2026-11-28-fix-optimization-outbox-p3s.md` (items 1-12).
+    optimization parked, branch deleted, tab58's terminal gone from
+    terminal list, loaded plugin 1.63.3 (freshness rc=0).
 
 L70. ~~**Stack-gate follow-ups from PR #128 (builds outside the gate).**~~
     status: completed
@@ -3208,7 +3227,7 @@ L105. ~~**`orca-send.sh` reports a send re-routed to the target worker's own Dis
 L106. **A re-route, chat or downgraded nudge skip in `orca-send.sh` writes no `nudge_skipped` alert.**
     status: pending
     severity: P2
-    owner: unassigned — after tab58 (L69) merges (both edit orca-send.sh)
+    owner: optimization (tab60@optimization, with L107)
     From tab57's review of #154 (finding 1; older than #154). The header says
     every nudge skip but one on the target's own row writes an alert, but
     the `stored for another handle` skip, the chat skip and the downgraded
@@ -3222,7 +3241,7 @@ L106. **A re-route, chat or downgraded nudge skip in `orca-send.sh` writes no `n
 L107. **`orca-send.sh` to the sender's own bot reads as a failed store and asks to paste.**
     status: pending
     severity: P3
-    owner: unassigned — after tab58 (L69) merges (orca-send.sh)
+    owner: optimization (tab60@optimization, with L106)
     From orca-lab re-measure of 1.63.2 (msg_f934602b75f4, sender-measured,
     Orca 1.4.280): a send to bot:orca-lab-bot from orca-lab-bot's own Home
     chat is refused by Orca (runtime_error "You are already in that chat;

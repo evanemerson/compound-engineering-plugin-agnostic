@@ -244,15 +244,9 @@ extractor's docstring came to claim "five" after the sixth was recorded.)
 
 ### A leg that runs a fenced block selects it by a line no mutant edits
 
-When a checker leg finds a block in a doc and runs it, every text it uses to
-find it — the needle and any regex that must match before the block runs —
-must be text no control mutant edits. Otherwise the mutant goes red because the
-block is no longer found, the control reads "killed", and the behaviour it
-mutated was never run. `output []` on every case of a leg is the sign. Check a
-new block mutant against the leg's selectors before trusting its kill. The
-instances, their probe, and the unbuilt mechanical check are owned by
-`memory/tasks.d/2026-11-27-docs-matrix-shard-flip-and-block-select-rules.md`
-(punch-list L56) — read them there.
+The rule, its instances and the check that enforces it are owned by the header
+of `scripts/check-orca-nudge-controls.sh` (`SELECTORS`, punch-list L56) — read
+them there.
 
 ### Flip the shard line in the commit that closes its item
 

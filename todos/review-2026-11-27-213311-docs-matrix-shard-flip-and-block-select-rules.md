@@ -16,8 +16,8 @@ summary:
   pending: 0
   ready: 0
   skipped: 2
-  applied: 9
-  deferred: 3
+  applied: 10
+  deferred: 2
   completed: 0
 learnings_research: "ok — briefing from docs/solutions/ in the main checkout (read-only), CLAUDE.md"
 detection_signals:
@@ -249,7 +249,7 @@ findings files, are skipped with no note.
 Deferred to the branch shard: print a `?` note for each.
 
 ### 12
-- status: deferred
+- status: applied
 - severity: P3
 - agent: architecture-reviewer
 - category: Ownership
@@ -264,6 +264,8 @@ Checker headers own what they flag; the rule has no checker yet.
 
 **Fix:**
 Deferred with the mechanical-check residual (after #149).
+Applied (#157, 2026-11-28): the rule text lives in the header of
+`scripts/check-orca-nudge-controls.sh` (SELECTORS); CLAUDE.md points there.
 
 ### 13
 - status: skipped
