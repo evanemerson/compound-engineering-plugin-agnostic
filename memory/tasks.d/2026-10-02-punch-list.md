@@ -1746,8 +1746,8 @@ L55. **One lane lifecycle through Orca: create named + setup, remove with hooks.
     sidebar row, no removal rule, global CLAUDE.md "New lane". The global
     CLAUDE.md edit is drafted for the operator, never applied by cepa.
 
-L56. **Repo rule: a test leg that runs a fenced block selects it by a line no mutant edits.**
-    status: pending
+L56. ~~**Repo rule: a test leg that runs a fenced block selects it by a line no mutant edits.**~~
+    status: completed
     severity: P3
     owner: matrix (tab59@matrix, 2026-11-28: instance 4 + the mechanical check)
     2026-11-28: rule RECORDED by PR #150 (bfde0cd, CLAUDE.md "A leg that runs
@@ -1760,6 +1760,15 @@ L56. **Repo rule: a test leg that runs a fenced block selects it by a line no mu
     From tab25@roles (L46): three of its mutants first went red only because
     the block they mutated was no longer found, not because the leg caught
     the defect. Source: `memory/tasks.d/2026-11-01-fix-roles-rename-rebind-hardening.md`.
+    DONE 2026-11-28: PR #157 merged `a4a0c55` (test only, no bump). tab59
+    done (msg_4c562c2a4287), head 77c1caa = Handoff; update-branch after
+    #156 -> deae7af, CI 70/70 green. Instance 4 fixed (BLOCK accepts both
+    quote forms; `|| true` pinned by case + mutant block-no-or-true);
+    mechanical selector check built in check-orca-nudge-controls.sh (rule
+    text moved to its header, CLAUDE.md a pointer); review also made
+    RULE2BLOCK's fill2 per field. Controls 561/561 over 527 mutants, every
+    leg keeps a unique kill. matrix parked, branch deleted. Residuals (3
+    P3s): `memory/tasks.d/2026-11-28-test-matrix-block-select-check.md`.
 
 L57. **An open AskUserQuestion drops out of NEEDS YOU before the operator sees it.**
     status: completed
