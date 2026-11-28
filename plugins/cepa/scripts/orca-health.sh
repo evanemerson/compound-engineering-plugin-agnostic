@@ -777,7 +777,11 @@ REASONS = [re.compile(x) for x in (
     r'an Orca call did not return "ok": true', r"terminal show did not describe this handle",
     r"date gave no clock for the wait", r"sleep failed in the wait",
     r"orca-nudge\.sh not found beside orca-send\.sh", r"orca-nudge\.sh exited [0-3] and printed nothing",
-    r"orca-nudge\.sh would not start \(exit \d{1,3}\)")]
+    r"orca-nudge\.sh would not start \(exit \d{1,3}\)",
+    # 1.63.4 (punch-list L106): orca-send.sh's own skips for mail stored where
+    # nothing prompts it (another handle, a downgraded send, a chat).
+    r"Orca stored it for " + ADDR + r", not the target",
+    r"Orca stored it for orca_session_id:[0-9a-f-]{36}, a chat; whether Orca wakes it is not measured")]
 # This session's address: a term_ handle, or a chat's orca_session_id:
 # (BOT MODE, header).
 if not re.fullmatch(r"term_[0-9a-f-]{36}|orca_session_id:[0-9a-f-]{36}", me):

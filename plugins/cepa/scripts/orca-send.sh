@@ -202,7 +202,10 @@
 #      the target's own row (busy, asking, no row, two rows) also writes a
 #      `nudge_skipped` alert file for orca-health.sh (L65): a failed or
 #      timed-out Orca call, Orca output it could not read, a missing tool, or
-#      an orca-nudge.sh that is missing, will not start or printed nothing.
+#      an orca-nudge.sh that is missing, will not start or printed nothing,
+#      and this script's own skips for mail stored where nothing prompts it:
+#      stored for another handle (a downgraded send included) and a reply
+#      stored for a chat (L106).
 #      Its `Orca alert recorded:` line comes just before the ending line.
 #      A reply also exits 1, with
 #      `Orca reply misaddressed: …` in place of `Orca send stored` and no
@@ -213,6 +216,11 @@
 #      it.
 #   4  Orca send refused: <reason>   — an argument failed its check; no call.
 #      A `coord:` message is then kept as refused in the outbox.
+#      Also a send from a bot's own Home chat to that bot (THE SELF SEND,
+#      L107): one `bot chats` read, no send, no alert file (the message is
+#      to this session), a `coord:` message's outbox file moved to
+#      delivered/ as `.drained`, and the ending line says `Needed from you:
+#      nothing; …`, never a paste.
 #   6  Orca send pending: <reason>; kept in the outbox as <repo>/<file>
 #      — a `coord:` target with no one live coord@main to send to, or a Run
 #      list that could not be read. Nothing was sent; the receiver's drain
@@ -222,7 +230,7 @@
 #      `"ok": true` and a msg_ id, but the recipient, the reply's thread or
 #      the worker_done lifecycle did not match. It may be stored: a rerun can
 #      duplicate it.
-#   On 4 and 5 it then prints one line about the alert file (THE ALERT,
+#   On 4 (but THE SELF SEND) and 5 it then prints one line about the alert file (THE ALERT,
 #   below): `Orca alert recorded: <file> (orca-health.sh reports it)`, or
 #   `Orca alert not recorded: <reason>`. Last, it prints:
 #   Ending first line: Needed from you: paste the block below into <target>
@@ -322,7 +330,9 @@
 # 34 s; a bot is never nudged, so a `coord:` send that resolves to a bot
 # takes at most about 170 s (bot list, send, re-read, run-show, chats: 5
 # reads of 34 s), a direct `bot:` send about 136 s, and a failed bot list
-# then adds the terminal resolver's reads. The terminal resolver stops at
+# then adds the terminal resolver's reads. A chat sender adds one `bot chats`
+# read before a `bot:` send (THE SELF SEND): about 204 s for a `coord:` send
+# that resolves to a bot, about 170 s for a direct one. The terminal resolver stops at
 # its deadline (THE RESOLVER DEADLINE, #17): at most about 124 s before the
 # send, so a `coord:` send to a terminal coord@main takes at most about
 # 415 s in all.
@@ -516,6 +526,20 @@
 # so a reply stored for `orca_session_id:` itself is not claimed delivered:
 # it prints `Orca nudge skipped: … whether Orca wakes it is not measured`,
 # asks the operator to tell that chat, and exits 1 (PR #149 review).
+#
+# THE SELF SEND (punch-list L107). orca-lab measured on Orca 1.4.280 (sender
+# report, not re-run here): a send to bot:orca-lab-bot from that bot's own
+# Home chat is refused, runtime_error "You are already in that chat; nothing
+# was sent…", which this script read as `no message stored`, exit 5, with a
+# paste ask. So when this session is a chat (`orca_session_id:`) and the
+# target is `bot:<name>` (a `coord:` one resolved to it included), one `bot
+# chats --bot <name> --json` read comes before the send: a list that holds
+# this chat with `home: true` and `closed: false` refuses with exit 4 and
+# `Needed from you: nothing`. Only the Home chat was measured; another chat
+# of the bot, a failed read, a closed chat or any other answer sends as
+# before. A list Orca truncated is not detected: this chat missing from it
+# only sends, as before. Orca's error text is
+# never matched or quoted: only the chat list decides.
 #
 # THE REPLY THREAD (punch-list L97). A reply's row carries `thread_id` = the
 # thread's ROOT, not the message it answers. Read here (Orca 1.4.280,
@@ -1334,6 +1358,44 @@ cepa_send_owner0=
 if [[ $cepa_send_target == dispatch:* && $cepa_send_type != worker_done && $cepa_send_type != reply ]]; then
   cepa_send_owner0=$(cepa_send_owner pre) || :
 fi
+# THE SELF SEND (punch-list L107): a chat that mails its own bot is refused
+# here, before the send. Orca refuses it anyway, and that refusal read as a
+# failed store with a paste ask. One `bot chats` read; a failed read or any
+# other answer sends as before.
+if [[ $cepa_send_target == bot:* && $cepa_send_me == orca_session_id:* ]] \
+    && cepa_send_orca "$cepa_send_tmp/self.json" bot chats --bot "${cepa_send_target#bot:}" --json \
+    && python3 -I - "$cepa_send_tmp/self.json" "${cepa_send_target#bot:}" "${cepa_send_me#orca_session_id:}" <<'PY' >/dev/null 2>&1
+import json, sys
+# Exit 0 only for a list read whole that holds this chat as the bot's Home
+# chat, not closed: the one chat measured refused. A side chat's mail goes to
+# the Home chat (or its Run), so it sends as before.
+try:
+    d = json.load(open(sys.argv[1]))
+    res = d.get("result") if isinstance(d, dict) and d.get("ok") is True else None
+    rows = res.get("chats") if isinstance(res, dict) and res.get("bot") == sys.argv[2] else None
+    mine = [x for x in rows if isinstance(x, dict) and x.get("id") == sys.argv[3]] if isinstance(rows, list) else []
+    self_chat = any(x.get("home") is True and x.get("closed") is False for x in mine)
+except Exception:
+    self_chat = False
+sys.exit(0 if self_chat else 1)
+PY
+then
+  echo "Orca send refused: this session is $cepa_send_me, the open Home chat of $cepa_send_target, so the message is to itself; nothing was sent"
+  # A coord: message reached its own coordinator: its outbox file is drained,
+  # never refused/ (orca-health.sh would report a refused file as undelivered).
+  if [ -n "$cepa_send_obox" ]; then
+    cepa_send_dn=${cepa_send_obox##*/}
+    cepa_send_dn=${cepa_send_dn%.md}.drained.md
+    if ( umask 077 && mkdir -p "${cepa_send_obox%/*}/delivered" ) 2>/dev/null \
+        && mv -f "$cepa_send_obox" "${cepa_send_obox%/*}/delivered/$cepa_send_dn" 2>/dev/null; then
+      echo "Orca outbox: delivered: $cepa_send_coord/delivered/$cepa_send_dn"
+    else
+      echo "Orca outbox: could not mark delivered; still pending: $cepa_send_coord/${cepa_send_obox##*/} (a drain may show it again)"
+    fi
+  fi
+  echo "Ending first line: Needed from you: nothing; this chat is $cepa_send_target, so act on the message here"
+  exit 4
+fi
 # THE READ-BACK's window starts here (punch-list L84).
 cepa_send_t0=$(date +%s 2>/dev/null) || cepa_send_t0=
 [[ $cepa_send_t0 =~ ^[0-9]{1,12}$ ]] || cepa_send_t0=0
@@ -1875,6 +1937,7 @@ if [ "$cepa_send_type" = reply ]; then
   # delivery is not claimed.
   if [[ $cepa_send_to == orca_session_id:* ]]; then
     echo "Orca nudge skipped: Orca stored it for $cepa_send_to, a chat; whether Orca wakes it is not measured"
+    cepa_send_alert nudge_skipped "Orca stored it for $cepa_send_to, a chat; whether Orca wakes it is not measured"
     echo "Ending first line: Needed from you: tell $cepa_send_to to check its Orca inbox"
     exit 1
   fi
@@ -1890,6 +1953,7 @@ fi
 if [ -n "$cepa_send_downgraded" ]; then
   if [ "$cepa_send_to" != "$cepa_send_target" ] && [[ $cepa_send_to == term_* ]]; then
     echo "Orca nudge skipped: Orca stored it for $cepa_send_to, not the target"
+    cepa_send_alert nudge_skipped "Orca stored it for $cepa_send_to, not the target"
     echo "Ending first line: Needed from you: tell $cepa_send_to to check its Orca inbox"
     exit 1
   fi
@@ -1942,6 +2006,7 @@ PY
     exit 0
   fi
   echo "Orca nudge skipped: Orca stored it for $cepa_send_to, not the target"
+  cepa_send_alert nudge_skipped "Orca stored it for $cepa_send_to, not the target"
   echo "Ending first line: Needed from you: tell $cepa_send_to to check its Orca inbox"
   exit 1
 fi

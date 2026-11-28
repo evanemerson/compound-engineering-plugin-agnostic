@@ -196,7 +196,7 @@ MUTANTS = [
     ("SEND", "objective-raw-name", "if m and slug(m.group(1)) == repo and", "if m and m.group(1) == repo and", None),
     # L103 C2: a bot named <repo>-bot is the coordinator, ahead of the Run list.
     ("SEND", "bot-first-skipped", '    BOT) cepa_send_bot=bot:$cepa_send_coord-bot ;;', '    BOT) cepa_send_bot= ;;',
-     {'RESOLVE a bot named <repo>-bot is sent to, ahead of the Run list', 'RESOLVE a bot send stored for a Run Orca did not route stays pending', 'RESOLVE a bot send stored for a Run with a terminal coordinator stays pending', 'RESOLVE a bot send stored for a Run with no bot request stays pending', "RESOLVE a bot send stored for its Run with Orca's bot request is delivered", 'RESOLVE a bot send stored for its Run with no open Home chat stays pending', 'RESOLVE a bot send to a closed chat stays pending', 'RESOLVE a bot target given nudge is sent as no-nudge'}),
+     {'RESOLVE a bot named <repo>-bot is sent to, ahead of the Run list', 'RESOLVE a bot send stored for a Run Orca did not route stays pending', 'RESOLVE a bot send stored for a Run with a terminal coordinator stays pending', 'RESOLVE a bot send stored for a Run with no bot request stays pending', "RESOLVE a bot send stored for its Run with Orca's bot request is delivered", 'RESOLVE a bot send stored for its Run with no open Home chat stays pending', 'RESOLVE a bot send to a closed chat stays pending', 'RESOLVE a bot target given nudge is sent as no-nudge', "RESOLVE a bot's own Home chat sending to its coord address drains the file"}),
     ("SEND", "bot-name-prefix", 'b.get("name") == sys.argv[2] and', 'str(b.get("name")).startswith(sys.argv[2][:-4]) and',
      {"RESOLVE a prefix repo's bot is not the coordinator", "RESOLVE a bot named for the bare repo is not the coordinator"}),
     ("SEND", "bot-two-is-one", 'print("BOT" if n == 1 else "AMBIG" if n > 1 else "NONE")', 'print("BOT" if n >= 1 else "NONE")',
@@ -208,6 +208,9 @@ MUTANTS = [
      {"RESOLVE a failed bot list falls back to the terminal coord@main",
       "RESOLVE a bot list of an unknown shape falls back to the terminal coord@main",
       "RESOLVE an Orca with no bot command falls back to the terminal coord@main"}),
+    # L107: a self send drains its coord: file, never leaves it pending.
+    ("SEND", "self-send-file-kept", '    cepa_send_dn=${cepa_send_dn%.md}.drained.md\n    if ( umask', '    cepa_send_dn=${cepa_send_dn%.md}.drained.md\n    if false && ( umask',
+     {"RESOLVE a bot's own Home chat sending to its coord address drains the file"}),
     ("SEND", "bot-delivered-to-name", '[[ $cepa_send_target != bot:* ]] || cepa_send_dn=${cepa_send_n%.md}.drained.md', ':',
      {'RESOLVE a bot named <repo>-bot is sent to, ahead of the Run list', "RESOLVE a bot send stored for its Run with Orca's bot request is delivered", 'RESOLVE a bot target given nudge is sent as no-nudge'}),
     # L104: a bot whose Home chat is bound to a Run gets the send there; it is
