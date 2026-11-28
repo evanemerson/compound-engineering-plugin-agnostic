@@ -15,12 +15,25 @@ Punch-list L106 (P2) and L107 (P3), both in `plugins/cepa/scripts/orca-send.sh`.
   chat, not closed, refuses with exit 4, `Needed from you: nothing`, no paste
   ask and no alert file. Orca's error text is never matched.
 
+## Review of PR #158
+
+Findings file: `todos/review-2026-11-28-120811-fix-optimization-skip-alerts-self-send.md`
+(10 findings: 6 applied, 4 deferred). Applied in the review-fix commit: THE
+SELF SEND refuses only the bot's Home chat; a `coord:` self send drains its
+outbox file to `delivered/` (never `refused/`); the header time budget; the
+not-ok list and `coord:` path cases.
+
 ## Open
 
-- [ ] **P3 — THE SELF SEND is proven only for a direct `bot:` target.** A
-  `coord:` send that resolves to the sender's own bot takes the same branch
-  (the target is `bot:` by then) and its outbox file moves to `refused/`, but
-  no case runs that path. `file: scripts/check-orca-nudge.sh`
+- [ ] **P3 — A failed self-send read leaves no trace in a later exit 5.**
+  `file: plugins/cepa/scripts/orca-send.sh` · finding 7
+- [ ] **P3 — The chat-sender condition of THE SELF SEND has no dedicated
+  mutant.** `file: scripts/check-orca-nudge-controls.sh` · finding 8
+- [ ] **P3 — The chat sender's call order (chats, send, inbox, chats) is not
+  pinned.** `file: scripts/check-orca-nudge.sh` · finding 9
+- [ ] **P3 — Two older skips may strand mail with no alert** (misaddressed
+  reply; downgraded send stored for a non-term_ handle). Not added by this PR.
+  `file: plugins/cepa/scripts/orca-send.sh` · finding 10
 - [ ] **P3 — THE SELF SEND is not measured on this machine.** The refusal
-  shape is orca-lab's sender report on Orca 1.4.280. A re-measure from a bot
-  chat on cepa 1.63.4 would confirm the early refusal fires there.
+  shape is orca-lab's sender report on Orca 1.4.280; a re-measure from a bot's
+  Home chat on cepa 1.63.4 would confirm the early refusal fires there.

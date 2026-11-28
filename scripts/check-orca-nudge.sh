@@ -120,12 +120,12 @@
 #              leading dash, shell text, a space, 106 characters and `on:` are
 #              refused before any call.
 #   SELFSEND — punch-list L107: a chat's `bot:` send whose `bot chats` list
-#              holds this chat open is refused before the send: exit 4, one
-#              `bot chats` call, no send, no alert file, `Needed from you:
-#              nothing`. Another chat of the bot, a closed chat, another
-#              bot's list, a failed or non-JSON list and this id only quoted in a
-#              title
-#              each send once, as before.
+#              holds this chat as the open Home chat is refused before the
+#              send: exit 4, one `bot chats` call, no send, no alert file,
+#              `Needed from you: nothing`. Another open chat of the bot, a
+#              closed Home chat, another bot's list, a failed, not-ok or
+#              non-JSON list and this id only quoted in a title each send
+#              once, as before.
 #   BOTRUN   — punch-list L104: a bot whose Home chat is bound to a Run gets
 #              its mail in `run:<id>`. The send, re-read, `run-show --id <id>`
 #              and `bot chats` argv are pinned; it counts only when THIS msg
@@ -1416,7 +1416,7 @@ if LEGS in ("all", "send"):
     # --- SELFSEND (punch-list L107; orca-lab, Orca 1.4.280, sender report):
     # a chat's send to its own bot is refused before the send, exit 4, with
     # no paste ask and no alert file. HOMEC is this chat (SID) in bchats().
-    SELFLINES = ["Orca send refused: this session is %s, an open chat of %s, so the message is to itself; nothing was sent"
+    SELFLINES = ["Orca send refused: this session is %s, the open Home chat of %s, so the message is to itself; nothing was sent"
                  % (ME_CHAT, BOT), END + "Needed from you: nothing; this chat is %s, so act on the message here" % BOT]
     shutil.rmtree(ALERTS, ignore_errors=True)
     calls = bot("SELFSEND a chat's send to its own bot is refused", 4, SELFLINES, env_extra=CHATENV)
@@ -1426,13 +1426,14 @@ if LEGS in ("all", "send"):
                             "SELFSEND reads one bot chats, sends nothing, writes no alert: %r" % calls)
     OTHERC = "cfb3024d-bf6a-4d25-a938-498a738592f8"
     for name, rc, want, kw in [
-            # Another chat of the bot sends as before (its Home chat is open).
+            # Another open chat of the bot (M7, listed, home false) sends as
+            # before: Orca stores it for the Home chat (PR #158 review).
             ("SELFSEND another chat of the bot sends", 0, [BSTORED, BNN],
-             {"env_extra": dict(CHATENV, ORCA_AGENT_SESSION_ID=OTHERC),
-              "chats": bchats(chats=[{"id": HOMEC, "closed": False}])}),
+             {"env_extra": dict(CHATENV, ORCA_AGENT_SESSION_ID=OTHERC)}),
+            ("SELFSEND a list not ok sends", 5, [BUNREAD, BPASTE], {"env_extra": CHATENV, "chats": bchats(ok=False)}),
             # A closed chat is not this session: sent, then not proven as before.
             ("SELFSEND a closed own chat sends", 5, [BNOT, BPASTE],
-             {"env_extra": CHATENV, "chats": bchats(chats=[{"id": HOMEC, "closed": True}])}),
+             {"env_extra": CHATENV, "chats": bchats(chats=[{"id": HOMEC, "home": True, "closed": True}])}),
             ("SELFSEND another bot's list sends", 5, [BUNREAD, BPASTE],
              {"env_extra": CHATENV, "chats": bchats(bot="fleet")}),
             ("SELFSEND chats not JSON send", 5, [BUNREAD, BPASTE],
@@ -1441,7 +1442,7 @@ if LEGS in ("all", "send"):
              {"env_extra": CHATENV, "chats": "", "chats_rc": 1}),
             # Quoted shape: this chat's id only in another chat's text.
             ("SELFSEND own id quoted in a title sends", 5, [BNOT, BPASTE],
-             {"env_extra": CHATENV, "chats": bchats(chats=[{"id": OTHERC, "title": HOMEC, "closed": False}])})]:
+             {"env_extra": CHATENV, "chats": bchats(chats=[{"id": OTHERC, "title": HOMEC, "home": True, "closed": False}])})]:
         calls = bot(name, rc, want, **kw)
         n = len([c for c in calls if c[:2] == ["orchestration", "send"]])
         (ok if n == 1 else miss)(name + ": one send" if n == 1 else "%s: %d sends %r" % (name, n, calls))

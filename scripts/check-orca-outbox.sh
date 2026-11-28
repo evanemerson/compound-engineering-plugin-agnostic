@@ -472,6 +472,19 @@ check("RESOLVE a bot send to a closed chat stays pending",
       rc == 5 and len(fl) == 1 and re.fullmatch(r"dpc-pro/" + NAME, fl[0])
       and any(l.startswith("Orca send failed: not proven stored — ") and "not an open chat of bot:dpc-pro-bot" in l
               for l in out), "rc=%s files=%s out=%s" % (rc, fl, out))
+# L107 (PR #158 review): the bot's own Home chat sending to coord:<repo>,
+# which resolves to that bot, sends nothing (exit 4) and drains its file to
+# delivered/ as `.drained`: never refused/ (health would call it undelivered).
+reset()
+rc, out = send({"target": "coord:dpc-pro"}, st=state(bots=["dpc-pro-bot"], bot_chat=BOTC),
+               extra={"ORCA_TERMINAL_HANDLE": "", "ORCA_STRUCTURED_SESSION": "1", "ORCA_AGENT_SESSION_ID": BOTC})
+fl, cl = files(), calls()
+check("RESOLVE a bot's own Home chat sending to its coord address drains the file",
+      rc == 4 and len(fl) == 1 and re.fullmatch(r"dpc-pro/delivered/\d{8}T\d{6}Z-[A-Za-z0-9]{8}\.drained\.md", fl[0])
+      and "Orca outbox: delivered: " + fl[0] in out and not alerts()
+      and not [c for c in cl if c[:2] == ["orchestration", "send"]]
+      and out[-1] == "Ending first line: Needed from you: nothing; this chat is bot:dpc-pro-bot, so act on the message here",
+      "rc=%s files=%s out=%s" % (rc, fl, out))
 # L104: a bot whose Home chat is bound to a Run gets the send in that Run.
 botsend("a bot send stored for its Run with Orca's bot request is delivered",
         state(bots=["dpc-pro-bot"], bot_chat=BOTC, bot_run="run_000000000001"), 0, "bot:dpc-pro-bot",
