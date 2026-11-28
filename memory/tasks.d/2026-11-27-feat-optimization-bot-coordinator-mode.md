@@ -36,6 +36,11 @@ what cepa 1.63.0 prints.
    2026-11-28: still not measured (it ends the bot's conversation; orca-lab
    asks Evan first). Expected from item 7: a new Home chat reads run null
    and needs run-use.
+   MEASURED 2026-11-28 by orca-lab (msg_fd2c13181236, sender-measured):
+   after `bot new-chat`, the new Home chat AND the old chat read runId
+   null; the Run survives (run-show ok); one `run-use --id <run>` takes it
+   back. So today's ask-and-create-a-new-Run path is the wrong default.
+   Follow-up filed as punch-list L114.
 5. [P2] Not measured: `run-use --id <run>` from a chat (does it bind, raise
    `consumer_generation`, set `coordinator_handle`?). cepa never calls it
    from a chat today; a measured result could let a bot re-take its own Run

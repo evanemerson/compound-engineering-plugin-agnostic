@@ -3070,8 +3070,9 @@ L102. **A coord@main in an Orca structured session (no `ORCA_TERMINAL_HANDLE`) c
     2026-11-28: probes 5-7 measured by orca-lab (msg_702eb5116aae): run-use
     from a chat moves run-current but sets no coordinator_handle (so the
     coord:<repo> resolver still has nothing to find); inbox from a chat is
-    the whole store; run-current is per chat. Probe 4 (restart) waits for
-    Evan's OK in orca-lab. Still unassigned.
+    the whole store; run-current is per chat. Probe 4 measured too
+    (msg_fd2c13181236; see L114). orca-lab's part is done. Still open and
+    unassigned: the plain-chat coord@main's coord:<repo> address.
 
 L103. ~~**Bot and chat coordinator mode (orca-lab L27 + L29 R2: C1–C6).**~~
     status: completed
@@ -3350,6 +3351,22 @@ L113. **P2 design backlog: nine open decisions from the 2026-07 to 2026-10 shard
         (2026-10-22 required-fields :14).
     Two more P2 lines were duplicates: macOS `timeout` is L22, and the idle
     coordinator wake path is L102's open part.
+
+L114. **After a restart a bot has no Run, and the re-bind block makes a new one instead of taking the old one back.**
+    status: pending
+    severity: P2
+    owner: unassigned (after tab63's #161 merges: both touch the REBIND leg)
+    From orca-lab probe 4 (msg_fd2c13181236, sender-measured, Orca 1.4.280,
+    2026-11-28): after `bot new-chat`, run-current reads null in the new and
+    the old chat; the Run and its record survive; one
+    `run-use --id <run>` from the chat takes it back (probe 5: it sets no
+    coordinator_handle and bumps the generation of the Run left). Today
+    orca-rebind.sh (THE CHAT) asks, naming the old Run, and the bot creates a
+    new Run, so worker reports to the old Run have no live holder. Fix: from
+    a chat whose prompt or bot item names a Run that run-show finds, call
+    run-use once and confirm run-current; keep the ask for every other
+    answer. Source: item 4 of
+    `memory/tasks.d/2026-11-27-feat-optimization-bot-coordinator-mode.md`.
 
 L63 OPERATOR LANE NAMES 2026-11-02 (all coord@main sessions restarted on
 1.55.1 by the operator): dpc-pro apgar bath cori levi taussig wright
