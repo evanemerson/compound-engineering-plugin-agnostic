@@ -22,3 +22,17 @@ Source: `memory/tasks.d/2026-08-06-feat-runner-runtime-detector.md` (the
   = `[]`). The branch moves it to `gh api` REST calls, tested only against the
   stub in `scripts/check-runtime-deprecation.sh`. The first real detection on a
   push is its first live run: read that run's log for the create/close lines.
+
+## Deferred from PR #160's review (todos/review-2026-11-28-151606-fix-matrix-runtime-issue-reset.md)
+
+- [ ] P3 — **concurrent pushes during a hit can file two issues** (finding 12).
+  `model-pins.yml` has no `concurrency:` group, so two runs that both see no
+  issue both create one. Oldest-wins keeps the clock honest and later clean
+  pushes close them one per push. A job-level concurrency group would stop it
+  but cancels pending runs on main: the operator's call.
+- [ ] P3 — **the issue lookup reads one page** (finding 13): past 100 open
+  bot-filed issues the tracking issue can fall off. 2 bot issues exist in total
+  (`gh api 'repos/{owner}/{repo}/issues?state=all&creator=github-actions%5Bbot%5D&per_page=100' --jq length`).
+- [ ] P3 — **the reset lags the fixing merge** (finding 14): the bump commit
+  changes workflow files, so every run is stale on that push and the close
+  waits until each workflow that hit has run again. Expected, not a bug.

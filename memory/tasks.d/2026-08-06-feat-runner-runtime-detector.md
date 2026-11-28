@@ -185,8 +185,9 @@ this repo.
   condition stands makes line 444 file a FRESH one with a fresh clock. Closing
   it every 20 days defeats escalation indefinitely.~~
   **Fixed 2026-11-28 in `fix/matrix/runtime-issue-reset` (tab62@matrix).** A
-  clean pass on a push to the default branch now comments and closes the open
-  issue; a QUALIFIED or UNVERIFIED pass never closes it. The escalation `exit 1`
+  clean pass on a push to the default branch now closes the open bot-filed
+  issue, and only when every workflow that last hit was read again; a QUALIFIED
+  or UNVERIFIED pass never closes it. The escalation `exit 1`
   fires only on that push — on a PR it is a warning naming the age, rc 0. The
   two lookups are one, and a failed lookup no longer reads as "no issue". The
   escape hatch is written down in the job. Cases and mutants:

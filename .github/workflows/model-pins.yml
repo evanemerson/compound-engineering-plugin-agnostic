@@ -98,8 +98,10 @@ jobs:
         if: always()
         run: bash scripts/check-model-pins-controls.sh
       # Runs the `runtime-deprecation` job's run: block below against a
-      # stubbed `gh`, case by case, plus mutants. Stubs only: no token, no
-      # network, so it is safe in this PR-head job.
+      # stubbed `gh`, case by case, plus mutants. It needs no new permission:
+      # like the steps above it runs PR-head code under this job's read-only
+      # `contents: read` token, and the block it runs gets only a stub `gh`
+      # and a scrubbed environment.
       - name: Check runtime-deprecation observer cases
         if: always()
         run: bash scripts/check-runtime-deprecation.sh
@@ -268,11 +270,11 @@ jobs:
           # routed around. But warn-forever is the same no-observer failure one
           # layer up, so the check goes red once the tracking issue has been
           # open this long — on a push to the default branch only, never on a
-          # PR (the block below says why). The clock is the issue's own created_at — NOT a
-          # countdown to a hardcoded removal date, which would reintroduce the
+          # PR (the block below says why). The clock is the issue's own
+          # created_at — NOT a countdown to a hardcoded removal date, which would reintroduce the
           # policy table this design deleted and would itself go stale. What is
-          # worth reddening a PR over is not the calendar; it is "this has been
-          # ignored for three weeks".
+          # worth reddening the default branch over is not the calendar; it is
+          # "this has been ignored for ESCALATE_AFTER_DAYS".
           ESCALATE_AFTER_DAYS: 21
         run: |
           set -o pipefail
@@ -307,8 +309,18 @@ jobs:
           fi
 
           inspected=0; skipped=0; annotations=0; unread=0; hits=""
+          # Workflow ids READ this run, and those whose runs carried the warning.
+          # The clean path closes the issue only when every workflow that last
+          # hit was READ again — see the close rule below.
+          read_ids=""; hit_ids=""
           while IFS=$(printf '\t') read -r wf_id wf_name; do
             [ -n "$wf_id" ] || continue
+            # The id is written into the issue and read back by the close rule,
+            # so it must be digits only.
+            case "$wf_id" in *[!0-9]*)
+              printf 'SKIP  %s — workflow id is not numeric\n' "$wf_name"
+              skipped=$((skipped + 1)); continue ;;
+            esac
             # `select(. != null)` is load-bearing. A workflow with NO completed
             # run on the branch makes `.workflow_runs[0]` null, and
             # `null | [...] | @tsv` renders as a two-character string of empty
@@ -384,6 +396,7 @@ jobs:
               skipped=$((skipped + 1)); continue
             fi
             inspected=$((inspected + 1))
+            read_ids="$read_ids $wf_id"
             printf 'READ  %s — run %s (%s)\n' "$wf_name" "$run_id" "$provenance"
             for cr in $crs; do
               # NOT `|| continue`. A failed annotations call and a check-run
@@ -392,7 +405,10 @@ jobs:
               # looked and it was clean" — the silent pass this job's own header
               # forbids, and the exact reason `unread` is reported separately
               # below rather than folded into `annotations`.
-              if ! msgs=$(api "repos/$GITHUB_REPOSITORY/check-runs/$cr/annotations" \
+              # --paginate: the endpoint returns 30 per page by default, and a
+              # warning on page 2 would otherwise read as clean — which now
+              # closes the issue, not merely misses a comment.
+              if ! msgs=$(api "repos/$GITHUB_REPOSITORY/check-runs/$cr/annotations" --paginate \
                             --jq '.[].message'); then
                 printf '::warning::could not read annotations for check-run %s: %s\n' \
                   "$cr" "$(head -c 200 "$err" | head -1)"
@@ -406,7 +422,10 @@ jobs:
               # GitHub's wording, not a contract; see the residual shard for the
               # re-verification trigger.
               hit=$(printf '%s\n' "$msgs" | grep -Ei 'node(\.js)?[[:space:]]*[0-9]+[[:space:]]+(is|are)([[:space:]]+being)?[[:space:]]+deprecated' || true)
-              [ -n "$hit" ] && hits=$(printf '%s\n%s — %s' "$hits" "$wf_name" "$hit")
+              if [ -n "$hit" ]; then
+                hits=$(printf '%s\n%s — %s' "$hits" "$wf_name" "$hit")
+                case " $hit_ids " in *" $wf_id "*) ;; *) hit_ids="$hit_ids $wf_id" ;; esac
+              fi
             done
           done <<< "$wfs"
 
@@ -433,13 +452,20 @@ jobs:
           # CLOSED when the condition clears, or the next runtime cycle finds
           # last cycle's issue, reads its age as hundreds of days and escalates
           # on the first detection, skipping the whole warning window above.
-          # The clean path below closes it. It does not close on a QUALIFIED
-          # pass (unread annotations: the unread check-run may hold the very
-          # warning) nor on an UNVERIFIED one (handled above: no evidence at
-          # all). Skipped workflows do NOT block the close: in steady state
-          # `changelog` is skipped as stale on every run, so a rule that waited
-          # for zero skips would never close and would restore the defect.
-          # The close comment names the skip count instead.
+          # The clean path below closes it, under three conditions:
+          #
+          #  - not on a QUALIFIED pass (unread annotations: the unread check-run
+          #    may hold the very warning), nor on an UNVERIFIED one (handled
+          #    above: no evidence at all);
+          #  - only when every workflow that LAST HIT was READ in this run.
+          #    The issue body and each hit comment carry a `hit-workflow-ids:`
+          #    line, and the close reads the newest one back. Without it, a commit that
+          #    touches any workflow file skips the hitting workflow as stale,
+          #    the pass reads clean, and the clock resets with nothing fixed.
+          #    No line to read means no close: fail closed.
+          #  - other skips do NOT block it: in steady state `changelog` is
+          #    skipped as stale on every run, so a rule that waited for zero
+          #    skips would never close and would restore the defect.
           #
           # Known escape hatch, by design: closing the issue by hand while the
           # condition stands makes the next push file a FRESH issue with a fresh
@@ -449,16 +475,22 @@ jobs:
             default_push=1
           fi
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          bot="github-actions[bot]"
 
           # ONE lookup — two queries could disagree if the issue closed between
-          # them. The title is matched through env, never spliced into the jq
-          # program. Fails distinguishably: a failed query must not read as "no
-          # issue", which would file a duplicate with a fresh clock.
+          # them. Only issues the bot itself opened count: the repo is public,
+          # and anyone can open an issue with this title, which would then
+          # carry the clock (`creator=` narrows the page server-side so other
+          # issues cannot push the real one off it; the jq re-checks it). The
+          # OLDEST match wins, so a duplicate can only make escalation earlier,
+          # never reset it. The title is matched through env, never spliced
+          # into the jq program. Fails distinguishably: a failed query must not
+          # read as "no issue", which would file a duplicate with a fresh clock.
           num=""; opened=""
           find_issue() {
             local row
-            if ! row=$(api "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" \
-                         --jq '[.[] | select(.title == env.ISSUE_TITLE and (has("pull_request") | not))] | .[0] | select(. != null) | [.number, .created_at] | @tsv'); then
+            if ! row=$(api "repos/$GITHUB_REPOSITORY/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+                         --jq '[.[] | select(.title == env.ISSUE_TITLE and .user.login == "github-actions[bot]" and (has("pull_request") | not))] | min_by(.number) | select(. != null) | [.number, .created_at] | @tsv'); then
               printf '::warning::could not query the tracking issue: %s\n' "$(head -c 200 "$err" | head -1)"
               return 1
             fi
@@ -492,20 +524,51 @@ jobs:
               printf 'no open tracking issue to close\n'
               exit 0
             fi
+            # The capture admits digits and spaces only, so the loop below
+            # word-splits nothing but numbers.
+            if ! last_hit=$(api "repos/$GITHUB_REPOSITORY/issues/$num/comments?per_page=100" --paginate \
+                              --jq '.[] | select(.user.login == "github-actions[bot]") | .body | capture("(?m)^hit-workflow-ids: (?<ids>[0-9][0-9 ]*)\r?$")?.ids'); then
+              printf '::warning::could not read tracking issue #%s comments: %s — not closing\n' \
+                "$num" "$(head -c 200 "$err" | head -1)"
+              exit 0
+            fi
+            last_hit=$(printf '%s\n' "$last_hit" | tail -n 1)
+            # No hit comment yet: the issue's own body, written at create.
+            if [ -z "$last_hit" ] && ! last_hit=$(api "repos/$GITHUB_REPOSITORY/issues/$num" \
+                  --jq '.body // "" | capture("(?m)^hit-workflow-ids: (?<ids>[0-9][0-9 ]*)\r?$")?.ids'); then
+              printf '::warning::could not read tracking issue #%s: %s — not closing\n' \
+                "$num" "$(head -c 200 "$err" | head -1)"
+              exit 0
+            fi
+            if [ -z "$last_hit" ]; then
+              printf '::warning::tracking issue #%s has no hit-workflow-ids line, so this run cannot tell whether the workflows that hit were read — not closing\n' "$num"
+              exit 0
+            fi
+            for id in $last_hit; do
+              case " $read_ids " in
+                *" $id "*) ;;
+                *) printf 'not closing tracking issue #%s: workflow %s hit last time and was not read in this run (stale or missing evidence)\n' "$num" "$id"
+                   exit 0 ;;
+              esac
+            done
             body="$RUNNER_TEMP/close-body.md"
             {
-              printf 'Closing: run %s found no runtime deprecation warning.\n\n' "$run_url"
-              printf 'Inspected %s run(s), read %s annotation(s), 0 unreadable; skipped %s workflow(s) with stale or missing runs (those carry no evidence either way).\n\n' \
-                "$inspected" "$annotations" "$skipped"
+              printf 'Closed: run %s found no runtime deprecation warning.\n\n' "$run_url"
+              printf 'Every workflow that hit last time (ids:%s) was read again. Inspected %s run(s), read %s annotation(s), 0 unreadable; skipped %s workflow(s) with stale or missing runs.\n\n' \
+                " $last_hit" "$inspected" "$annotations" "$skipped"
               printf 'Closed so the escalation clock resets: the next detection opens a fresh issue.\n'
             } > "$body"
-            if api -X POST "repos/$GITHUB_REPOSITORY/issues/$num/comments" -F "body=@$body" >/dev/null \
-               && api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$num" -f state=closed -f state_reason=completed >/dev/null; then
-              printf 'closed tracking issue #%s\n' "$num"
-            else
+            # Close FIRST: the reset is what matters. A failed comment after it
+            # only loses the explanation; a comment before a failed close would
+            # repeat on every later clean push.
+            if ! api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$num" -f state=closed -f state_reason=completed >/dev/null; then
               printf '::warning::could not close tracking issue #%s: %s — the escalation clock will not reset\n' \
                 "$num" "$(head -c 200 "$err" | head -1)"
+              exit 0
             fi
+            printf 'closed tracking issue #%s\n' "$num"
+            api -X POST "repos/$GITHUB_REPOSITORY/issues/$num/comments" -F "body=@$body" >/dev/null \
+              || printf '::warning::closed issue #%s but could not comment on it: %s\n' "$num" "$(head -c 200 "$err" | head -1)"
             exit 0
           fi
 
@@ -542,7 +605,7 @@ jobs:
               printf '::warning::tracking issue #%s has been open %s days (since %s), past its %s-day bound. Not red here: this is a %s event and the verdict describes %s, not this change — the next push to %s goes red\n' \
                 "$num" "$age" "$opened" "$ESCALATE_AFTER_DAYS" "$GITHUB_EVENT_NAME" "$tip" "$tip"
             fi
-            printf 'not filing an issue: event is %s, and a fork pull_request token is read-only\n' "$GITHUB_EVENT_NAME"
+            printf 'not filing an issue: event is %s, not a push to %s\n' "$GITHUB_EVENT_NAME" "$tip"
             exit 0
           fi
           body="$RUNNER_TEMP/issue-body.md"
@@ -551,16 +614,18 @@ jobs:
             printf 'Run: %s\n\n```\n' "$run_url"
             printf '%s\n' "$hits"
             printf '```\n\nThe warning names the action by its pinned SHA. Bump it per the\n'
-            printf 'action-pinning recipe in `.github/workflows/model-pins.yml`.\n'
+            printf 'action-pinning recipe in `.github/workflows/model-pins.yml`.\n\n'
+            # Read back by the close rule above. Digits and spaces only.
+            printf 'hit-workflow-ids:%s\n' "$hit_ids"
           } > "$body"
           # REST, not `gh issue …`: this job has no checkout, so gh has no
           # local repository to infer the target from.
           if [ -n "$num" ]; then
             api -X POST "repos/$GITHUB_REPOSITORY/issues/$num/comments" -F "body=@$body" >/dev/null \
-              || printf '::warning::could not comment on issue #%s\n' "$num"
+              || printf '::warning::could not comment on issue #%s: %s\n' "$num" "$(head -c 200 "$err" | head -1)"
           else
             api -X POST "repos/$GITHUB_REPOSITORY/issues" -f title="$ISSUE_TITLE" -F "body=@$body" >/dev/null \
-              || printf '::warning::could not open the tracking issue\n'
+              || printf '::warning::could not open the tracking issue: %s\n' "$(head -c 200 "$err" | head -1)"
           fi
           if [ "$over" -eq 1 ]; then
             printf '::error::this has been open %s days (issue #%s, since %s), past its %s-day bound. Bump the pin\n' \
