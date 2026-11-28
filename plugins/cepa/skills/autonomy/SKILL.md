@@ -2290,7 +2290,7 @@ limits.
      Orca prompted nothing that was alive until coord@main ran `run-use` by
      hand.
      ```bash
-     # Run with a tool timeout of at least 8 minutes (the script's header
+     # Run with a tool timeout of at least 10 minutes (the script's header
      # states its worst case).
      unset CEPA_ROOT
      for R in "${CEPA_PLUGIN_ROOT:-}/scripts/resolve-plugin-root.sh" \

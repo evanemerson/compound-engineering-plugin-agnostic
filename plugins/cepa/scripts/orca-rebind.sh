@@ -250,10 +250,15 @@
 #   - `run-current` is read first on every path, so a failed or unknown
 #     `run-current` stops a re-bind even when `confirm:` names the Run. That
 #     fails closed: rerun, or fix what changed in Orca.
-#   - Worst case about 190 seconds (each of five reads 2 x 17, run-use 17),
-#     plus 34 s for `environment list` and 34 s for each WSL host (at most
-#     5) when the holder is absent: run the block with a tool timeout of at
-#     least 8 minutes.
+#   - Worst case 561 seconds: run the block with a tool
+#     timeout of at least 10 minutes. Each call is bounded at 17 s (15 plus the 2-second kill),
+#     and a read may run twice (the vsock retry), so 34 s a read. The longest
+#     path, with the holder absent, makes 16 reads and run-use: run-current,
+#     run-show, terminal list, environment list, up to 5 omitted hosts'
+#     lists, up to 5 more WSL hosts' lists, the recheck and the re-read
+#     (16 x 34 + 17). check-orca-nudge.sh's REBIND leg sums that path's
+#     calls and pins this number (punch-list L110; up to 1.63.4 this line
+#     left out the omitted hosts and said about 190 s and 8 minutes).
 #   - It does not wait for or prove Orca's prompts reach the new terminal;
 #     it proves the Run's record names it.
 set -u
