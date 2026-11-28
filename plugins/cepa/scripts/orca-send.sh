@@ -226,6 +226,9 @@
 #   below): `Orca alert recorded: <file> (orca-health.sh reports it)`, or
 #   `Orca alert not recorded: <reason>`. Last, it prints:
 #   Ending first line: Needed from you: paste the block below into <target>
+#   — except a `coord:` message that exit 5 kept pending in the outbox
+#   (#21): its ending says not to send it again, because the receiver's
+#   drain delivers it and a pasted copy would be a second file.
 #   <target> is printed only when it passes the target check; any other value
 #   prints `the target session`. With a `session:` field, the line names
 #   `<session> (<target>)`, or `<session>` alone when the target failed its
@@ -331,7 +334,11 @@
 #   - <repo> is §12b rule 6's <repo> (the main checkout's directory name) as
 #     autonomy §5 `slug(x)` writes it. It is checked FIRST, right after the
 #     message file is read: it must equal slug(<repo>) (so it is not empty,
-#     `.`, `..`, and does not start with `-`).
+#     `.`, `..`, and does not start with `-`), and it must not be `_invalid`,
+#     `refused` or `delivered`, the names the outbox keeps for itself (#18:
+#     `_invalid` is the invalid-target directory, and the other two are the
+#     status directories inside each repo's, so the prune would read a repo
+#     of either name as that status).
 #   - THE OUTBOX. A `coord:` message is written to disk before any other
 #     check and before any send: <outbox>/<repo>/<UTC time>-<rand>.md, mode
 #     600, directories mode 700. <outbox> is CEPA_ORCA_OUTBOX_DIR, else
@@ -361,6 +368,21 @@
 #     an `outbox_mismatch` alert. A read that fails, is truncated or has a
 #     shape this reader does not know: pending and an `outbox_unreadable`
 #     alert. Pending never retries: the receiver's drain is the one owner.
+#     A failed field read is not the only unknown shape: when Runs claim
+#     the repo and `worktree ps` has agent rows, but no row carries the
+#     `hasLivePty` key at all, Orca has dropped or renamed it, so every
+#     coordinator would read as not live with no alert (#25). That is
+#     `outbox_unreadable`. (Measured on Orca 1.4.280, 2026-11-28, read only:
+#     15 rows had no key and 10 had `true`; none had `false`. A row with no
+#     key is a closed tab, so one live row anywhere, such as the sender's
+#     own, keeps this guard quiet.)
+#     THE RESOLVER DEADLINE (#17). The resolver's reads (the bot list, up to
+#     20 Run-list pages, the terminal list, worktree ps) stop at 90 s in all:
+#     before each read, a resolver past 90 s is pending with an
+#     `outbox_unreadable` alert ("the resolver passed its 90-second
+#     deadline"), so the send never runs past the 600 s tool bound with no
+#     line. CEPA_ORCA_RESOLVE_DEADLINE (a whole number of seconds, 1 to 90)
+#     only shortens it; the check uses it to reach the deadline quickly.
 #   - Delivered = `Orca send stored` (the proof above) to a handle that was
 #     live right before the send: the file moves to
 #     <repo>/delivered/<name stem>.to-<handle>.md. Exit 5 leaves it pending
@@ -368,7 +390,13 @@
 #   - RETENTION (#18). Every coord: send prunes outbox files older than 7
 #     days by the time in their name, in every status. Pruning a pending or
 #     refused file (one nobody acked) writes an `outbox_pruned` alert. A
-#     sender never puts patient data in a coordinator message.
+#     sender never puts patient data in a coordinator message. It also
+#     removes each `.new.*` file older than an hour in a repo's directory: a
+#     write a killed sender left behind (review #19), which no reader shows.
+#   - THE SLUG LIMIT (#22). The directory is slug(<repo>), not a repo
+#     identity: two repos whose names slug alike (`foo.bar` and `foo-bar`,
+#     or two clones of one name) share one outbox, and the resolver then
+#     reads both repos' coord@main sessions as one repo's.
 #   - The resolved handle then follows the nudge rules of a `term_` target.
 #   - THE BOT FIRST (punch-list L103 C2). Before the Run list, the resolver
 #     reads `bot list --json` (Orca 1.4.280, read only, 2026-11-27: `ok`,
@@ -560,6 +588,9 @@ cepa_send_outcome= cepa_send_session=
 # THE COORD ADDRESS state: the target repo, the outbox root, and this
 # message's outbox file (empty until written).
 cepa_send_coord= cepa_send_obox= cepa_send_oroot=
+# Set when exit 5 kept this message pending in the outbox (#21): the ending
+# then says the drain delivers it, never to paste it.
+cepa_send_obox_kept=
 
 cepa_send_valid_target() {
   [[ $cepa_send_target =~ ^(term_[0-9a-f-]{36}|run:[A-Za-z0-9_-]{1,64}|dispatch:[A-Za-z0-9_-]{1,64}|coord:[A-Za-z0-9_-]{1,100}|bot:[A-Za-z0-9_][A-Za-z0-9._-]{0,104})$ ]]
@@ -592,6 +623,12 @@ cepa_send_who() {
 }
 cepa_send_ending() {
   local p="Ending first line: Needed from you: paste the block below into" s=$cepa_send_session
+  # #21 (review of PR #127): a coord: message that exit 5 left pending is
+  # the drain's to deliver; a pasted copy would be a second outbox file.
+  if [ -n "$cepa_send_obox_kept" ] && [ -f "$cepa_send_obox" ]; then
+    echo "Ending first line: Needed from you: nothing now; do not send it again: it waits in the outbox as ${cepa_send_obox#"$cepa_send_oroot"/}, and coord@main of $cepa_send_coord shows it on its next turn (§12b rule 8)"
+    return 0
+  fi
   if [ "$cepa_send_type" = reply ]; then
     if [[ $cepa_send_target =~ ^msg_[0-9a-f]{6,32}$ ]]; then
       echo "$p ${s:+$s, }the session that asked $cepa_send_target"
@@ -674,6 +711,7 @@ cepa_send_obox_note() {
     echo "Orca outbox: kept as refused: _invalid/$n"
   else
     echo "Orca outbox: kept as pending: $d/$n (the receiver's drain delivers it)"
+    cepa_send_obox_kept=1
   fi
 }
 refuse() { echo "Orca send refused: $1"; cepa_send_obox_note refused; cepa_send_alert send_refused "$1"; cepa_send_ending; exit 4; }
@@ -689,23 +727,31 @@ pending() {
   echo "Ending first line: Needed from you: nothing now; coord@main of $cepa_send_coord shows the message from the outbox on its next turn (§12b rule 8)"
   exit 6
 }
+# A refusal inside the outbox write (#24, review of PR #127): the message file
+# is already removed, so no copy of the text is left; the line says so.
+cepa_send_obox_refuse() {
+  echo "Orca outbox: not written; the message file is already removed, so its text is lost: write a new message file"
+  refuse "$1"
+}
 # Writes this message to the outbox (THE COORD ADDRESS). $1 is the directory
 # under the root: the checked repo, or _invalid. Fails closed: a copy that
 # cannot be written is a refusal, and the reason says so.
 cepa_send_obox_write() {
   local sub=$1 root d t stamp tmp me wt repo typ sess tg=coord:$1
   [ "$sub" != _invalid ] || tg=invalid
+  # #24 (review of PR #127): the message file is already removed, so a
+  # refusal here leaves no copy of the text; the line says to write a new one.
   root=${CEPA_ORCA_OUTBOX_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/cepa/outbox}
-  [[ $root == /* ]] || refuse "the outbox directory is not an absolute path"
+  [[ $root == /* ]] || cepa_send_obox_refuse "the outbox directory is not an absolute path"
   d=$root/$sub
-  ( umask 077 && mkdir -p "$d" ) 2>/dev/null || refuse "the outbox directory could not be made"
+  ( umask 077 && mkdir -p "$d" ) 2>/dev/null || cepa_send_obox_refuse "the outbox directory could not be made"
   [ -d "$root" ] && [ ! -L "$root" ] && [ -O "$root" ] && [ -d "$d" ] && [ ! -L "$d" ] && [ -O "$d" ] \
-    || refuse "the outbox directory is not a directory this user owns"
-  chmod 700 "$root" "$d" 2>/dev/null || refuse "the outbox directory could not be made"
+    || cepa_send_obox_refuse "the outbox directory is not a directory this user owns"
+  chmod 700 "$root" "$d" 2>/dev/null || cepa_send_obox_refuse "the outbox directory could not be made"
   t=$(date +%s 2>/dev/null) || t=
   [[ $t =~ ^[0-9]{1,12}$ ]] || t=0
   stamp=$(date -u +%Y%m%dT%H%M%SZ 2>/dev/null) || stamp=
-  [[ $stamp =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || refuse "the outbox file could not be written"
+  [[ $stamp =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || cepa_send_obox_refuse "the outbox file could not be written"
   repo=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || repo=
   case "$repo" in /*/.git) repo=${repo%/.git} repo=${repo##*/} ;; *) repo=unknown ;; esac
   [[ $repo =~ ^[A-Za-z0-9._@-]{1,100}$ ]] || repo=unknown
@@ -718,7 +764,7 @@ cepa_send_obox_write() {
   [[ $typ =~ ^[a-z_]{1,20}$ ]] || typ=invalid
   sess=${cepa_send_f_session-}
   [[ $sess =~ ^[A-Za-z0-9._@]([A-Za-z0-9._@-]{0,99})$ ]] || sess=
-  tmp=$( umask 077 && mktemp "$d/.new.XXXXXXXX" 2>/dev/null ) || refuse "the outbox file could not be written"
+  tmp=$( umask 077 && mktemp "$d/.new.XXXXXXXX" 2>/dev/null ) || cepa_send_obox_refuse "the outbox file could not be written"
   if printf '%s\n' "cepa-outbox 1" "time=$t" "repo=$repo" "worktree=$wt" "sender=$me" \
       "target=$tg" "type=$typ" "session=$sess" "---" "$cepa_send_msg" >"$tmp" 2>/dev/null \
       && chmod 600 "$tmp" 2>/dev/null \
@@ -727,7 +773,7 @@ cepa_send_obox_write() {
     cepa_send_oroot=$root cepa_send_obox=$d/$stamp-${tmp##*.new.}.md
   else
     rm -f "$tmp" 2>/dev/null
-    refuse "the outbox file could not be written"
+    cepa_send_obox_refuse "the outbox file could not be written"
   fi
 }
 # RETENTION (#18): outbox files older than 7 days go, in every status. A
@@ -764,6 +810,10 @@ cepa_send_obox_prune() {
     fi
     rm -f -- "$f" 2>/dev/null || echo "Orca outbox: could not prune $st/${f##*/}"
   done
+  # Review #19: a `.new.*` write that a killed sender left, over an hour old.
+  # Only a regular file of this user's goes; find prints nothing on success.
+  find "$cepa_send_oroot" -mindepth 2 -maxdepth 2 -name '.new.*' -type f -user "$(id -u)" -mmin +60 \
+    -delete 2>/dev/null || echo "Orca outbox: could not prune old .new files"
 }
 # True when the count alert that covered outbox:<$1>:<$2> is acked under
 # acked/<$3> or acked/<$4> of the alert directory (L87). That alert is keyed
@@ -881,7 +931,11 @@ rm -f -- "$cepa_send_file" 2>/dev/null
 # outbox before every other check, so a refusal below keeps its text.
 if [[ ${cepa_send_f_target-} == coord:* ]]; then
   cepa_send_coord=${cepa_send_f_target#coord:}
-  if [[ $cepa_send_coord =~ ^[A-Za-z0-9_-]{1,100}$ ]] && [ "$(cepa_send_slug "$cepa_send_coord")" = "$cepa_send_coord" ]; then
+  if [[ $cepa_send_coord =~ ^(_invalid|refused|delivered)$ ]]; then
+    cepa_send_coord=
+    cepa_send_obox_write _invalid
+    refuse "the coord: repo is a name the outbox keeps for itself (_invalid, refused, delivered)"
+  elif [[ $cepa_send_coord =~ ^[A-Za-z0-9_-]{1,100}$ ]] && [ "$(cepa_send_slug "$cepa_send_coord")" = "$cepa_send_coord" ]; then
     cepa_send_obox_write "$cepa_send_coord"
     cepa_send_obox_prune
   else
@@ -1028,8 +1082,18 @@ cepa_send_req=$(python3 -I -c 'import uuid; print(uuid.uuid4())' 2>/dev/null)
 # terminal list and worktree ps, then prints one line: `SEND <handle>`, or
 # `PENDING <kind> <reason>`. A read that fails is `PENDING outbox_unreadable`.
 cepa_send_bot=
+# THE RESOLVER DEADLINE (header, #17): checked before each resolver read.
+cepa_send_dl=90
+[[ ${CEPA_ORCA_RESOLVE_DEADLINE:-} =~ ^[1-9][0-9]?$ ]] && [ "$CEPA_ORCA_RESOLVE_DEADLINE" -le 90 ] \
+  && cepa_send_dl=$CEPA_ORCA_RESOLVE_DEADLINE
+cepa_send_dl_t0=$SECONDS
+cepa_send_dl_check() {
+  [ $((SECONDS - cepa_send_dl_t0)) -lt "$cepa_send_dl" ] \
+    || pending outbox_unreadable "the resolver passed its $cepa_send_dl-second deadline"
+}
 if [ -n "$cepa_send_coord" ]; then
   # THE BOT FIRST (L103 C2): a bot named <repo>-bot is the coordinator.
+  cepa_send_dl_check
   if cepa_send_orca "$cepa_send_tmp/bots.json" bot list --json; then
     cepa_send_bot=$(python3 -I - "$cepa_send_tmp/bots.json" "$cepa_send_coord-bot" <<'PY' 2>/dev/null
 import json, sys
@@ -1063,6 +1127,7 @@ elif [ -n "$cepa_send_coord" ]; then
   cepa_send_cur= cepa_send_pg=0
   while :; do
     cepa_send_pg=$((cepa_send_pg + 1))
+    cepa_send_dl_check
     if [ -z "$cepa_send_cur" ]; then
       cepa_send_orca "$cepa_send_tmp/runs.$cepa_send_pg.json" orchestration run-list --limit 100 --json --full
     else
@@ -1087,8 +1152,10 @@ PY
     [ "$cepa_send_cur" != END ] || break
     [ "$cepa_send_pg" -lt 20 ] || pending outbox_unreadable "the Run list has more than 20 pages"
   done
+  cepa_send_dl_check
   cepa_send_orca "$cepa_send_tmp/tlist.json" terminal list --limit 1000 --json \
     || pending outbox_unreadable "the terminal list could not be read"
+  cepa_send_dl_check
   cepa_send_orca "$cepa_send_tmp/ps.json" worktree ps --json \
     || pending outbox_unreadable "worktree ps could not be read"
   cepa_send_res=$(python3 -I - "$cepa_send_tmp" "$cepa_send_pg" "$cepa_send_coord" <<'PY' 2>/dev/null
@@ -1123,6 +1190,10 @@ def main():
     terms = {t["handle"]: t for t in tl["terminals"]}
     wts = {w["path"]: w for w in ps["worktrees"]}
     agents = [a for w in ps["worktrees"] for a in (w.get("agents") or [])]
+    # #25: Runs claim the repo and ps has agent rows, but no row carries the
+    # hasLivePty key at all: Orca dropped or renamed it (header).
+    if claimed and agents and not any("hasLivePty" in a for a in agents):
+        return "PENDING outbox_unreadable the Orca output has a shape this reader does not know"
     live, wrong = set(), set()
     for h in claimed:
         t = terms.get(h)

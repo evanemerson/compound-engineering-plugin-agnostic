@@ -49,11 +49,11 @@ summary:
   p1: 3
   p2: 8
   p3: 15
-  pending: 12
+  pending: 1
   ready: 0
   skipped: 0
-  applied: 14
-  deferred: 0
+  applied: 23
+  deferred: 2
 ---
 
 # Review Findings — 2026-11-02 09:41
@@ -304,7 +304,7 @@ Plan-review #10 shows delivered files whose handle is not live. A live receiver 
 Recommended: record the stored `msg_` id in the delivered name, and show a delivered file only when that message is unread in Orca (or Orca cannot be read). Needs a measured read of a dead handle's inbox state. Not applied: it changes #10's rule.
 
 ### 16
-- status: pending
+- status: applied
 - severity: P3
 - agent: security-sentinel, reliability-reviewer
 - category: Reliability
@@ -319,8 +319,10 @@ Each file may hold 28 KB; a looping or hostile sender fills the coordinator's co
 **Fix:**
 Recommended: show at most 10 files or 64 KiB per turn and print `N more not shown`.
 
+Applied (punch-list L69, 1.63.3): one show prints at most 10 files and 64 KiB of bodies, oldest first, then `ORCA outbox: <n> more message(s) … not shown`. Cases: DRAIN shows at most 10 files a turn / 64 KiB of bodies a turn; mutants cap-files-off, cap-bytes-off.
+
 ### 17
-- status: pending
+- status: applied
 - severity: P3
 - agent: reliability-reviewer
 - category: Reliability
@@ -335,8 +337,10 @@ Up to 20 run-list pages plus four more calls, each 34 s with its retry: about 80
 **Fix:**
 Recommended: a total deadline (about 90 s) checked before each resolver call; past it, `pending outbox_unreadable`.
 
+Applied (L69): THE RESOLVER DEADLINE, 90 s over the bot list, every Run-list page, the terminal list and worktree ps, checked before each read; past it, pending with an `outbox_unreadable` alert ("the resolver passed its 90-second deadline", added to orca-health.sh REASONS). CEPA_ORCA_RESOLVE_DEADLINE only shortens it (1-90). Cases: RESOLVE the resolver stops at its deadline, the deadline stops before the next page; mutants deadline-off, reason-deadline-gone.
+
 ### 18
-- status: pending
+- status: applied
 - severity: P3
 - agent: security-sentinel
 - category: Correctness
@@ -351,8 +355,10 @@ A repo named `_invalid` collides with the invalid-target directory; one named `r
 **Fix:**
 Recommended: refuse those names as `<repo>`.
 
+Applied (L69): orca-send.sh refuses coord:_invalid, coord:refused and coord:delivered into _invalid/; orca-outbox.sh refuses a repo with one of those slugs. New reason added to REASONS. Re-measured first: `[[ _invalid =~ ^[A-Za-z0-9_-]{1,100}$ ]]` and slug(_invalid) = _invalid, so origin/main 24712d8 took all three. Mutants reserved-repo-ok, reserved-key-ok, reason-reserved-gone.
+
 ### 19
-- status: pending
+- status: applied
 - severity: P3
 - agent: reliability-reviewer, adversarial-reviewer
 - category: Reliability
@@ -367,8 +373,10 @@ Neither the drain, health nor the prune looks at `.new.*`, so they accumulate.
 **Fix:**
 Recommended: prune `.new.*` older than an hour.
 
+Applied (L69): every coord: send's prune removes `.new.*` files of this user over an hour old in a repo's directory (`find -mindepth 2 -maxdepth 2 -mmin +60 -delete`). Case: PRUNE a .new file over an hour old goes, a fresh one stays; mutant new-prune-off.
+
 ### 20
-- status: pending
+- status: deferred
 - severity: P3
 - agent: reliability-reviewer
 - category: Reliability
@@ -383,8 +391,10 @@ N ambiguous or unreadable sends make N alerts, each acked by its own key.
 **Fix:**
 Recommended: key resolver alerts by kind, target and UTC hour, as health keys other repeating alerts.
 
+Deferred (L69 shard item 1): still holds (orca-health.sh keys each outbox_* alert by its own file name, `key = "outbox:%s:%s:%s" % (orepo, cls, n)`). The fix is a keying change in orca-health.sh that also changes what one ack silences: an operator choice.
+
 ### 21
-- status: pending
+- status: applied
 - severity: P3
 - agent: reliability-reviewer
 - category: Reliability
@@ -399,8 +409,10 @@ The file stays pending and the drain owns it; pasting the block makes a second o
 **Fix:**
 Recommended: for a coord: target, the exit-5 ending says the message waits in the outbox and must not be re-sent.
 
+Applied (L69): when exit 5 kept a coord: message pending, the ending is `Needed from you: nothing now; do not send it again: it waits in the outbox as <repo>/<file>, …`. A refused coord: message still says to paste. Cases: RESOLVE an unproven / a failed coord send says not to send it again; mutant kept-ending-off.
+
 ### 22
-- status: pending
+- status: applied
 - severity: P3
 - agent: adversarial-reviewer
 - category: Correctness
@@ -415,8 +427,10 @@ Recommended: for a coord: target, the exit-5 ending says the message waits in th
 **Fix:**
 Recommended: state it as a limit in the orca-send.sh header and rule 1, or add a repo identity (common-dir hash) to the header.
 
+Applied the first recommended option (L69): the slug limit is stated in orca-send.sh (THE SLUG LIMIT) and in orca-outbox.sh STATED LIMITS. A repo identity in the header is deferred (L69 shard item 3): it is a format change.
+
 ### 23
-- status: pending
+- status: deferred
 - severity: P3
 - agent: security-sentinel
 - category: Compliance
@@ -431,8 +445,10 @@ A mistaken send from a PHI repo leaves the body at rest (mode 600) for a week.
 **Fix:**
 Recommended: delete a file on ack (or keep `.drained` 24 h), and consider refusing bodies that match the repo's PHI scrub patterns.
 
+Deferred (L69 shard item 2): still holds (drained bodies are pruned at 7 days with every other status). Retention and a PHI-pattern refusal are a compliance surface (autonomy §4 carve-out): the operator's call.
+
 ### 24
-- status: pending
+- status: applied
 - severity: P3
 - agent: silent-failure-hunter
 - category: Silent failure
@@ -447,8 +463,10 @@ The message file is removed before the outbox copy exists, so an outbox-write re
 **Fix:**
 Recommended: add "the message text is lost; write a new file" to that reason (and to REASONS).
 
+Applied (L69): every refusal inside the outbox write now first prints `Orca outbox: not written; the message file is already removed, so its text is lost: write a new message file`. The alert reason is unchanged, so REASONS needs no edit: the sender, who must rewrite, reads the line. Case: WRITE a refused outbox write says the text is lost; mutant obox-refuse-silent.
+
 ### 25
-- status: pending
+- status: applied
 - severity: P3
 - agent: silent-failure-hunter
 - category: Silent failure
@@ -463,8 +481,10 @@ If Orca renames the field, every coordinator reads as not live and sends stay pe
 **Fix:**
 Recommended: when coordinators are claimed and no agent row carries `hasLivePty`, return `outbox_unreadable`; raise an alert when the refused move fails.
 
+Applied (L69): when Runs claim the repo and worktree ps has agent rows but no row carries the hasLivePty key, the resolver is `outbox_unreadable`. Measured on Orca 1.4.280, 2026-11-28, read only (`worktree ps --json`, rows counted by key): 15 rows had no key, 10 had true, none had false, so a live machine always has a row with the key. The refused-move half: `refuse()` already writes a send_refused alert after the failed move (orca-send.sh `refuse() { …; cepa_send_obox_note refused; cepa_send_alert send_refused …`), so the alert is there; the drain labelling that file pending is L69 shard item 4. Cases: RESOLVE no agent row with a hasLivePty key is unreadable; mutant pty-key-guard-off.
+
 ### 26
-- status: pending
+- status: applied
 - severity: P3
 - agent: pr-test-analyzer
 - category: Test coverage
@@ -479,7 +499,9 @@ No mutant kills a wrong `--type` or a dropped `--retry-request` in the send argv
 **Fix:**
 Recommended: add those cases and one mutant each.
 
+Applied (L69): cases for the send argv (type and request id), the ack's -f/-L guard (a symlink and a directory are never moved), a pane with two agent rows (resolver and drain), the 7-day cut to the hour (prune and drain), and a coord@main sending to its own repo (delivered to itself, never re-shown). Mutants send-type-fixed, send-no-request-id, ack-follows-symlink, ack-any-type, two-rows-live, drain-two-rows-live, prune-cut-hour, drain-cut-hour. The self-send case has no mutant (no code excludes self). The drain's exit-5 crash path has no case: no input reaches it (L69 shard item 5).
+
 ---
 
-**Summary:** 26 findings (3 P1, 8 P2, 15 P3); 14 applied, 12 pending.
+**Summary:** 26 findings (3 P1, 8 P2, 15 P3); 23 applied, 2 deferred, 1 pending (#15: the operator chose keep, punch-list L69).
 **Next step:** Run `/cepa:triage` (batch auto-apply by default; pass `interactive` for one-at-a-time).

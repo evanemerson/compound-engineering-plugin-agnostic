@@ -8,14 +8,15 @@
 # worktreePath (UNC), connected}], truncated}; `worktree ps` ->
 # result.{worktrees[{path (UNC), isMainWorktree, agents[{paneKey, state,
 # hasLivePty?}]}], truncated}. Env: STUB_STATE, STUB_LOG. Fault switches are
-# the state's "mode" list. Never reaches a real Orca.
+# the state's "mode" list (`runlist_slow` sleeps 1.2 s per run-list page).
+# Never reaches a real Orca.
 #
 # L72: Orca 1.4.246 prints an orchestration read in a concise view unless the
 # call carries `--full`. So does this stub: an ok answer to such a read
 # without `--full` goes through orca-short-shape.py, beside this file. Inbox
 # rows carry `thread_id` and `created_at`, as a full 1.4.246 row does. Mode
 # "short" answers in the short shape even with `--full`.
-import importlib.util, json, os, sys
+import importlib.util, json, os, sys, time
 _ss = importlib.util.spec_from_file_location(
     "orca_short_shape", os.path.join(os.path.dirname(os.path.abspath(__file__)), "orca-short-shape.py"))
 _ssm = importlib.util.module_from_spec(_ss)
@@ -50,6 +51,8 @@ verb = " ".join(argv[:2])
 if verb == "orchestration run-list":
     if "runlist_fail" in MODE:
         err("runtime_unavailable")
+    if "runlist_slow" in MODE:
+        time.sleep(1.2)   # L69 #17: the resolver deadline case
     runs, size = st.get("runs", []), int(st.get("page", 100))
     c = opt("--cursor") or ""
     i = int(c[1:]) if c[:1] == "c" and c[1:].isdigit() else 0   # an unknown cursor reads from the start
