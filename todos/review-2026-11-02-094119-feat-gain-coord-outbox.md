@@ -319,7 +319,7 @@ Each file may hold 28 KB; a looping or hostile sender fills the coordinator's co
 **Fix:**
 Recommended: show at most 10 files or 64 KiB per turn and print `N more not shown`.
 
-Applied (punch-list L69, 1.63.3): one show prints at most 10 files and 64 KiB of bodies, oldest first, then `ORCA outbox: <n> more message(s) … not shown`. Cases: DRAIN shows at most 10 files a turn / 64 KiB of bodies a turn; mutants cap-files-off, cap-bytes-off.
+Applied (punch-list L69, 1.63.3): one show prints at most 10 files and 64 KiB of bodies, picked pending first (PR #156 review), printed oldest first, then `ORCA outbox: <n> more message(s) … not shown`. Cases: DRAIN shows at most 10 files a turn / 64 KiB of bodies a turn; mutants cap-files-off, cap-bytes-off.
 
 ### 17
 - status: applied
@@ -337,7 +337,7 @@ Up to 20 run-list pages plus four more calls, each 34 s with its retry: about 80
 **Fix:**
 Recommended: a total deadline (about 90 s) checked before each resolver call; past it, `pending outbox_unreadable`.
 
-Applied (L69): THE RESOLVER DEADLINE, 90 s over the bot list, every Run-list page, the terminal list and worktree ps, checked before each read; past it, pending with an `outbox_unreadable` alert ("the resolver passed its 90-second deadline", added to orca-health.sh REASONS). CEPA_ORCA_RESOLVE_DEADLINE only shortens it (1-90). Cases: RESOLVE the resolver stops at its deadline, the deadline stops before the next page; mutants deadline-off, reason-deadline-gone.
+Applied (L69): THE RESOLVER DEADLINE, no new read after 90 s (the last read runs to its bound, so about 124 s) over the bot list, every Run-list page, the terminal list and worktree ps, checked before each read; past it, pending with an `outbox_unreadable` alert ("the resolver passed its 90-second deadline", added to orca-health.sh REASONS). CEPA_ORCA_RESOLVE_DEADLINE only shortens it (1-90). Cases: RESOLVE the resolver stops at its deadline, the deadline stops before the next page; mutants deadline-off, reason-deadline-gone.
 
 ### 18
 - status: applied
@@ -481,7 +481,7 @@ If Orca renames the field, every coordinator reads as not live and sends stay pe
 **Fix:**
 Recommended: when coordinators are claimed and no agent row carries `hasLivePty`, return `outbox_unreadable`; raise an alert when the refused move fails.
 
-Applied (L69): when Runs claim the repo and worktree ps has agent rows but no row carries the hasLivePty key, the resolver is `outbox_unreadable`. Measured on Orca 1.4.280, 2026-11-28, read only (`worktree ps --json`, rows counted by key): 15 rows had no key, 10 had true, none had false, so a live machine always has a row with the key. The refused-move half: `refuse()` already writes a send_refused alert after the failed move (orca-send.sh `refuse() { …; cepa_send_obox_note refused; cepa_send_alert send_refused …`), so the alert is there; the drain labelling that file pending is L69 shard item 4. Cases: RESOLVE no agent row with a hasLivePty key is unreadable; mutant pty-key-guard-off.
+Applied (L69): when Runs claim the repo and the sender's own pane row has no hasLivePty key, the resolver is `outbox_unreadable` (this script runs in a live pty, so that row must carry it). Measured on Orca 1.4.280, 2026-11-28, read only (`worktree ps --json`, rows counted by key): 15 rows had no key, 10 had true, none had false. The PR #156 review narrowed it from "no row anywhere" to the sender's own row: a sender with no pane skips the guard. The refused-move half: `refuse()` already writes a send_refused alert after the failed move (orca-send.sh `refuse() { …; cepa_send_obox_note refused; cepa_send_alert send_refused …`), so the alert is there; the drain labelling that file pending is L69 shard item 4. Cases: RESOLVE no agent row with a hasLivePty key is unreadable; mutant pty-key-guard-off.
 
 ### 26
 - status: applied

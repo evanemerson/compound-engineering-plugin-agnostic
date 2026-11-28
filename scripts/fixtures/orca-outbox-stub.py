@@ -8,7 +8,8 @@
 # worktreePath (UNC), connected}], truncated}; `worktree ps` ->
 # result.{worktrees[{path (UNC), isMainWorktree, agents[{paneKey, state,
 # hasLivePty?}]}], truncated}. Env: STUB_STATE, STUB_LOG. Fault switches are
-# the state's "mode" list (`runlist_slow` sleeps 1.2 s per run-list page).
+# the state's "mode" list (`runlist_slow` sleeps per run-list page and `tlist_slow` per terminal list,
+# the state's "sleep" seconds, 1.2 by default).
 # Never reaches a real Orca.
 #
 # L72: Orca 1.4.246 prints an orchestration read in a concise view unless the
@@ -52,7 +53,7 @@ if verb == "orchestration run-list":
     if "runlist_fail" in MODE:
         err("runtime_unavailable")
     if "runlist_slow" in MODE:
-        time.sleep(1.2)   # L69 #17: the resolver deadline case
+        time.sleep(float(st.get("sleep", 1.2)))   # L69 #17: the resolver deadline cases
     runs, size = st.get("runs", []), int(st.get("page", 100))
     c = opt("--cursor") or ""
     i = int(c[1:]) if c[:1] == "c" and c[1:].isdigit() else 0   # an unknown cursor reads from the start
@@ -63,6 +64,8 @@ if verb == "orchestration run-list":
 if verb == "terminal list":
     if "tlist_fail" in MODE:
         err("runtime_unavailable")
+    if "tlist_slow" in MODE:
+        time.sleep(float(st.get("sleep", 1.2)))   # L69 #17: the deadline check before worktree ps
     out({"id": "x", "ok": True, "result": {"terminals": st.get("terminals", []),
                                            "truncated": "tlist_trunc" in MODE, "totalCount": 0}})
 if verb == "worktree ps":

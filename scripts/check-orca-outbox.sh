@@ -37,7 +37,11 @@
 #             stops at its deadline (#17); the argv carries the type and a
 #             request id (#26); exit 5 keeps a coord: message pending and
 #             says not to send it again (#21); a coord@main's send to its
-#             own repo is delivered to itself and never re-shown.
+#             own repo is delivered to itself and never re-shown. PR #156
+#             review: the guard reads only the sender's own pane row (a
+#             sender with no pane skips it); the deadline is also checked
+#             before the terminal list and worktree ps; reserved names in
+#             any case.
 #             L103 C2: a bot named <repo>-bot is sent to first (delivered as
 #             `.drained`, never nudged, no Run-list read); a prefix repo's
 #             bot, a bot named for the bare repo and two bots of one name are
@@ -60,7 +64,8 @@
 #             moves the file; a linked worktree is refused. L69: at most 10
 #             files and 64 KiB of bodies a show (#16); the 7-day cut holds
 #             to the hour; a pane with two agent rows is not live; ack moves
-#             no symlink and no directory.
+#             no symlink and no directory. PR #156 review: the cap picks
+#             pending files before delivered re-shows.
 #   BOT     — punch-list L103 C4, C6: outside a git checkout the drain and
 #             the health check take the repo from a `repo:` argument or a
 #             `$HOME/.orca/bots/<repo>-bot` home; a chat scratch dir, a home
@@ -239,7 +244,7 @@ for typ, extra_f, reason in (
           rc == 4 and "Orca send refused: " + reason in out and len(fl) == 1
           and re.fullmatch(r"dpc-pro/refused/" + NAME, fl[0]) and not calls(), "rc=%s files=%s out=%s" % (rc, fl, out[:3]))
 # L69 #18: the names the outbox keeps for itself are no coord: repo.
-for nm in ("_invalid", "refused", "delivered"):
+for nm in ("_invalid", "refused", "delivered", "_INVALID", "Refused"):
     reset()
     rc, out = send({"target": "coord:" + nm})
     fl = files()
@@ -291,6 +296,9 @@ rc, out = send({"target": "coord:dpc-pro"})
 check("WRITE a symlinked outbox root is refused",
       rc == 4 and "Orca send refused: the outbox directory is not a directory this user owns" in out
       and not glob.glob(os.path.join(REAL, "**", "*.md"), recursive=True), "rc=%s out=%s" % (rc, out[:2]))
+check("WRITE a symlinked outbox root says the text is lost",
+      "Orca outbox: not written; the message file is already removed, so its text is lost: write a new message file"
+      in out, "out=%s" % out)
 os.unlink(OBOX)
 shutil.rmtree(REAL)
 reset()
@@ -343,9 +351,14 @@ resolve("a terminal that is not connected is not live", state(terminals=[term(HR
 # The sender's own live row (pane 9) is there, as on a real machine (#25).
 resolve("an open tab with no live pty is not live",
         state(worktrees=[wt(UNC_MAIN, True, [agent(1, live=None), agent(9)])]), 6, want_line="no live coord@main")
-# L69 #25: no agent row carries hasLivePty at all: Orca dropped the field.
-resolve("no agent row with a hasLivePty key is unreadable", state(worktrees=[wt(UNC_MAIN, True, [agent(1, live=None)])]),
+# L69 #25: the sender's own pane row (ME, pane 9) has no hasLivePty key:
+# Orca dropped the field. A sender with no pane of its own cannot tell, so
+# keyless rows there read as no live coord@main, with no alert (PR #156).
+resolve("a sender's own pane row with no hasLivePty key is unreadable",
+        state(terminals=[term(HR), term(ME, n=9)], worktrees=[wt(UNC_MAIN, True, [agent(1, live=None), agent(9, live=None)])]),
         6, "outbox_unreadable", want_line="the Orca output has a shape this reader does not know")
+resolve("a sender with no pane skips the hasLivePty guard",
+        state(worktrees=[wt(UNC_MAIN, True, [agent(1, live=None)])]), 6, want_line="no live coord@main")
 resolve("a pane with two agent rows is not live", state(worktrees=[wt(UNC_MAIN, True, [agent(1), agent(1)])]), 6,
         want_line="no live coord@main")
 resolve("a live coord@main in a linked worktree is a mismatch",
@@ -387,6 +400,20 @@ resolve("the resolver stops at its deadline",
 # alone can pass 1 s, and then no page is read at all.
 check("RESOLVE the deadline stops before the next page",
       len([c for c in calls() if c[:2] == ["orchestration", "run-list"]]) < 3, "calls=%s" % calls())
+# Review of PR #156: the checks before the terminal list and worktree ps.
+# A 2 s deadline and a 3 s sleep, so the reads before the slow one (well
+# under 2 s even under the controls' load) never reach the deadline first.
+resolve("the deadline is checked before the terminal list",
+        state(mode=["runlist_slow"], sleep=3), 6, "outbox_unreadable", want_line="the resolver passed its 2-second deadline",
+        extra={"CEPA_ORCA_RESOLVE_DEADLINE": "2"})
+check("RESOLVE no terminal list is read past the deadline",
+      not [c for c in calls() if c[:2] == ["terminal", "list"]], "calls=%s" % calls())
+resolve("the deadline is checked before worktree ps",
+        state(mode=["tlist_slow"], sleep=3), 6, "outbox_unreadable", want_line="the resolver passed its 2-second deadline",
+        extra={"CEPA_ORCA_RESOLVE_DEADLINE": "2"})
+check("RESOLVE no worktree ps is read past the deadline",
+      [c for c in calls() if c[:2] == ["terminal", "list"]] and not [c for c in calls() if c[:2] == ["worktree", "ps"]],
+      "calls=%s" % calls())
 # L69 #26: the send argv carries the message's own type and a request id.
 reset()
 rc, out = send({"target": "coord:dpc-pro", "type": "merge_ready"})
@@ -774,6 +801,18 @@ check("DRAIN shows at most 64 KiB of bodies a turn",
       rc == 1 and shown == sorted(big)[:2]
       and "ORCA outbox: 1 more message for coord:dpc-pro not shown (at most 10 files or 64 KiB a turn); "
           "they show after these are acked" in out, "shown=%s" % shown)
+# Review of PR #156: the cap picks pending files before delivered re-shows,
+# so a message nobody received is never queued behind ones that were.
+reset()
+redo = [stamp(5 + i / 1000) + "-Ared%04d.to-%s.md" % (i, H2) for i in range(10)]
+for n in redo:
+    plant("dpc-pro/delivered/" + n, body="old")
+newp = stamp(1) + "-Anew0009.md"
+plant("dpc-pro/" + newp, body="never delivered")
+rc, out = drain(["show"])
+shown = [l.split(" — ")[0][len("ORCA outbox file: "):] for l in out if l.startswith("ORCA outbox file: ")]
+check("DRAIN the cap picks a pending file before delivered re-shows",
+      rc == 1 and newp in shown and len(shown) == 10 and shown == sorted(shown), "shown=%s" % shown)
 # L69 #26: the 7-day cut for a delivered file holds to the hour; a pane with
 # two agent rows is not live; ack moves only a regular file, never a symlink.
 reset()
@@ -853,7 +892,7 @@ for label, args, why in (("another repo inside a checkout", ["repo:helm", "show"
     rc, out = drain(args)
     check("BOT %s is refused" % label, rc == 4 and out == ["ORCA outbox refused: " + why], "rc=%s out=%s" % (rc, out))
 # L69 #18: a repo whose slug the outbox keeps for itself is refused.
-for nm in ("_invalid", "refused", "delivered"):
+for nm in ("_invalid", "refused", "delivered", "Refused"):
     rc, out = drain(["repo:" + nm, "show"], cwd=os.path.join(T, "chat"))
     check("BOT a repo named %s, which the outbox keeps for itself, is refused" % nm,
           rc == 4 and out == ["ORCA outbox refused: this repo's slug is a name the outbox keeps for itself "

@@ -322,7 +322,10 @@
 # 34 s; a bot is never nudged, so a `coord:` send that resolves to a bot
 # takes at most about 170 s (bot list, send, re-read, run-show, chats: 5
 # reads of 34 s), a direct `bot:` send about 136 s, and a failed bot list
-# then adds the terminal resolver's reads.
+# then adds the terminal resolver's reads. The terminal resolver stops at
+# its deadline (THE RESOLVER DEADLINE, #17): at most about 124 s before the
+# send, so a `coord:` send to a terminal coord@main takes at most about
+# 415 s in all.
 # A session that runs the block again after a failure makes a new request id,
 # so that second run can still store a duplicate (§12b rule 1 accepts it).
 #
@@ -335,7 +338,8 @@
 #     autonomy §5 `slug(x)` writes it. It is checked FIRST, right after the
 #     message file is read: it must equal slug(<repo>) (so it is not empty,
 #     `.`, `..`, and does not start with `-`), and it must not be `_invalid`,
-#     `refused` or `delivered`, the names the outbox keeps for itself (#18:
+#     `refused` or `delivered` in any case (a case-insensitive file system
+#     maps `Refused` onto `refused`), the names the outbox keeps for itself (#18:
 #     `_invalid` is the invalid-target directory, and the other two are the
 #     status directories inside each repo's, so the prune would read a repo
 #     of either name as that status).
@@ -369,20 +373,24 @@
 #     shape this reader does not know: pending and an `outbox_unreadable`
 #     alert. Pending never retries: the receiver's drain is the one owner.
 #     A failed field read is not the only unknown shape: when Runs claim
-#     the repo and `worktree ps` has agent rows, but no row carries the
-#     `hasLivePty` key at all, Orca has dropped or renamed it, so every
+#     the repo and the sender's own pane row (its term_ handle in `terminal
+#     list`, one agent row on that pane) has no `hasLivePty` key, Orca has
+#     dropped or renamed it, since this script runs in a live pty, so every
 #     coordinator would read as not live with no alert (#25). That is
 #     `outbox_unreadable`. (Measured on Orca 1.4.280, 2026-11-28, read only:
-#     15 rows had no key and 10 had `true`; none had `false`. A row with no
-#     key is a closed tab, so one live row anywhere, such as the sender's
-#     own, keeps this guard quiet.)
+#     15 rows had no key and 10 had `true`; none had `false`; a row with no
+#     key is a closed tab.) A sender with no pane of its own (a bot, a chat,
+#     a shell outside Orca) cannot tell, so it skips the guard: there a
+#     dropped key still reads as no live coord@main (review of PR #156).
 #     THE RESOLVER DEADLINE (#17). The resolver's reads (the bot list, up to
 #     20 Run-list pages, the terminal list, worktree ps) stop at 90 s in all:
 #     before each read, a resolver past 90 s is pending with an
 #     `outbox_unreadable` alert ("the resolver passed its 90-second
 #     deadline"), so the send never runs past the 600 s tool bound with no
 #     line. CEPA_ORCA_RESOLVE_DEADLINE (a whole number of seconds, 1 to 90)
-#     only shortens it; the check uses it to reach the deadline quickly.
+#     only shortens it; the check uses it to reach the deadline quickly. A
+#     read that starts just before 90 s still runs to its own bound, so the
+#     resolver ends by about 124 s (90 s plus one 34 s read).
 #   - Delivered = `Orca send stored` (the proof above) to a handle that was
 #     live right before the send: the file moves to
 #     <repo>/delivered/<name stem>.to-<handle>.md. Exit 5 leaves it pending
@@ -931,7 +939,9 @@ rm -f -- "$cepa_send_file" 2>/dev/null
 # outbox before every other check, so a refusal below keeps its text.
 if [[ ${cepa_send_f_target-} == coord:* ]]; then
   cepa_send_coord=${cepa_send_f_target#coord:}
-  if [[ $cepa_send_coord =~ ^(_invalid|refused|delivered)$ ]]; then
+  # Case-folded (review of PR #156): a case-insensitive file system (macOS,
+  # a drvfs path) maps `_INVALID` onto `_invalid`.
+  if [[ $(LC_ALL=C; printf '%s' "$cepa_send_coord" | tr 'A-Z' 'a-z') =~ ^(_invalid|refused|delivered)$ ]]; then
     cepa_send_coord=
     cepa_send_obox_write _invalid
     refuse "the coord: repo is a name the outbox keeps for itself (_invalid, refused, delivered)"
@@ -1158,9 +1168,9 @@ PY
   cepa_send_dl_check
   cepa_send_orca "$cepa_send_tmp/ps.json" worktree ps --json \
     || pending outbox_unreadable "worktree ps could not be read"
-  cepa_send_res=$(python3 -I - "$cepa_send_tmp" "$cepa_send_pg" "$cepa_send_coord" <<'PY' 2>/dev/null
+  cepa_send_res=$(python3 -I - "$cepa_send_tmp" "$cepa_send_pg" "$cepa_send_coord" "${cepa_send_me:-}" <<'PY' 2>/dev/null
 import json, re, sys
-tmp, pages, repo = sys.argv[1], int(sys.argv[2]), sys.argv[3]
+tmp, pages, repo, me = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
 TERM = re.compile(r"term_[0-9a-f-]{36}")
 
 def slug(x):
@@ -1190,10 +1200,15 @@ def main():
     terms = {t["handle"]: t for t in tl["terminals"]}
     wts = {w["path"]: w for w in ps["worktrees"]}
     agents = [a for w in ps["worktrees"] for a in (w.get("agents") or [])]
-    # #25: Runs claim the repo and ps has agent rows, but no row carries the
-    # hasLivePty key at all: Orca dropped or renamed it (header).
-    if claimed and agents and not any("hasLivePty" in a for a in agents):
-        return "PENDING outbox_unreadable the Orca output has a shape this reader does not know"
+    # #25: Runs claim the repo, and the sender's own pane row, which is live
+    # because this script runs in it, has no hasLivePty key: Orca dropped or
+    # renamed it (header). A sender with no pane (a bot, a chat, a shell
+    # outside Orca) skips the guard (review of PR #156).
+    mine = terms.get(me) if TERM.fullmatch(me) else None
+    if claimed and mine:
+        own = [a for a in agents if a.get("paneKey") == "%s:%s" % (mine["tabId"], mine["leafId"])]
+        if len(own) == 1 and "hasLivePty" not in own[0]:
+            return "PENDING outbox_unreadable the Orca output has a shape this reader does not know"
     live, wrong = set(), set()
     for h in claimed:
         t = terms.get(h)

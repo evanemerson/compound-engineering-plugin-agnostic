@@ -33,3 +33,35 @@ that file, because the operator's "keep" was recorded on L69, not there.
   error exits 3, the wrapper prints the ending and exits 5) has no case. No
   input reaches it from outside: every read path catches its own errors. A
   test needs a fault hook in the reader, which is new code to review.
+
+## Undone items from the PR #156 review (2026-11-28)
+
+Findings file: todos/review-2026-11-28-074504-fix-optimization-outbox-p3s.md.
+
+- [ ] 6. [P3] (finding 8) The drain cap counts decoded body bytes, not
+  printed bytes: short lines, `[line removed …]` replacements and U+FFFD
+  for invalid UTF-8 can print up to about 3x the 64 KiB; the `skipped`
+  lines have no cap. Choose the budget unit (printed bytes) and cap the
+  skipped lines at 10 plus a count.
+- [ ] 7. [P3] (finding 9) `orca-send.sh` prune: a failed `find` prints
+  `could not prune old .new files` with no reason. Print its first stderr
+  line through the alert's `tr -c ' -~' '?'` filter, or accept as is.
+- [ ] 8. [P3] (finding 11) `orca-outbox.sh` `live_handles` has no
+  hasLivePty guard: a dropped key labels live handles "not live now"
+  (shows more, never less). Mirror the sender's own-row guard with the
+  drain's own handle.
+- [ ] 9. [P3] (finding 12) CEPA_ORCA_RESOLVE_DEADLINE: no case for a bad
+  value (`0`, `abc`, `91` fall back to 90 with no word) and the 90 default
+  is unpinned (needs a 90 s wait or a test hook).
+- [ ] 10. [P3] (finding 13) Coverage gaps the PR #156 test review named:
+  the prune's `-type f`, depth bounds and a 30-minute file; the guard's
+  `claimed` leg (keyless own row, no Run claiming the repo); a chained
+  `send` then `health` for both new reasons; a multibyte cap body and the
+  exact 64 KiB boundary; show, ack the 10, show the rest.
+- [ ] 11. [P3] (finding 2) The text-lost line is asserted at two of the
+  outbox write's refusals (relative root, symlinked root); the mkdir,
+  mktemp and write failures have no case.
+- [ ] 12. [P3] (finding 14) The cap orders by the name's stamp, which the
+  sender chooses: a same-user flood with early stamps and ~60 KB bodies
+  delays real messages a turn per file. Order by mtime, or list the queued
+  names; an operator choice.
