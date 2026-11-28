@@ -41,6 +41,24 @@
 # 44612546947), so PR #146 went to 32; residual-integrity.yml's orca-nudge-32
 # job has the local and hosted times.
 #
+# SELECTORS — a leg that runs a fenced block selects it by a line no mutant
+# edits (repo rule; punch-list L56). When a leg finds a block in SKILL.md and
+# runs it, every text it uses to find it (the needle, and any regex that must
+# match before the block runs) must be text no mutant edits. Otherwise the
+# mutant goes red because the block is no longer found, the control reads
+# "killed", and the behaviour it mutated was never run. `output []` on every
+# case of a leg is the sign. Instances: three in PR #116 (HEALTHBLOCK's call
+# line, RULE2BLOCK's quote and `|| true`), and the BLOCK leg's heredoc regex,
+# which `block-unquoted-delimiter` edited until L56 (both its kills were "no
+# block to run"; now the field case kills it by what the block does). The
+# check defines each leg's needle and heredoc regex once (its SELECTORS) and
+# reports them in CEPA_NUDGE_CHECK_LEGS=select mode. Every SKILL_MUTANTS and
+# SKILLH_MUTANTS entry must leave every leg selecting the block the unmutated
+# SKILL.md gives; planted needle and gate edits prove that control goes red.
+# A new leg that runs a SKILL.md block adds its needle to the check's
+# SELECTORS and its name to SEL_LEGS here. Limit: only SKILL.md mutants are
+# checked; check-orca-detection-controls.sh's rule 6 block is not.
+#
 # STATED LIMITS: a mutant is one substitution; two compensating edits are not
 # modeled. The controls prove each named case can fail, not that the case list
 # is complete.
@@ -878,8 +896,10 @@ SKILL_MUTANTS = [
      {"BLOCK heredoc holds only field lines", "BLOCK hostile message is sent as text"}),
     ("block-no-file-field", "     session: <session>\n     file: <file>\n", "     session: <session>\n",
      {"BLOCK heredoc holds only field lines", "BLOCK hostile message is sent as text"}),
+    # Killed by what the block does: unquoted, the heredoc runs a field's
+    # `$(…)`. Before L56 instance 4 the selector failed instead.
     ("block-unquoted-delimiter", "orca-send.sh\" <<'CEPA_FIELDS' || true", "orca-send.sh\" <<CEPA_FIELDS || true",
-     {'BLOCK hostile message is sent as text', 'BLOCK heredoc holds only field lines'}),
+     {'BLOCK heredoc holds only field lines', 'BLOCK shell text in a field runs nothing'}),
 ]
 SEND = "plugins/cepa/scripts/orca-send.sh"
 HEALTH = "plugins/cepa/scripts/orca-health.sh"
@@ -1039,6 +1059,76 @@ if nrc == src_ == hrc == 0 and not nmiss | smiss | hmiss and nudge and send and 
 else:
     miss("parts: rc %s/%s/%s, %d+%d+%d cases, %d not in any"
          % (nrc, src_, hrc, len(nudge), len(send), len(hlth), len(whole - nudge - send - hlth)))
+
+# SELECTORS (punch-list L56; the header rule). Every skill mutant must leave
+# each leg's selectors (the needle and the heredoc regex, defined once in the
+# check) selecting exactly the block the unmutated SKILL.md gives. Otherwise
+# the mutant is "killed" because no block is found, and the behaviour it
+# mutated never ran. The check's select mode reports them; no case runs.
+SEL_LEGS = {"BLOCK", "RULE2BLOCK", "HEALTHBLOCK"}
+
+def selects(text, name):
+    path = os.path.join(TMP, "select-%s.md" % name)
+    open(path, "w", encoding="utf-8").write(text)
+    r = subprocess.run(["bash", CHECK, SCRIPT, SEND, HEALTH, path], capture_output=True, text=True, timeout=120,
+                       env=dict(os.environ, CEPA_NUDGE_CHECK_LEGS="select"))
+    got = {}
+    for line in r.stdout.splitlines():
+        sm_ = re.fullmatch(r"SELECT (\S+) blocks=(\d+) gate=(yes|no|none)", line)
+        if sm_:
+            got[sm_.group(1)] = (int(sm_.group(2)), sm_.group(3))
+    return r.returncode, got
+
+def sel_diff(got):
+    """The legs whose selection differs from the unmutated SKILL.md's."""
+    return {leg for leg in SEL_LEGS | set(got) | set(sel_clean) if got.get(leg) != sel_clean.get(leg)}
+
+src_rc, sel_clean = selects(skill_src, "clean")
+if src_rc == 0 and set(sel_clean) == SEL_LEGS and all(v[0] == 1 and v[1] in ("yes", "none")
+                                                     for v in sel_clean.values()):
+    ok("unmutated SKILL.md: each of the %d legs selects one block" % len(SEL_LEGS))
+else:
+    miss("unmutated SKILL.md selection: rc=%s, %r (want one block and a matching gate for each of %r)"
+         % (src_rc, sel_clean, sorted(SEL_LEGS)))
+# Planted selector edits: each must change exactly the named legs, so this
+# control can go red.
+SEL_PLANTS = [
+    ("the BLOCK needle edited", lambda t: t.replace('scripts/orca-send.sh" <<', 'scripts/orca-send.sh"  <<'),
+     'scripts/orca-send.sh" <<', {"BLOCK"}),
+    ("the RULE2BLOCK needle edited", lambda t: t.replace('scripts/orca-rebind.sh" <<', 'scripts/orca-rebind.sh"  <<'),
+     'scripts/orca-rebind.sh" <<', {"RULE2BLOCK"}),
+    ("the HEALTHBLOCK needle edited", lambda t: t.replace("cepa_health_args=$(cat", 'cepa_health_args="$(cat'),
+     "cepa_health_args=$(cat", {"HEALTHBLOCK"}),
+    ("the BLOCK heredoc gate edited", lambda t: t.replace("orca-send.sh\" <<'CEPA_FIELDS'", "orca-send.sh\" <<'cepa_fields'"),
+     "orca-send.sh\" <<'CEPA_FIELDS'", {"BLOCK"}),
+    ("the BLOCK needle in a second block",
+     lambda t: t + '\n```bash\nbash "$CEPA_ROOT/scripts/orca-send.sh" <<\'X\'\nX\n```\n', None, {"BLOCK"}),
+]
+for label, edit, anchor, want_legs in SEL_PLANTS:
+    if anchor is not None and skill_src.count(anchor) != 1:
+        miss("selector plant %r: anchor found %d times, want 1" % (label, skill_src.count(anchor)))
+        continue
+    rc_, got = selects(edit(skill_src), "plant")
+    if rc_ == 0 and sel_diff(got) == want_legs:
+        ok("selector plant goes red on %s: %s" % (", ".join(sorted(want_legs)), label))
+    else:
+        miss("selector plant %r: rc=%s, legs changed %r, want %r" % (label, rc_, sorted(sel_diff(got)),
+                                                                  sorted(want_legs)))
+# Every SKILL_MUTANTS and SKILLH_MUTANTS entry, in every shard: cheap, and a
+# selector failure is then never one shard's alone.
+SKILL_ALL = [m for part, m in ALL if part in ("skill", "skillh")]
+with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+    sel_res = list(pool.map(lambda m: (m, skill_src.count(m[1])) if skill_src.count(m[1]) != 1 else
+                            (m, selects(skill_src.replace(m[1], m[2]), m[0])), SKILL_ALL))
+for (name, old, new, want), res in sel_res:
+    if isinstance(res, int):
+        miss("%s: selector anchor found %d times, want 1" % (name, res)); continue
+    rc_, got = res
+    if rc_ == 0 and not sel_diff(got):
+        ok("%s leaves every leg's selector on its block" % name)
+    else:
+        miss("%s changes the selection of %r: %r (L56: it would be killed by a lost block, not its behaviour)"
+             % (name, sorted(sel_diff(got)), got))
 
 def run_mutant(part, m):
     try:

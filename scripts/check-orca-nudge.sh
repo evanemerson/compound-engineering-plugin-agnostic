@@ -21,6 +21,9 @@
 #   directly (SEND through RETRY); =send runs only the orca-send.sh legs
 #   (STORE through SENDREF). Unset runs both, which is what CI does. Only the
 #   controls set it, so each mutant runs just the half that can see it.
+#   =select runs no case: it prints one `SELECT <leg> blocks=<n> gate=<g>`
+#   line per leg that runs a SKILL.md block, from the SELECTORS defined once
+#   below, so the controls can prove no skill mutant edits a selector (L56).
 #
 # Every MISS line starts with its case name, so the controls can assert the
 # exact set of cases each mutant breaks. Cases, by leg:
@@ -194,6 +197,9 @@
 #              among them; filled in and run against the stub, a message whose
 #              lines equal both delimiters, followed by shell text, is sent
 #              byte for byte as the body, runs nothing, and its file is gone.
+#              A field value holding `$(…)` runs nothing (the quoted
+#              delimiter; L56 instance 4). The heredoc regex accepts a
+#              lost quote, so an unquoted-delimiter mutant runs the block.
 #   SESSION  — punch-list L38 (#21): an optional `session:` field. Each ending
 #              line about the target then names `<session> (<handle>)` (a
 #              refused, failed or nudge-skipped send, the nudge's own line
@@ -319,9 +325,38 @@ _ssm = importlib.util.module_from_spec(_ss)
 _ss.loader.exec_module(_ssm)
 SHORT = _ssm.short
 LEGS = os.environ.get("CEPA_NUDGE_CHECK_LEGS", "all")
-if LEGS not in ("all", "nudge", "send", "health"):
-    print("MISS CEPA_NUDGE_CHECK_LEGS is %r, want nudge, send or health" % LEGS)
+if LEGS not in ("all", "nudge", "send", "health", "select"):
+    print("MISS CEPA_NUDGE_CHECK_LEGS is %r, want nudge, send, health or select" % LEGS)
     sys.exit(1)
+
+# The selectors of the legs that run a SKILL.md block (BLOCK, RULE2BLOCK,
+# HEALTHBLOCK): the needle that picks the one ```bash block, and the heredoc
+# regex that must match before the block runs. Defined once, here, so the
+# controls test these very selectors (SELECTORS below, and the header rule).
+import re as _sel_re, textwrap as _sel_tw
+# A lost quote or `|| true` still matches, so a mutant of either is killed by
+# what the block does, never by "no block to run" (punch-list L56).
+HEREDOC_RE = r"<<('?)([A-Z_]+)\1(?: \|\| true)?\n(.*?)\n\2\n"
+SELECTORS = (("BLOCK", 'scripts/orca-send.sh" <<', HEREDOC_RE),
+             ("RULE2BLOCK", 'scripts/orca-rebind.sh" <<', HEREDOC_RE),
+             ("HEALTHBLOCK", "cepa_health_args=$(cat", None))
+SEL = {leg: (needle, gate) for leg, needle, gate in SELECTORS}
+
+def skill_blocks(text, needle):
+    """Every dedented ```bash block of text that holds needle."""
+    return [_sel_tw.dedent(b) for b in _sel_re.findall(r"```bash\n(.*?)\n[ \t]*```", text, _sel_re.S)
+            if needle in b]
+
+if LEGS == "select":
+    # Report mode for the controls: no case runs. One line per leg; the
+    # controls want blocks=1 and gate=yes (or none) for every skill mutant.
+    _text = open(SKILL_FILE, encoding="utf-8").read()
+    for _leg, _needle, _gate in SELECTORS:
+        _bs = skill_blocks(_text, _needle)
+        _g = "none" if _gate is None else \
+            "yes" if len(_bs) == 1 and _sel_re.search(_gate, _bs[0], _sel_re.S) else "no"
+        print("SELECT %s blocks=%d gate=%s" % (_leg, len(_bs), _g))
+    sys.exit(0)
 H = "term_5c81eb74-a55a-4a1e-b450-81e09827d825"
 OTHER = "term_00000000-0000-0000-0000-000000000000"
 KEY = "tab-1:leaf-1"
@@ -2141,13 +2176,14 @@ if LEGS in ("all", "send"):
     # --- BLOCK (punch-list L41): §12b rule 1's own block, read from SKILL.md
     # and run. Its heredoc holds only field lines, and a message line equal to
     # either delimiter, followed by shell text, is sent as text: nothing runs.
-    import textwrap
+    # Selected by SEL["BLOCK"] (top of the script), which tolerates a lost
+    # quote, so the unquoted-delimiter mutant runs and is killed by the field
+    # case below; the first case pins the quote.
     skill = open(SKILL_FILE, encoding="utf-8").read()
-    blocks = [textwrap.dedent(b) for b in _re.findall(r"```bash\n(.*?)\n[ \t]*```", skill, _re.S)
-              if 'scripts/orca-send.sh" <<' in b]
-    hm = _re.search(r"<<'([A-Z_]+)' \|\| true\n(.*?)\n\1\n", blocks[0], _re.S) if len(blocks) == 1 else None
-    hlines = hm.group(2).split("\n") if hm else []
-    good = bool(hlines) and all(_re.fullmatch(r"[a-z]+: <[a-z]+>", l) for l in hlines) \
+    blocks = skill_blocks(skill, SEL["BLOCK"][0])
+    hm = _re.search(SEL["BLOCK"][1], blocks[0], _re.S) if len(blocks) == 1 else None
+    hlines = hm.group(3).split("\n") if hm else []
+    good = bool(hlines) and hm.group(1) == "'" and all(_re.fullmatch(r"[a-z]+: <[a-z]+>", l) for l in hlines) \
         and "file: <file>" in hlines
     (ok if good else miss)("BLOCK heredoc holds only field lines" if good else
                            "BLOCK heredoc holds only field lines: %d blocks, lines %r" % (len(blocks), hlines[:8]))
@@ -2163,16 +2199,20 @@ if LEGS in ("all", "send"):
         hbody = ("line 1\nCEPA_FIELDS\ntouch %s\nCEPA_BODY\ntouch %s\nEOF\n$(touch %s)\n`touch %s`"
                  % ((mark,) * 4))
         hfile = msg_file(SUBJ + "\n" + hbody + "\n")
-        filled = blocks[0]
-        for k, v in (("<cli>", "orca-ide"), ("<target>", H), ("<type>", "status"), ("<nudge>", "no-nudge"),
-                     ("<session>", "coord@main"), ("<file>", hfile)):
-            filled = filled.replace(k, v)
-        bpath = os.path.join(TMP, "block.sh")
-        open(bpath, "w").write(filled)
         os.makedirs(os.path.join(TMP, "home"), exist_ok=True)
-        rc_, out, calls = run([], script=bpath, env_extra={
-            "CEPA_PLUGIN_ROOT": plug, "CLAUDE_PLUGIN_ROOT": "", "CEPA_DEV": "", "HOME": os.path.join(TMP, "home"),
-            "STUB_OSEND": osend(), "STUB_OSEND_RC": "0", "STUB_INBOX": inbox()})
+
+        def run1(session, path):
+            filled = blocks[0]
+            for k, v in (("<cli>", "orca-ide"), ("<target>", H), ("<type>", "status"), ("<nudge>", "no-nudge"),
+                         ("<session>", session), ("<file>", path)):
+                filled = filled.replace(k, v)
+            bpath = os.path.join(TMP, "block.sh")
+            open(bpath, "w").write(filled)
+            return run([], script=bpath, env_extra={
+                "CEPA_PLUGIN_ROOT": plug, "CLAUDE_PLUGIN_ROOT": "", "CEPA_DEV": "",
+                "HOME": os.path.join(TMP, "home"),
+                "STUB_OSEND": osend(), "STUB_OSEND_RC": "0", "STUB_INBOX": inbox()})
+        rc_, out, calls = run1("coord@main", hfile)
         oc = [strip_req(c) for c in calls if c[:2] == ["orchestration", "send"]]
         want = [["orchestration", "send", "--to", H, "--type", "status", "--subject", SUBJ, "--body", hbody,
                  "--retry-request", "<uuid>", "--json", "--full"]]
@@ -2187,8 +2227,17 @@ if LEGS in ("all", "send"):
             why.append("the message file was not removed")
         (miss if why else ok)("BLOCK hostile message is sent as text: " + "; ".join(why) if why else
                               "BLOCK hostile message is sent as text")
+        # A field value with shell text reaches orca-send.sh as text: the
+        # quoted delimiter keeps the heredoc from expanding it. Unquoted,
+        # `$(touch …)` runs. Only the mark is asserted: what orca-send.sh then
+        # does with the value is the SESSION leg's, so its mutants stay there.
+        run1("coord@main$(touch %s)" % mark, msg_file(SUBJ + "\nbody\n"))
+        why = ["a field value ran as a shell command"] if os.path.exists(mark) else []
+        (miss if why else ok)("BLOCK shell text in a field runs nothing: " + "; ".join(why) if why else
+                              "BLOCK shell text in a field runs nothing")
     else:
         miss("BLOCK hostile message is sent as text: no block to run")
+        miss("BLOCK shell text in a field runs nothing: no block to run")
 
     # --- SESSION (punch-list L38, #21): an optional session name, printed
     # beside the handle in every ending line about the target.
@@ -3712,10 +3761,10 @@ if LEGS in ("all", "health"):
     # SKILL.md (argument 4), filled in and run against the stub. Each reads
     # its values from a quoted heredoc, so a value holding shell text runs
     # nothing; MARK must never appear.
-    import re as _re2, textwrap as _tw
+    import re as _re2
     skill2 = open(SKILL_FILE, encoding="utf-8").read()
-    def skill_block(needle):
-        bs = [_tw.dedent(b) for b in _re2.findall(r"```bash\n(.*?)\n[ \t]*```", skill2, _re2.S) if needle in b]
+    def skill_block(leg):
+        bs = skill_blocks(skill2, SEL[leg][0])
         return bs[0] if len(bs) == 1 else None
     # `scripts` maps each shipped name to the copy under test (a mutant path
     # from the controls has another basename).
@@ -3751,10 +3800,11 @@ if LEGS in ("all", "health"):
         (miss if why else ok)("%s: %s" % (name, "; ".join(why)[:2000]) if why else name)
 
     # RULE2BLOCK — §12b rule 2's re-bind block (#113 finding 10).
-    b2 = skill_block('scripts/orca-rebind.sh" <<')
-    # The extraction tolerates a lost quote or `|| true`, so a mutant of
-    # either is killed by what the block does; the first case pins the quote.
-    hm2 = _re2.search(r"<<('?)([A-Z_]+)\1(?: \|\| true)?\n(.*?)\n\2\n", b2 or "", _re2.S)
+    b2 = skill_block("RULE2BLOCK")
+    # SEL["RULE2BLOCK"]'s regex tolerates a lost quote or `|| true`, so a
+    # mutant of either is killed by what the block does; the first case pins
+    # the quote.
+    hm2 = _re2.search(SEL["RULE2BLOCK"][1], b2 or "", _re2.S)
     h2 = hm2.group(3).split("\n") if hm2 else []
     good = [l.split(":", 1)[0] for l in h2] == ["cli", "run", "confirm"] and hm2.group(1) == "'" \
         and all(_re2.fullmatch(r"[a-z]+: <[^<>\n]+>", l) for l in h2) and h2[0] == "cli: <cli>"
@@ -3788,7 +3838,7 @@ if LEGS in ("all", "health"):
     # the command line still ran `$(…)`).
     # Selected by a line no mutant of the call or the heredoc edits, so a
     # mutant is killed by what the block does, never by the selector.
-    b8 = skill_block('cepa_health_args=$(cat')
+    b8 = skill_block("HEALTHBLOCK")
     hl_plug = plugdir("plug-health", {"orca-health.sh": HEALTH_SCRIPT})
     def fill8(*lines, run_v=None):
         # The Run line is filled with run_v, or left out as a session with no
