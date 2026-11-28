@@ -76,19 +76,23 @@ permissions:
 #               of the old 150-min step bound — and nobody saw the 72%.
 #   2026-10-19, run 39258911032: 3.35 min per mutant (min 2.96, max 3.48);
 #               timed out at 150 min with less than half the registry run.
-#   2026-11-16, run 43900385679 and 2026-11-23, run 45235490370 (8 shards,
-#               98 mutants, 12 or 13 per shard): both BUDGET-red, every mutant
-#               classified. Mean 5.8 min per mutant (min 3.8, max 9.6). A
-#               shard's own mean ranged 4.3 to 8.4 min (6042s over 12 on the
-#               slowest runner): the spread is the RUNNER, not the mutant mix,
-#               so size the count from the slowest runner's rate. Probe: the
-#               `shard K/N finished` lines of each merge report (issue #137),
-#               and the gaps between outcome lines in each shard job's log.
-#               At 8.4 min x 7 mutants a shard is ~59 min, 82% of the budget,
-#               so 16 shards hold 112 mutants before a shard takes an eighth.
-#               SHARD_STEP_MINUTES and BUDGET_PERCENT stay: nothing measured
-#               says the bound or the alarm is wrong, only that the work
-#               per shard outgrew them.
+#   2026-11-16, run 43900385679 and 2026-11-23, run 45235490370 (8 shards;
+#               the registry then held 98, so 12 or 13 per shard): both
+#               BUDGET-red, every mutant classified. Mean 5.8 min per mutant
+#               (min 3.8, max 9.6). A shard's own mean ranged 4.3 to 8.4 min
+#               (6042s over 12 on the slowest runner). The spread is the
+#               RUNNER, not the mutant mix: the same shard, with the same
+#               mutants, ran 8.3 then 6.0 min per mutant (shard 6) and 4.3 then
+#               7.4 (shard 8). So size the count from the slowest runner's
+#               rate. Probe: the `shard K/N finished` lines of each merge
+#               report (issue #137), and the gaps between consecutive outcome
+#               lines in each shard job's log (cheap `sweep-*` driver mutants
+#               excluded; a shard's first mutant has no gap). At 8.4 min, 7
+#               mutants take ~59 min, 82% of the 72-min BUDGET threshold, and 8
+#               take ~67 min (93%), so 16 shards was chosen: at most 7 per
+#               shard at those runs. SHARD_STEP_MINUTES and BUDGET_PERCENT
+#               stay: nothing measured says the bound or the alarm is wrong,
+#               only that the work per shard outgrew them.
 #
 # At the second rate a full single-job sweep is ~5.5 h against GitHub's 6 h
 # job ceiling, with one more leg putting it over. Raising the bound was
