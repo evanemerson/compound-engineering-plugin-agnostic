@@ -817,6 +817,29 @@ HEALTH_MUTANTS = [
     ('health-thread-reason-unknown', 'r", and the re-read does not show " + MID + r" in that thread"', 'r", and the re-read shows nothing"', {'HEALTH send_unproven reads its reason (thread)'}),
     ('health-bot-chat-reason-unknown', '{36}, which is not an open chat of bot:', '{36}, which is not a chat of bot:', {'HEALTH send_unproven reads its reason (closed chat)'}),
     ('health-bot-chats-reason-unknown', '{0,104} could not be read, so " + MID + r" is unconfirmed",', '{0,104} was not read",', {'HEALTH send_unproven reads its reason (chats)'}),
+    # L53 (review-2026-10-31-214500 #24 #31 #32, review-2026-10-31-230000 #7):
+    # the PATH reason, THE ALERT DIRECTORY, THE CLOCK and OUTCOMES.
+    ('health-path-reason-loose', 'r"(/[A-Za-z0-9._/-]{0,200}/)?(orca-ide|orca-dev|orca) is not on PATH"', 'r"[A-Za-z0-9._/-]{1,200} is not on PATH"', {'HEALTH a planted word before is not on PATH is not shown'}),
+    ('health-path-reason-no-path', 'r"(/[A-Za-z0-9._/-]{0,200}/)?(orca-ide|orca-dev|orca) is not on PATH"', 'r"(orca-ide|orca-dev|orca) is not on PATH"', {'HEALTH an Orca cli path not on PATH is shown'}),
+    ('health-path-reason-no-dev', '(orca-ide|orca-dev|orca) is not on PATH"', '(orca-ide|orca) is not on PATH"', {'HEALTH a bare Orca cli not on PATH is shown'}),
+    ('health-alert-file-any-type', '        if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid():\n            raise ValueError(n)\n', '        if st.st_uid != os.getuid():\n            raise ValueError(n)\n', {'HEALTH a FIFO alert file is an unknown shape', 'HEALTH a symlinked alert file is an unknown shape'}),
+    ('health-alert-dir-unchecked', 'for n in listdir(adir, "alert-dir") if own_dir(adir, "alert-dir") else []:', 'for n in listdir(adir, "alert-dir"):', {'HEALTH a symlinked alert directory is unreadable'}),
+    ('health-ack-dir-unchecked', 'acked = set(listdir(acked_dir, "ack-dir")) if own_dir(acked_dir, "ack-dir") else set()', 'acked = set(listdir(acked_dir, "ack-dir"))', {'HEALTH a symlinked ack directory is unreadable'}),
+    ('health-shared-dir-unchecked', 'shared = set(listdir(shared_dir, "ack-dir")) if own_dir(shared_dir, "ack-dir") else set()', 'shared = set(listdir(shared_dir, "ack-dir"))', {'HEALTH a symlinked shared ack directory is unreadable'}),
+    ('health-own-dir-follows-link', '        st = os.lstat(p)\n    except OSError:\n        return True', '        st = os.stat(p)\n    except OSError:\n        return True', {'HEALTH a symlinked shared ack directory is unreadable', 'HEALTH a symlinked ack directory is unreadable', 'HEALTH a symlinked alert directory is unreadable'}),
+    ('health-ack-dir-link-ok', '    cepa_h_owndir "$cepa_h_d" || { echo', '    true || { echo', {'HEALTH ack into a symlinked ack directory writes nothing there', 'HEALTH ack into a symlinked ack directory fails'}),
+    ('health-ack-marker-link-ok', '    elif [ ! -L "$cepa_h_acked/$k" ] && : >', '    elif : >', {'HEALTH ack through a symlinked ack marker leaves its target', 'HEALTH ack through a symlinked ack marker fails'}),
+    ('health-shared-dir-link-ok', ' && cepa_h_owndir "$cepa_h_shared" && ', ' && ', {'HEALTH repo-less ack into a symlinked shared directory fails'}),
+    ('health-shared-marker-link-ok', ' && [ ! -L "$cepa_h_shared/$k" ] \\\n', ' \\\n', {'HEALTH ack through a symlinked shared ack marker fails', 'HEALTH ack through a symlinked shared ack marker leaves its target'}),
+    ('health-clock-bound', 'LIFE_AHEAD, GIT_WAIT, CLOCK_AHEAD = 180, 3, 180', 'LIFE_AHEAD, GIT_WAIT, CLOCK_AHEAD = 180, 3, 179', {'HEALTH an inbox time ahead of the clock is unreadable', 'HEALTH a heartbeat ahead of the clock is unreadable', 'HEALTH a dispatch time ahead of the clock is unreadable', 'HEALTH an Orca time 180 seconds ahead is no alert'}),
+    ('health-clock-at-bound', 'if lead[0] > CLOCK_AHEAD:', 'if lead[0] >= CLOCK_AHEAD:', {'HEALTH an Orca time 180 seconds ahead is no alert'}),
+    ('health-clock-no-heartbeat', 'hb = ahead(ts(disp.get("lastHeartbeatAt")))', 'hb = ts(disp.get("lastHeartbeatAt"))', {'HEALTH a heartbeat ahead of the clock is unreadable'}),
+    ('health-clock-no-dispatch', 'start = ahead(ts(disp.get("dispatchedAt")))', 'start = ts(disp.get("dispatchedAt"))', {'HEALTH a dispatch time ahead of the clock is unreadable'}),
+    ('health-clock-no-inbox', 'mid, t = x.get("id"), ahead(ts(x.get("created_at")))', 'mid, t = x.get("id"), ts(x.get("created_at"))', {'HEALTH an inbox time ahead of the clock is unreadable'}),
+    ('health-outcome-unchecked', '    if o not in KNOWN:\n', '    if False:\n', {'HEALTH an unknown dispatch outcome is unreadable', 'HEALTH an unshaped dispatch outcome is unreadable and not shown'}),
+    ('health-outcome-unshaped-shown', 'odd.add(o if re.fullmatch(r"[a-z_]{1,40}", o) else "unshaped")', 'odd.add(o)', {'HEALTH an unshaped dispatch outcome is unreadable and not shown'}),
+    ('health-outcome-no-stopped', 'KNOWN = ("in_progress", "succeeded", "failed", "stopped", "unexpected")', 'KNOWN = ("in_progress", "succeeded", "failed", "unexpected")', {'HEALTH stopped and unexpected outcomes are known'}),
+    ('health-outcome-no-unexpected', 'KNOWN = ("in_progress", "succeeded", "failed", "stopped", "unexpected")', 'KNOWN = ("in_progress", "succeeded", "failed", "stopped")', {'HEALTH stopped and unexpected outcomes are known'}),
 ]
 # REBIND (punch-list L45): mutants of orca-rebind.sh, run by the health legs.
 REBIND_MUTANTS = [
