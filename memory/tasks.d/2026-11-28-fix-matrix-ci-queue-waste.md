@@ -38,14 +38,14 @@ the new file, with the same `run:` line, except the shard lines (lane
   hosted (run 46223505116; about 18.7 s a mutant, 92% of a 50-min bound), so
   6 jobs of `--shard I/6`, step bound 60, job bound 70: about 200 + 91 x 18.7
   = 1,900 s, 32 min a shard (547 mutants after #161).
-- [ ] P2 (punch-list L116) — a push to main that changes only `memory/` still runs the full
+- [x] P2 (punch-list L116) — DONE in PR #165 (fix/matrix/memory-only-main-push): a
+  memory-only push to main runs the `light` job of residual-integrity-main.yml
+  once its parent commit's push run concluded green. Was: it ran the full
   matrix (12 of the last 25 main commits were direct docs(residuals) pushes).
-  No heavy job reads `memory/` or `todos/` (probe: grep
-  `memory/|tasks.d|todos/|glob|os.walk` in each `scripts/check-*.sh`; only the
-  `check` job's residual-integrity, findings-file and fenced-block checks
-  hit). A light mode would run only those on such a push. Not built: it needs
-  a second copy of those step lines in residual-integrity-main.yml, or a
-  job-level `if:` that the shard controls forbid. Decision for coord@main.
+  The grep probe here also named the findings-file and fenced-block checks;
+  running them on trees with and without memory/ showed they do not read it,
+  so `light` runs only check-residual-integrity and its controls. Evidence:
+  memory/tasks.d/2026-11-29-fix-matrix-memory-only-main-push.md.
 - [ ] P3 — orca-outbox controls took 1,099 s of their 25-min step bound in
   run 46210946528 (73%), up from 12.5 min with PR #156. Next growth needs a
   shard or a bound decision.

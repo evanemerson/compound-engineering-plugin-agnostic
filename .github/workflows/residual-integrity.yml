@@ -88,6 +88,9 @@ jobs:
   # controls shard about 200 s of baseline plus about 19 s a mutant. When a
   # job's measured time passes about two thirds of its bound, move a step or
   # add a shard and renumber; do not raise the bound to fit.
+  #
+  # A check that reads memory/ must also get a step in residual-integrity-main.yml's
+  # `light` job (L116): a push to main that changes only memory/ runs only those.
   check:
     # Every check that is not a controls shard and not orca-outbox: about 20
     # minutes of non-shard checks plus about 19 of stack-gate. The bound

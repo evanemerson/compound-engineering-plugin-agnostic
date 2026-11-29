@@ -3345,7 +3345,7 @@ L110. ~~**The REBIND leg has no case with a hanging Orca call.**~~
 L111. **check-model-pins.sh leg 4's zero-coverage floor is met by its own source.**
     status: pending
     severity: P2
-    owner: unassigned (next free lane)
+    owner: formulation (tab67@formulation)
     From `memory/tasks.d/2026-08-03-fix-hang-path-executable-guard.md:139`.
     Re-measured 2026-11-28: CITE_ROOTS (line 484) still holds `scripts`, where
     the checker's own comments carry section tokens, so the `checked -eq 0`
@@ -3354,7 +3354,7 @@ L111. **check-model-pins.sh leg 4's zero-coverage floor is met by its own source
 L112. **check-dispatch-isolation.sh: a `--points-at` mutant on the gone path survives.**
     status: pending
     severity: P2
-    owner: unassigned (next free lane)
+    owner: optimization (tab68@optimization)
     From `memory/tasks.d/2026-11-27-fix-formulation-agent-worktree-leftovers.md`
     (#15). Needs a fixture repo with an ancestor-only commit.
 
@@ -3453,10 +3453,10 @@ L115. ~~**cepa's CI fills GitHub's hosted-job queue: cut the waste, keep every c
     (the memory-only P2 is L116; 5 P3s). The `!cancelled()` rule is now in
     CLAUDE.md Conventions.
 
-L116. **A push to main that changes only `memory/` still runs the full residual-integrity set.**
-    status: pending
+L116. ~~**A push to main that changes only `memory/` still runs the full residual-integrity set.**~~
+    status: completed
     severity: P2
-    owner: unassigned (next free lane)
+    owner: matrix (tab66@matrix)
     From tab64's Handoff (#162, decision 1) and the P2 line of
     `memory/tasks.d/2026-11-28-fix-matrix-ci-queue-waste.md`. About half of
     main's commits are coord@main's direct punch-list pushes; each changes the
@@ -3465,6 +3465,21 @@ L116. **A push to main that changes only `memory/` still runs the full residual-
     only `memory/`, run only the checks that read memory (residual-integrity,
     findings-file, fenced-block-state), and say so in the job log. Keep the
     rule that a skipped required check never reads as a pass.
+    DONE 2026-11-29: PR #165 merged `04a4adf`. tab66 done (msg_20e73512df96),
+    head fa1dec9 = Handoff; update-branch to 8903786, CI 16/16 green. Measured
+    by tab66: 34 of 52 first-parent main commits since 2026-11-22 were
+    memory-only. New jobs in residual-integrity-main.yml: `scope` (every
+    first-parent commit of the push touches only memory/), `parent` (the
+    parent commit's push run concluded success; review P2), `light`
+    (check-residual-integrity + controls only; by measurement no other check
+    reads memory/). Anything not cleared runs the full path. matrix parked,
+    branch deleted, tab66's terminal gone. Residuals:
+    `memory/tasks.d/2026-11-29-fix-matrix-memory-only-main-push.md` (3 P3s,
+    one is the shard jobs' remaining always()). Live check: this close commit
+    is the first memory-only push. LIVE 2026-11-29: run 46239919368 on
+    96dd97d: scope said memory-only (1 commit, 1 path), parent found its run
+    concluded success, light ran residual-integrity + controls, full skipped;
+    07:52:19 -> 07:54:24 UTC, about 2 minutes, against ~40 before.
 
 L63 OPERATOR LANE NAMES 2026-11-02 (all coord@main sessions restarted on
 1.55.1 by the operator): dpc-pro apgar bath cori levi taussig wright
