@@ -3289,8 +3289,8 @@ L108. **The weekly mutation sweep fails on its shard time budget (issue #137).**
     (with its literal matrix list). Fix there, prove it with one
     workflow_dispatch sweep on the branch, then close #137.
 
-L109. **The runtime detector's escalation clock never resets (model-pins.yml).**
-    status: pending
+L109. ~~**The runtime detector's escalation clock never resets (model-pins.yml).**~~
+    status: completed
     severity: P2
     owner: matrix (tab62@matrix)
     From `memory/tasks.d/2026-08-06-feat-runner-runtime-detector.md` (PR #44
@@ -3301,6 +3301,16 @@ L109. **The runtime detector's escalation clock never resets (model-pins.yml).**
     issue, reads its age as hundreds of days, and `exit 1` (~line 444) fires
     on the first detection, above the event guard, so it reddens PRs too.
     No such issue is open today (`gh issue list --state all`).
+    DONE 2026-11-28: PR #160 merged `a75a941`. tab62 done (msg_0154fe218b90),
+    head 3653170 = Handoff; update-branch to e257e37, CI 70/70 green; main
+    drift after it was memory-only (fa11053), no second update. A clean pass
+    on a push to main closes the tracking issue only when every workflow that
+    last hit was read again; QUALIFIED, UNVERIFIED and non-push never close;
+    the escalation goes red only on a push to main (a warning on a PR). New
+    test: scripts/check-runtime-deprecation.sh (29 cases, 14 mutants). Not yet
+    run live: the issue-writing path has never run on GitHub. matrix parked,
+    branch deleted, tab62's terminal gone. Residuals:
+    `memory/tasks.d/2026-11-28-fix-matrix-runtime-issue-reset.md` (3 P3s).
 
 L110. **The REBIND leg has no case with a hanging Orca call.**
     status: pending
