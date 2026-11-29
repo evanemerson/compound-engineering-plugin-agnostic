@@ -3056,10 +3056,14 @@ limits.
    (THE CHAT SENDER AND RECIPIENT, THE BOT FIRST).
    - **Rule 2, the Run.** The chat's own `run-create` binds its Run, and
      that Run is its named Run. The re-bind block runs as written on the
-     first turn. From a chat the script never calls `run-use`: it prints
-     `ok` for the Run that the chat's own `run-current` reports, and asks
-     for any other Run. After an `ask` or `retired`, the bot creates a new
-     Run with `run-create`. It never takes another session's Run.
+     first turn. From a chat the script prints `ok` for the Run that the
+     chat's own `run-current` reports. After a bot restart (a new chat),
+     `run-current` reports no Run; when the named Run then has no recorded
+     holder, the script takes it back with one `run-use` and prints `ok —
+     took <run> back` (THE RESTARTED CHAT). It asks for any other Run, and
+     never moves a chat off a Run it holds. After an `ask` or `retired`, the
+     bot creates a new Run with `run-create`. It never takes a Run a
+     terminal holds.
    - **Rule 6, the name.** A chat has no tab title, so the rename block does
      not run. The bot's own name (`<repo>-bot`) is its name in every
      hand-off and report. It names a worker's tab after `worker-start` only

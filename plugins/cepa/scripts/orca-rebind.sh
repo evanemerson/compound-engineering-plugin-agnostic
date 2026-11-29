@@ -66,7 +66,8 @@
 #
 # Prints one summary line, and on exit 1, 2 or 3 a second line,
 # `Ending first line: Needed from you: …`. Exit codes:
-#   0  `ORCA rebind: ok — …` (already bound, or nothing named) or
+#   0  `ORCA rebind: ok — …` (already bound, or nothing named; from a chat
+#      also `ok — took <run> back: …`, THE RESTARTED CHAT) or
 #      `ORCA rebind: done — <run> moved from <old> to this terminal`.
 #   2  `ORCA rebind: retired — Run retired; create a new one: …` (punch-list
 #      L92): `run-show` for the named Run answered `run_not_found`. Read in
@@ -80,7 +81,9 @@
 #      no recorded holder and no `confirm:`, a live holder, a holder that could not be checked,
 #      or a Run that moved before `run-use`. Nothing was changed.
 #   3  `ORCA rebind failed: …`: an Orca read failed, `run-use` did not move
-#      the Run, or the generation did not rise by exactly 1. A mismatch after
+#      the Run, or the generation did not rise by exactly 1. From a chat: the
+#      run-current re-read after `run-use` failed, had an unknown shape, or
+#      does not report the Run (THE RESTARTED CHAT). A mismatch after
 #      `run-use` is reported here, never ignored.
 #   4  `ORCA rebind refused: <reason>` — a field or the environment failed
 #      its check (a session with neither a term_ handle nor a chat identity
@@ -146,14 +149,36 @@
 #     binds one with `run-create`), a null holder is `ok` (its own Run, as a
 #     chat's reads), a `term_` holder asks;
 #   - a `run:` that run-current does not report: `retired` when run-show
-#     answers run_not_found, else it asks.
-# It never calls `run-use`, `terminal list` or the recheck: `run-use` from a
-# chat was not measured, and a chat that takes a Run is a guess about Orca.
-# So `confirm:` lifts nothing in chat mode. THE NULL HOLDER's rule is
-# unchanged: from a terminal, a null-holder Run is still taken only with
-# `confirm:`. Not measured: whether a restarted bot (a new chat) still gets
-# its old Run from `run-current` (it then asks, naming the Run), and whether
-# `run-current` from a chat can report another chat's Run.
+#     answers run_not_found; taken back (THE RESTARTED CHAT, below) when
+#     run-current reports no Run and run-show finds the Run with no recorded
+#     holder; else it asks. A run-current that reports a DIFFERENT Run always
+#     asks: a chat never leaves a Run it holds.
+# It never calls `terminal list` or the recheck. `confirm:` lifts nothing in
+# chat mode. THE NULL HOLDER's rule is unchanged: from a terminal, a
+# null-holder Run is still taken only with `confirm:`. orca-lab measured on
+# Orca 1.4.280, 2026-11-28 (sender report, not re-run here): run-current is
+# per chat, and a second chat of the same bot reads `"run": null`, so a
+# chat's run-current never reports another chat's Run.
+#
+# THE RESTARTED CHAT (punch-list L114). orca-lab measured on Orca 1.4.280,
+# 2026-11-28 (sender report, not re-run here; msg_fd2c13181236 and
+# msg_702eb5116aae): after `bot new-chat`, run-current reads null in the new
+# chat AND the old one, while the Run and its record survive (`run-show`
+# ok). From a chat, `run-use --id <run>` moves the chat's run-current to that
+# Run, sets no coordinator_handle, and raises the generation of the Run LEFT,
+# not the Run taken. Up to 1.63.5 this script asked there, and the bot made a
+# new Run, so worker reports to the old Run had no live holder. Now, when
+# run-current reports no Run and run-show finds the named Run with
+# `coordinator_handle` null, it calls `run-use` once (not retried, bounded as
+# every call is), then reads run-current again, and counts it only when
+# run-current now reports that Run: `ok — took <run> back`. Anything else
+# after the run-use is `failed` (exit 3), and the run-use result itself is
+# not parsed: the re-read is the proof. No generation is checked: the Run
+# taken keeps its generation (measured above). Every other answer keeps the
+# ask: a `term_` or `structworker_` holder (a live structured session may
+# hold it; it is not "no holder"), a run-show that fails (not
+# run_not_found) or has a shape this reader does not know. Not measured
+# here: the live path; the operator asks orca-lab to re-measure it.
 #
 # THE STRUCTURED HOLDER (coord@main, 2026-11-28, from orca-lab
 # msg_e1b7d7860b11, sender report: a structured session's `run-create` can
@@ -181,7 +206,14 @@
 #     A `run-use` that leaves the Run null at the same generation prints its
 #     own `failed` line (PR #148 review).
 #   - The re-read after `run-use` must name this terminal. A chat or bot
-#     never reaches `run-use` (THE CHAT, below).
+#     reaches `run-use` only on THE RESTARTED CHAT's path, where the proof is
+#     its own run-current, not run-show.
+#   - THE RESTARTED CHAT takes a null-holder Run with no recheck between
+#     run-show and `run-use`: a terminal that took the Run in that window is
+#     not seen. A chat cannot tell a Run another live chat holds from one a
+#     restart left (both read null; run-current is per chat), so the `run:`
+#     line, from the chat's own prompt or bot item, is the claim of
+#     ownership.
 #   - `run-use --help`: "A worker cannot bind its own or ancestor Run". A
 #     dispatched worker that runs this gets `ok — no Run` or a failed
 #     `run-use`, never a stolen Run.
@@ -260,6 +292,8 @@
 #     the re-read (16 x 34 + 17). check-orca-nudge.sh's REBIND leg pins the
 #     bound, the two-try limit and that path's calls, and checks this number
 #     and both tool-timeout minutes against their sum (punch-list L110).
+#     THE RESTARTED CHAT's path is shorter: run-current, run-show, run-use
+#     and the run-current re-read (3 x 34 + 17 = 119 s).
 #   - It does not wait for or prove Orca's prompts reach the new terminal;
 #     it proves the Run's record names it.
 set -u
@@ -408,7 +442,8 @@ cepa_rb_cur_id=${cepa_rb_cur% *} cepa_rb_cur_h=${cepa_rb_cur#* }
 [ -n "$cepa_rb_cur" ] || cepa_rb_cur_id= cepa_rb_cur_h=
 
 # THE CHAT (header): a chat's Run is the one its own run-current reports. It
-# never runs run-use, terminal list or the re-bind: it reports or asks.
+# never runs terminal list or the recheck; it runs run-use only to take back
+# a Run a restart left with no holder (THE RESTARTED CHAT, header).
 if [ -n "$cepa_rb_chat" ]; then
   if [ -z "$cepa_rb_want" ] || [ "$cepa_rb_cur_id" = "$cepa_rb_want" ]; then
     if [ -z "$cepa_rb_cur_id" ]; then
@@ -426,12 +461,42 @@ if [ -n "$cepa_rb_chat" ]; then
     ask "this chat's run-current reports $cepa_rb_cur_id held by terminal $cepa_rb_cur_h, and a chat never takes a Run from a terminal (run-use from a chat is not measured); nothing was changed" \
       "say whether terminal $cepa_rb_cur_h or this chat coordinates $cepa_rb_cur_id (if this chat, it creates a new Run with run-create)"
   fi
-  # A named Run that this chat's run-current does not report: gone, or not
-  # this chat's. confirm: lifts nothing here: no run-use runs from a chat.
-  cepa_rb_run=$cepa_rb_want
-  cepa_rb_orca "$cepa_rb_tmp/show.json" 1 orchestration run-show --id "$cepa_rb_run" --json --full \
-    || ! cepa_rb_gone_run "$cepa_rb_tmp/show.json" || retired
-  ask "this chat's run-current reports ${cepa_rb_cur_id:-no Run}, not $cepa_rb_run, and a chat never takes a Run it does not report (run-use from a chat is not measured), so this chat cannot coordinate $cepa_rb_run; nothing was changed" \
+  # A named Run that this chat's run-current does not report: gone, a Run a
+  # restart left with no holder (THE RESTARTED CHAT, header), or not this
+  # chat's. confirm: lifts nothing here.
+  cepa_rb_run=$cepa_rb_want cepa_rb_shown=
+  if cepa_rb_orca "$cepa_rb_tmp/show.json" 1 orchestration run-show --id "$cepa_rb_run" --json --full; then
+    cepa_rb_shown=$(cepa_rb_read_run "$cepa_rb_tmp/show.json" gen) || cepa_rb_shown=
+  else
+    ! cepa_rb_gone_run "$cepa_rb_tmp/show.json" || retired
+  fi
+  # L114: take back only when this chat holds no Run and run-show finds the
+  # named Run with no recorded holder. One run-use, then run-current again.
+  if [ -z "$cepa_rb_cur_id" ] && [ "${cepa_rb_shown% *}" = "$cepa_rb_run -" ]; then
+    cepa_rb_cuse=0
+    cepa_rb_orca "$cepa_rb_tmp/cuse.json" 0 orchestration run-use --id "$cepa_rb_run" --json || cepa_rb_cuse=$?
+    cepa_rb_orca "$cepa_rb_tmp/cur2.json" 1 orchestration run-current --json --full \
+      || failed "run-use ran (exit $cepa_rb_cuse) but the re-read of run-current failed, so whether this chat took $cepa_rb_run back is unproven"
+    cepa_rb_cur2=$(cepa_rb_read_run "$cepa_rb_tmp/cur2.json") \
+      || failed "run-use ran (exit $cepa_rb_cuse) but run-current then returned a shape this reader does not know"
+    cepa_rb_cur2_id=${cepa_rb_cur2%% *}
+    if [ -n "$cepa_rb_cur2" ] && [ "$cepa_rb_cur2_id" = "$cepa_rb_run" ]; then
+      echo "ORCA rebind: ok — took $cepa_rb_run back: this chat's run-current reported no Run, run-show found $cepa_rb_run with no recorded holder, and after one run-use this chat's run-current reports it (punch-list L114)"
+      exit 0
+    fi
+    echo "ORCA rebind failed: after run-use (exit $cepa_rb_cuse), this chat's run-current reports ${cepa_rb_cur2_id:-no Run}, not $cepa_rb_run, so run-use did not take it back"
+    echo "Ending first line: Needed from you: check in Orca which session holds $cepa_rb_run (orchestration run-show --id $cepa_rb_run), then ask this chat to run the re-bind again, or to create a new Run with run-create"
+    exit 3
+  fi
+  read -r _ cepa_rb_old _ <<<"$cepa_rb_shown"
+  if [ -n "$cepa_rb_cur_id" ]; then
+    cepa_rb_why="this chat's run-current reports $cepa_rb_cur_id, not $cepa_rb_run, and a chat never leaves a Run it holds"
+  elif [ -z "$cepa_rb_shown" ]; then
+    cepa_rb_why="this chat's run-current reports no Run, and run-show for $cepa_rb_run failed or returned a shape this reader does not know, so its holder is unread"
+  else
+    cepa_rb_why="this chat's run-current reports no Run, and run-show reports $cepa_rb_run held by $cepa_rb_old; a chat takes back only a Run with no recorded holder"
+  fi
+  ask "$cepa_rb_why; nothing was changed" \
     "say whether this chat creates a new Run with run-create (its workers then report there), or another session coordinates $cepa_rb_run"
 fi
 

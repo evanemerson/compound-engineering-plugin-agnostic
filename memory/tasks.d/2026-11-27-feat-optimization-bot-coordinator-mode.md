@@ -41,6 +41,12 @@ what cepa 1.63.0 prints.
    null; the Run survives (run-show ok); one `run-use --id <run>` takes it
    back. So today's ask-and-create-a-new-Run path is the wrong default.
    Follow-up filed as punch-list L114.
+   DONE in code 2026-11-28 (L114, tab65@optimization, cepa 1.63.6):
+   `orca-rebind.sh` THE RESTARTED CHAT takes the named Run back with one
+   run-use when run-current reports no Run and run-show reads a null
+   holder, and counts it on a run-current re-read. Items 5 and 7 are the
+   measurements it rests on. Still open: orca-lab re-measures the live path
+   (expected `ORCA rebind: ok — took <run> back`); not measured here.
 5. [P2] Not measured: `run-use --id <run>` from a chat (does it bind, raise
    `consumer_generation`, set `coordinator_handle`?). cepa never calls it
    from a chat today; a measured result could let a bot re-take its own Run
