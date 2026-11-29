@@ -3435,6 +3435,11 @@ L114. ~~**After a restart a bot has no Run, and the re-bind block makes a new on
     re-measure. optimization parked, branch deleted, tab65's terminal gone,
     loaded plugin 1.63.6. Residuals:
     `memory/tasks.d/2026-11-28-fix-optimization-chat-retakes-run.md`.
+    LIVE 2026-11-29 (orca-lab outbox 20261129T181103Z-AU1Cb5pV, sender-
+    measured, Orca 1.4.282, cepa 1.63.6, after a machine reboot): the Home
+    Chat's run-current read null; the rule 2 re-bind block printed "ORCA
+    rebind: ok — took run_cf8f7c0d2b33 back …", rc 0; run-current then
+    reported run_cf8f7c0d2b33. No ask, no manual run-use. orca-lab closed L34.
 
 L115. ~~**cepa's CI fills GitHub's hosted-job queue: cut the waste, keep every check.**~~
     status: completed
