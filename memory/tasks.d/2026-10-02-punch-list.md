@@ -3407,8 +3407,8 @@ L114. ~~**After a restart a bot has no Run, and the re-bind block makes a new on
     loaded plugin 1.63.6. Residuals:
     `memory/tasks.d/2026-11-28-fix-optimization-chat-retakes-run.md`.
 
-L115. **cepa's CI fills GitHub's hosted-job queue: cut the waste, keep every check.**
-    status: pending
+L115. ~~**cepa's CI fills GitHub's hosted-job queue: cut the waste, keep every check.**~~
+    status: completed
     severity: P1
     owner: matrix (tab64@matrix)
     Evan's choice, relayed by fleet (msg_31d8532fd122, 2026-11-28): no
@@ -3431,6 +3431,40 @@ L115. **cepa's CI fills GitHub's hosted-job queue: cut the waste, keep every che
     check reads as a pass); model-pins' runtime detector files and closes its
     tracking issue only on push (L109); writeback-gap's push run reads every
     first-parent commit of the push.
+    DONE 2026-11-29: PR #162 merged `a4d33ae`. tab64 done (msg_fe10b1f8226d),
+    head 5957306 = Handoff; update-branch to 66b61b0 (took in #163 cleanly),
+    CI 16/16 green, every job started within ~2 min of the update.
+    BEFORE -> AFTER (probe: `gh run view <id> --json jobs,createdAt`; queue
+    wait = job startedAt - run createdAt; tab64's numbers):
+      residual-integrity jobs per run: 65 -> 11
+      peak concurrent jobs: 13-14 -> 11
+      job-minutes per run: 345-376 -> 279 (-26%)
+      queue wait first/last job: 0-75 / 28-118 min -> 0.5 / 8.2 min
+        (run 46227926059)
+      longest job: ~20 -> 39.9 min (`check`, bound 90)
+      PR checks shown: 70 -> 16 (folded, none dropped; renames listed in the
+        shard)
+    Live on main (coord@main): push run 46234328855 on a4d33ae ran 1 job
+    (`tested-tree`) and skipped `full`, citing PR run 46231494545 of the same
+    tree. A new PR push cancels the older PR run; main push runs are never
+    cancelled. 11 jobs, not ~6: fewer would need wider bounds (times in the
+    workflow comments). matrix parked, branch deleted, tab64's terminal gone.
+    Residuals: `memory/tasks.d/2026-11-28-fix-matrix-ci-queue-waste.md`
+    (the memory-only P2 is L116; 5 P3s). The `!cancelled()` rule is now in
+    CLAUDE.md Conventions.
+
+L116. **A push to main that changes only `memory/` still runs the full residual-integrity set.**
+    status: pending
+    severity: P2
+    owner: unassigned (next free lane)
+    From tab64's Handoff (#162, decision 1) and the P2 line of
+    `memory/tasks.d/2026-11-28-fix-matrix-ci-queue-waste.md`. About half of
+    main's commits are coord@main's direct punch-list pushes; each changes the
+    tree, so `tested-tree` finds no green PR run and `full` runs ~279
+    job-minutes. Fix: on a push to main whose diff from the parent touches
+    only `memory/`, run only the checks that read memory (residual-integrity,
+    findings-file, fenced-block-state), and say so in the job log. Keep the
+    rule that a skipped required check never reads as a pass.
 
 L63 OPERATOR LANE NAMES 2026-11-02 (all coord@main sessions restarted on
 1.55.1 by the operator): dpc-pro apgar bath cori levi taussig wright

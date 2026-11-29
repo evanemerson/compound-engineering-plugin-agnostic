@@ -38,7 +38,7 @@ the new file, with the same `run:` line, except the shard lines (lane
   hosted (run 46223505116; about 18.7 s a mutant, 92% of a 50-min bound), so
   6 jobs of `--shard I/6`, step bound 60, job bound 70: about 200 + 91 x 18.7
   = 1,900 s, 32 min a shard (547 mutants after #161).
-- [ ] P2 — a push to main that changes only `memory/` still runs the full
+- [ ] P2 (punch-list L116) — a push to main that changes only `memory/` still runs the full
   matrix (12 of the last 25 main commits were direct docs(residuals) pushes).
   No heavy job reads `memory/` or `todos/` (probe: grep
   `memory/|tasks.d|todos/|glob|os.walk` in each `scripts/check-*.sh`; only the

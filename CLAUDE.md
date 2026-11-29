@@ -275,6 +275,10 @@ in `memory/tasks.d/2026-11-27-docs-matrix-shard-flip-and-block-select-rules.md`
   bump the manifests — only plugin content does. Precedent: #31, #34.
 - `gh pr merge --subject` REPLACES gh's auto-appended `(#N)`; include it
   yourself or main loses the PR backlink (this is why 78d37c3 lacks one).
+- In a workflow with `cancel-in-progress`, a step that must still run after
+  a failure uses `if: ${{ !cancelled() }}`, never `always()`: `always()` keeps
+  a cancelled run's job running every remaining step. Proof and source:
+  `memory/tasks.d/2026-11-28-fix-matrix-ci-queue-waste.md` (Learnings).
 - Test a workflow `run:` block before pushing: extract it with
   `yaml.safe_load` and run it under `bash -e` (GitHub's default shell) with
   stubs on `PATH`.
