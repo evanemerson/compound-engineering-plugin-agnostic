@@ -97,7 +97,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Policy check first, controls second with `if: ${{ !cancelled() }}`.
       # Both run unless the run is cancelled, so neither hides the other (not
-      # `always()`: it keeps a cancelled PR run going, CLAUDE.md).
+      # `always()`: it keeps a cancelled PR run going, CLAUDE.md Conventions).
       # Controls-first was tried and inverted the diagnostic on the common
       # case: the controls build a fixture from
       # the tree, so a genuinely unpinned dispatch in a PR trips their BASELINE

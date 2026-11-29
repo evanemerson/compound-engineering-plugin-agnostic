@@ -55,7 +55,7 @@ jobs:
           fetch-depth: 0
       # Check first, controls second with `if: ${{ !cancelled() }}`, so
       # neither hides the other (not `always()`: it keeps a cancelled PR run
-      # going, CLAUDE.md) — model-pins.yml records why.
+      # going, CLAUDE.md Conventions) — model-pins.yml records why.
       - name: Check write-back gap
         env:
           GH_TOKEN: ${{ github.token }}

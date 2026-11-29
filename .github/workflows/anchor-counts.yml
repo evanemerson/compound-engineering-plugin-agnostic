@@ -51,8 +51,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Policy check first, controls second with `if: ${{ !cancelled() }}`,
       # so neither hides the other (not `always()`: it keeps a cancelled PR
-      # run going, CLAUDE.md) — model-pins.yml records why the reverse order
-      # inverts the diagnostic.
+      # run going, CLAUDE.md Conventions) — model-pins.yml records why the
+      # reverse order inverts the diagnostic.
       - name: Check anchor counts
         run: bash scripts/check-anchor-counts.sh
       - name: Check anchor-count checker controls

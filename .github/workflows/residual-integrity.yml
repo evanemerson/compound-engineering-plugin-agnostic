@@ -76,9 +76,10 @@ jobs:
   #   about 35 minutes) for a result nobody reads. The shard jobs use the
   #   same form on their one check step (L117): with `always()` a cancelled
   #   run's shards kept running, and the newer run waited `pending` behind
-  #   them in the concurrency group (run 46242226341). `!cancelled()` and not
-  #   no `if:`: it still runs the shard if a step is ever added before it and
-  #   fails. Their controls require exactly this form and refuse `always()`.
+  #   them in the concurrency group (run 46242226341). Not a bare step with no
+  #   `if:` either: `!cancelled()` still runs the shard when a step added
+  #   before it has failed. Their controls require exactly this line, so
+  #   `always()` or any other form fails them.
   # - Checker before its controls, in every job (model-pins.yml says why).
   # - A fresh tree per check: each multi-step job ends with a step that fails
   #   if any check wrote into the checkout, since later steps share it. Its

@@ -549,8 +549,8 @@ def shard_split(n):
 def wf_problems(wf):
     """What is wrong with how the workflow text runs the shards; [] if sound.
     Each `--shard I/N` run line must be the plain step form, in its own job,
-    with `if: ${{ !cancelled() }}` on the step (never `always()`, which keeps
-    a cancelled run's shard running: L117), no job-level `if:`, and no
+    with exactly `if: ${{ !cancelled() }}` on the step (so `always()`, which
+    keeps a cancelled run's shard running, fails: L117), no job-level `if:`, and no
     continue-on-error, and the lines must be 1/N..N/N, each once. Any other
     non-comment line that names the controls script is a problem, so a block
     scalar (`run: |`) or a quoted form fails closed instead of being skipped."""
@@ -626,6 +626,8 @@ WF_PLANTS = [
     ("shard 2 step without if: !cancelled()", "        if: ${{ !cancelled() }}\n" + R2, R2),
     # L117: `always()` stays true after a cancel, so a cancelled run's shard
     # kept running and held the newer run `pending` in the concurrency group.
+    # The same leg as the plant above refuses it (the exact line is missing);
+    # this pins the one form that used to pass.
     ("shard 2 step with if: always()", "        if: ${{ !cancelled() }}\n" + R2,
      "        if: always()\n" + R2),
 ]
