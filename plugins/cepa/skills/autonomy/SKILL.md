@@ -2273,7 +2273,8 @@ limits.
      `run:` field: it then only reports what this pane's `run-current`
      shows, and asks when that Run is bound elsewhere. With `run:`, it takes the Run only
      when `run-current` reports that same Run or a `confirm:` line names it,
-     and only when the Run's terminal is absent from `terminal list`. A Run
+     and only when the Run's terminal is absent from `terminal list` (from
+     a terminal; a chat follows rule 9's rule 2 bullet). A Run
      whose `run-show` names no holder (`coordinator_handle: null`) is not
      free: a chat or bot that ran `run-create` owns one that reads so. It
      needs a `confirm:` line even when `run-current` agrees (punch-list L99;

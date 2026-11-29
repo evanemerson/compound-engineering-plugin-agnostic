@@ -3876,7 +3876,7 @@ if LEGS in ("all", "health"):
                    "does not know, so its holder is unread" % RB_RUN)
         return ["ORCA rebind: ask — %s; nothing was changed" % why, CHATEND]
     TERMASK = ["ORCA rebind: ask — this chat's run-current reports %s held by terminal %s, and a chat never takes a Run "
-               "from a terminal (run-use from a chat is not measured); nothing was changed" % (RB_RUN, DEAD),
+               "from a terminal; nothing was changed" % (RB_RUN, DEAD),
                ASKEND + "say whether terminal %s or this chat coordinates %s (if this chat, it creates a new Run with "
                "run-create)" % (DEAD, RB_RUN)]
     rebind("REBIND chat with no Run says run-create binds one", 0,
@@ -3912,6 +3912,31 @@ if LEGS in ("all", "health"):
     (miss if _ct_taken and RUSE not in _ct_calls else ok)("REBIND chat take-back is backed by a run-use")
     (miss if _ct_taken and RUSE in _ct_calls and RCUR not in _ct_calls[_ct_calls.index(RUSE):] else ok)(
         "REBIND chat take-back re-reads run-current after the run-use")
+    # The re-read must be the long form: a short one reads as an unknown shape.
+    _ct_after = _ct_calls[_ct_calls.index(RUSE) + 1:] if RUSE in _ct_calls else []
+    (miss if any(c[:2] == ["orchestration", "run-current"] and c != RCUR for c in _ct_after) else ok)(
+        "REBIND chat take-back re-reads run-current with --full")
+    rebind("REBIND chat take-back re-read held by a structured session counts", 0, [TAKEN], cur=NORUN,
+           show=rrun(RB_RUN, None), me=None, env_extra=dict(CH, STUB_RUNCUR2=rrun(RB_RUN, RSW0)), calls_want=CRUSE)
+    # PR #163 review: a terminal that took the Run between run-show and
+    # run-use shows in the re-read; that is never counted as taken.
+    _, _ctt_out, _ctt_calls = rebind("REBIND chat take-back re-read held by a terminal fails", 3,
+           ["ORCA rebind failed: after run-use (exit 0), this chat's run-current reports %s held by terminal %s, so a "
+            "terminal took it before this chat did" % (RB_RUN, DEAD), chatfail("no Run")[1]], cur=NORUN,
+           show=rrun(RB_RUN, None), me=None, env_extra=dict(CH, STUB_RUNCUR2=rrun(RB_RUN, DEAD)), calls_want=CRUSE)
+    (miss if _ctt_out[:1] == [TAKEN] and RUSE in _ctt_calls and RCUR in _ctt_calls[_ctt_calls.index(RUSE):] else ok)(
+        "REBIND chat never counts a re-read that a terminal holds")
+    rebind("REBIND chat take-back run-use is not retried on vsock", 0, [TAKEN], cur=NORUN, show=rrun(RB_RUN, None),
+           me=None, env_extra=dict(CH, STUB_RUNCUR2=rrun(RB_RUN, None), STUB_ERR_VERB="orchestration run-use",
+                                   STUB_ERR_TIMES="1", STUB_ERR=VSOCK), calls_want=CRUSE)
+    _, _, _cso = rebind("REBIND chat run-show of another Run asks", 1,
+           ["ORCA rebind: ask — this chat's run-current reports no Run, and run-show for %s returned run_other, so its "
+            "holder is unread; nothing was changed" % RB_RUN, CHATEND], cur=NORUN, show=rrun("run_other", None),
+           me=None, env_extra=CH, calls_want=[RCUR, RSHOW])
+    (miss if RUSE in _cso else ok)("REBIND chat runs no run-use for a run-show of another Run")
+    rebind("REBIND chat confirm does not take a Run off another current Run", 1, chatask("run_other"),
+           stdin=CONFIRMED, cur=rrun("run_other", None), show=rrun(RB_RUN, DEAD), me=None, env_extra=CH,
+           calls_want=[RCUR, RSHOW])
     rebind("REBIND chat take-back in the measured shape", 0, [TAKEN], cur=NORUN, show=rmeasured(RB_RUN, None),
            me=None, env_extra=dict(CH, STUB_RUNCUR2=rmeasured(RB_RUN, None)), calls_want=CRUSE)
     rebind("REBIND chat take-back whose run-use fails still counts on the re-read", 0, [TAKEN], cur=NORUN,
