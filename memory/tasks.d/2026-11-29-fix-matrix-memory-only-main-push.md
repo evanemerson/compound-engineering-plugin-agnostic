@@ -5,15 +5,18 @@
 Probe (GNU grep from a script file, not the interactive ugrep wrapper):
 
 ```
-since=$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)
-for c in $(git log --first-parent --since="$since" --format=%H origin/main); do
-  f=$(git diff --name-only "$c^" "$c")
+since=2026-11-22T00:00:00Z
+for c in $(git log --first-parent --since="$since" --format=%H e45d32b); do
+  f=$(git diff --no-renames --name-only "$c^" "$c")
   [ -n "$f" ] && ! grep -qv '^memory/' <<<"$f" && echo "$c"
 done | wc -l
 ```
 
-On origin/main e45d32b (2026-11-29): 35 of 53 first-parent commits since
-2026-11-22T06:41Z changed only `memory/`. Each ran the full matrix (about 279
+On origin/main e45d32b, with `--since=2026-11-22T00:00:00Z` and
+`git diff --no-renames`: 34 of 52 first-parent commits changed only `memory/`.
+(The first run used `--since='7 days ago'` and ran after one more commit had
+landed, giving 35 of 53; review caught that the count did not hold on the SHA
+it named.) Each ran the full matrix (about 279
 job-minutes) because it had no PR run for `tested-tree` to find.
 
 ## Which folded checks read memory/
@@ -39,11 +42,24 @@ open words, two 2g block crossings). Output compared after path normalization.
 - [ ] P3 — the light set is kept by hand. A future check that reads memory/
   (or a new live-tree case in a controls file) must get a `light` step too.
   A comment above residual-integrity.yml's `check` job says so; no gate
-  enforces it. A gate would need the three-tree probe above in CI.
+  enforces it. A gate would need the three-tree probe above in CI. The light
+  report also sees only single-line `run: bash scripts/…` steps, so a check
+  written in another form is neither RUN nor SKIPPED (review finding 5,
+  todos/review-2026-11-29-010347-fix-matrix-memory-only-main-push.md).
+- [ ] P3 — the `parent` job holds one runner slot while the parent commit's
+  push run is queued or running (up to its job bound of 150 minutes). Measure
+  it on the first few memory-only pushes after a code merge.
 - [ ] P3 — the shard jobs in residual-integrity.yml still use `if: always()`
   on their single step (their controls require that form). Not touched here.
 
 ## Learnings (cepa:task Phase 5, inline)
+
+- A path-scoped light run inherits the skipped checks' result from the parent
+  commit, so it must CHECK that result. The first cut assumed it; a memory-only
+  push right after a code merge would have turned HEAD green while the merge's
+  full run was still running, or after it went red or was cancelled. Found by
+  the adversarial reviewer. The fix (`parent` job) waits for the parent's push
+  run and requires `success`, which makes the inheritance transitive.
 
 - A controls file can read live repo data too: check-residual-integrity
   controls pin the live tree's finding set, so a memory-only push that adds a
