@@ -482,6 +482,19 @@ done
 # is covered with no edit here. An earlier cut hardcoded autonomy/SKILL.md,
 # which made the check a property of one file's path.
 CITE_ROOTS='plugins CLAUDE.md README.md .github scripts'
+# The TOOLING root. Its citations are RESOLVED like any other, but they never
+# count toward the zero-coverage floor (`floor_checked`, punch-list L111). This
+# checker, its controls, the mutant registry and the sibling checkers all live
+# here and cite real sections in their own comments, so a floor that counted
+# them was met by the tooling in every tree that still held it. The first cut
+# of L111 excluded only this file; review measured the floor still met by its
+# siblings (7 rows from the controls' fixture strings alone). The corpus the
+# floor protects is the policy prose: plugins, CLAUDE.md, README.md, .github.
+# Per-root coverage was the other fix, and it is wrong here: a root may
+# legitimately cite nothing (control 18). A root, not a path, on purpose: a
+# path that stopped matching would silently re-admit the tooling, while a
+# renamed root is already the 'does not exist' MISS. Pinned by control 29b.
+CITE_FLOOR_SKIP='scripts'
 
 # Anchors and qualifiers are matched case-insensitively and lowercased before
 # lookup. `[A-Za-z]+` not `[a-z]`: a single-letter class makes grep -o truncate
@@ -626,6 +639,7 @@ for _e in $CITE_EXTS; do
 done
 
 cite_raw=''
+floor_raw=''
 roots_scanned=0
 # Every file of every root this loop ACCEPTS, for leg 5. Appended only after a
 # root passed every check below, so a refused root (already a MISS here) is
@@ -666,8 +680,13 @@ for r in $CITE_ROOTS; do
   roots_scanned=$((roots_scanned + 1))
   CITE_FILES+=("${rfilelist[@]}")
   cite_raw="${cite_raw}${rout}"$'\n'
+  case " $CITE_FLOOR_SKIP " in
+    *" $r "*) : ;;
+    *) floor_raw="${floor_raw}${rout}"$'\n' ;;
+  esac
 done
 cite_raw=$(printf '%s' "$cite_raw" | grep -v '^$' | sort -u)
+floor_raw=$(printf '%s' "$floor_raw" | grep -v '^$' | sort -u)
 
 # One preceding token is captured so a citation can NAME its owner. It counts
 # as a qualifier only when it matches a real skill name (below); ordinary prose
@@ -675,6 +694,13 @@ cite_raw=$(printf '%s' "$cite_raw" | grep -v '^$' | sort -u)
 # and treating those as owner claims would MISS dozens of clean citations. The
 # charset is the qualifier's only bound, so it is also its sanitization: no
 # spaces, no leading dash, no path separators.
+#
+# A FUNCTION, because the floor below needs the rows of two inputs: the floor
+# roots, and the matches seen ONLY in the tooling root. Each match is parsed
+# once (parsing every match twice cost about 55% of the checker's runtime).
+# Two copies of this parse would drift; the body keeps its column so the loop
+# reads as before. Sets the global `cite_pairs`.
+cite_pairs_of() {  # cite_pairs_of <raw matches, one per line>
 cite_pairs=''
 while IFS= read -r m; do
   [ -n "$m" ] || continue
@@ -721,14 +747,28 @@ while IFS= read -r m; do
     # qualifier charset cannot contain `|`.
     cite_pairs="${cite_pairs}${qual}|${p}"$'\n'
   done
-done <<< "$cite_raw"
+done <<< "$1"
 
 cite_pairs=$(printf '%s' "$cite_pairs" | grep -v '^$' | sort -u)
+}
+
+# The floor's rows: pairs cited outside the tooling root (CITE_FLOOR_SKIP).
+# Both raw sets are `sort -u` under the exported LC_ALL=C, as comm needs.
+cite_pairs_of "$floor_raw"
+floor_pairs=$cite_pairs
+declare -A FLOOR_PAIRS=()
+while IFS='|' read -r q a; do
+  [ -n "${a:-}" ] && FLOOR_PAIRS["${q}|${a}"]=1
+done <<< "$floor_pairs"
+cite_pairs_of "$(comm -23 <(printf '%s\n' "$cite_raw") <(printf '%s\n' "$floor_raw"))"
+cite_pairs=$(printf '%s\n%s\n' "$floor_pairs" "$cite_pairs" | grep -v '^$' | sort -u)
 
 checked=0
+floor_checked=0
 while IFS='|' read -r q a; do
   [ -n "${a:-}" ] || continue
   checked=$((checked + 1))
+  [ -n "${FLOOR_PAIRS["${q}|${a}"]:-}" ] && floor_checked=$((floor_checked + 1))
   owners="${ANCHOR_OWNERS["$a"]:-}"
   # Name the heading the author actually has to write. A bare anchor lives at
   # `## N.` and a lettered one at `### N<letter>.`, so a fixed '###' in this
@@ -759,13 +799,17 @@ done <<< "$cite_pairs"
 
 # Counted from rows that actually reached the check, never from the raw match
 # set — an INFO line that counts rows nothing looked at is how a coverage hole
-# reports as coverage.
+# reports as coverage. Two arms: nothing checked at all, and nothing checked
+# outside the tooling root (see CITE_FLOOR_SKIP).
 if [ "$checked" -eq 0 ] && [ "$skill_files" -gt 0 ]; then
   miss "model-pin: leg 4 checked no section citation — a scan that verifies nothing is not a pass"
   misses=$((misses + 1))
+elif [ "$floor_checked" -eq 0 ] && [ "$skill_files" -gt 0 ]; then
+  miss "model-pin: leg 4 checked no section citation outside the tooling root (${CITE_FLOOR_SKIP}) — the checkers citing their own comments is not coverage"
+  misses=$((misses + 1))
 fi
 
-info "section citations checked: ${checked} distinct (qualifier, anchor) pairs across ${roots_scanned} of $(printf '%s\n' $CITE_ROOTS | grep -c .) roots; ${anchor_count} anchors defined by ${skill_files} skill files"
+info "section citations checked: ${checked} distinct (qualifier, anchor) pairs (${floor_checked} outside ${CITE_FLOOR_SKIP}) across ${roots_scanned} of $(printf '%s\n' $CITE_ROOTS | grep -c .) roots; ${anchor_count} anchors defined by ${skill_files} skill files"
 
 # --- Leg 5: section-NAME citations resolve ----------------------------------
 # Leg 4 resolves NUMBERED anchors. A skill section cited by NAME had no check
