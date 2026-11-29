@@ -3321,8 +3321,8 @@ L109. ~~**The runtime detector's escalation clock never resets (model-pins.yml).
     branch deleted, tab62's terminal gone. Residuals:
     `memory/tasks.d/2026-11-28-fix-matrix-runtime-issue-reset.md` (3 P3s).
 
-L110. **The REBIND leg has no case with a hanging Orca call.**
-    status: pending
+L110. ~~**The REBIND leg has no case with a hanging Orca call.**~~
+    status: completed
     severity: P2
     owner: optimization (tab63@optimization)
     From `memory/tasks.d/2026-11-01-fix-roles-rename-rebind-hardening.md`
@@ -3330,6 +3330,17 @@ L110. **The REBIND leg has no case with a hanging Orca call.**
     `timeout -k 2 15`, and no REBIND case in check-orca-nudge.sh hangs, so the
     bound and the 225 s total are not pinned. Copy the TITLE leg's hang
     pattern.
+    DONE 2026-11-28: PR #161 merged `3afce0d` (1.63.5). tab63 done
+    (msg_748b8454cf49), head 57956f9 = Handoff; updated twice (the second
+    for #159's code drift), CI 70/70 green on f9b50b5. Found: the stated
+    worst case was wrong. The longest re-bind path is 16 reads + run-use =
+    561 s, not ~394 s, and rule 2's 8 minutes was too short; header and
+    autonomy §12b rule 2 now say 10 minutes, and a REBIND case checks the
+    sum. 7 new mutants, each killed only by the L110 cases. optimization
+    parked, branch deleted, tab63's terminal gone, loaded plugin 1.63.5
+    (freshness rc=0). Residuals:
+    `memory/tasks.d/2026-11-28-test-optimization-rebind-hang-case.md`
+    (P3: 10 minutes is the Bash tool maximum, under a minute of headroom).
 
 L111. **check-model-pins.sh leg 4's zero-coverage floor is met by its own source.**
     status: pending
@@ -3374,7 +3385,7 @@ L113. **P2 design backlog: nine open decisions from the 2026-07 to 2026-10 shard
 L114. **After a restart a bot has no Run, and the re-bind block makes a new one instead of taking the old one back.**
     status: pending
     severity: P2
-    owner: unassigned (after tab63's #161 merges: both touch the REBIND leg)
+    owner: optimization (tab65@optimization)
     From orca-lab probe 4 (msg_fd2c13181236, sender-measured, Orca 1.4.280,
     2026-11-28): after `bot new-chat`, run-current reads null in the new and
     the old chat; the Run and its record survive; one
