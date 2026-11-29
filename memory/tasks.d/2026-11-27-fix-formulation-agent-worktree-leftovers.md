@@ -61,9 +61,13 @@ Numbers are that file's.
 
 - [ ] **#14 P3** — `plugins/cepa/skills/autonomy/SKILL.md` §11 intro: add a
   pointer saying forced isolation on readers makes §11b depend on `<ids>`.
-- [ ] **#15 P2** (punch-list L112) — `scripts/check-dispatch-isolation.sh`: the gone path's tip
+- [x] **#15 P2** (punch-list L112) — `scripts/check-dispatch-isolation.sh`: the gone path's tip
   test is pinned only at a tip equal to an origin ref; a `--points-at` mutant
   would survive. Needs a fixture repo with an ancestor-only commit.
+  Closed on `test/optimization/isolation-ancestor-tip`: three ancestor-only
+  fixtures, and `--points-at` mutants on the gone tip, the removed-path HEAD
+  and the removed-path tip, each killed by exactly one fixture. See
+  `memory/tasks.d/2026-11-29-test-optimization-isolation-ancestor-tip.md`.
 - [ ] **#16 P3** — `scripts/check-dispatch-isolation.sh`: no unknown-mode
   fixture on the gone path (the mode is normalized earlier, so low risk).
 - [ ] **#17 P3** — `scripts/check-dispatch-isolation.sh`: no `agent-a1` /

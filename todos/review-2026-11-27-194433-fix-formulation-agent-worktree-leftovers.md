@@ -16,8 +16,8 @@ summary:
   pending: 0
   ready: 0
   skipped: 0
-  applied: 13
-  deferred: 5
+  applied: 14
+  deferred: 4
   completed: 0
 agents_skipped:
   - agent: security-sentinel
@@ -282,7 +282,7 @@ Reviewed head `16e54bc`. Fixes are on the branch's next commit.
 **Fix:** Add one clause that cites §11b's `<ids>` sentence. Filed in the run's shard.
 
 ### 15
-- status: deferred
+- status: applied
 - severity: P2
 - agent: pr-test-analyzer
 - category: Test coverage

@@ -32,7 +32,10 @@
 #              `git` on PATH makes `status` or `worktree list` fail.
 #   MUTANTS  — each is built from the shipped text by one substitution and must
 #              turn its leg red. A mutant whose anchor text is gone is a MISS,
-#              never a skip.
+#              never a skip. A CLEANUP mutant may name the exact fixtures that
+#              must kill it; any other killer set is a MISS (L112: the
+#              `--points-at` tip mutants each die on one ancestor-only fixture).
+#              The guard itself is tested on fixed killer sets.
 #
 # STATED LIMITS — a green run does not mean:
 #   - an agent obeys the READ-ONLY line, or that an orchestrator substitutes
@@ -493,6 +496,27 @@ exec "$REAL_GIT" "$@"
     def harness_removed_no_snapshot(m, c):
         w = planted_agent(m); g(m, "worktree", "remove", w)
         return m, "a1", ["KEPT {agent-a1}: no pre-dispatch snapshot"], {w: False}, {"worktree-agent-a1": True}
+    # Ancestor-only tips (L112): origin/main moves past the commit, so the
+    # commit is contained in an origin ref but no origin ref points at it. A
+    # tip test that checks equality (`--points-at`) instead of reachability
+    # (`--contains`) keeps these, and only these, fixtures.
+    def advance_main(m):
+        new = out(m, "commit-tree", "origin/main^{tree}", "-p", "origin/main", "-m", "main-moved")
+        g(m, "update-ref", "refs/remotes/origin/main", new)
+        return new
+    def ancestor_head(m, c):
+        # HEAD is ancestor-only; the branch tip equals the new origin/main.
+        c.before(); w = agent(m, "agent-a1"); g(w, "checkout", "-q", "--detach", "origin/main")
+        g(m, "update-ref", "refs/heads/worktree-agent-a1", advance_main(m))
+        return m, "a1", [REMOVED], {w: False}, {"worktree-agent-a1": False}
+    def ancestor_tip(m, c):
+        # HEAD equals origin/pr; the branch tip is ancestor-only.
+        c.before(); w = planted_agent(m); advance_main(m)
+        return m, "a1", [REMOVED], {w: False}, {"worktree-agent-a1": False}
+    def harness_removed_ancestor_tip(m, c):
+        c.before(); w = planted_agent(m); g(m, "worktree", "remove", w); advance_main(m)
+        return m, "a1", ["DELETED branch worktree-agent-a1: worktree {agent-a1} is gone"], \
+               {w: False}, {"worktree-agent-a1": False}
     def unclaimed(m, c):
         c.before(); w = planted_agent(m); o = planted_agent(m, "agent-b2")
         return m, "a1", [REMOVED, "UNCLAIMED {agent-b2}: new since this run's snapshot, not one of its own dispatches — left alone"], \
@@ -516,6 +540,8 @@ exec "$REAL_GIT" "$@"
              Case("quoted-run", quoted_run, run="x'; touch PWNED; : '"),
              Case("no-branch", no_branch), Case("branch-unique-commit", branch_unique),
              Case("branch-held", branch_held), Case("unclaimed", unclaimed),
+             Case("ancestor-only-head", ancestor_head), Case("ancestor-only-tip", ancestor_tip),
+             Case("harness-removed-ancestor-tip", harness_removed_ancestor_tip),
              Case("harness-removed", harness_removed),
              Case("harness-removed-report", harness_removed_report, mode="report"),
              Case("harness-removed-both", harness_removed_both),
@@ -601,8 +627,11 @@ exec "$REAL_GIT" "$@"
     PARSE = ("run=\nmode=\nbad=\nwhile read -r line; do\n  case $line in\n"
              "    'run: '*) run=${line#run: } ;;\n    'mode: '*) mode=${line#mode: } ;;\n"
              "    *) bad=y ;;\n  esac\ndone <<'CEPA_RUN'\nrun: <run>\nmode: <mode>\nCEPA_RUN\n")
-    # (name, block, old, new). block "clean" mutates the cleanup; "both" makes
-    # the same substitution in the snapshot and the cleanup.
+    # (name, block, old, new[, only]). block "clean" mutates the cleanup; "both"
+    # makes the same substitution in the snapshot and the cleanup. `only`, where
+    # given, is the exact set of fixtures that must kill the mutant: it pins a
+    # fixture's scope, which "killed by something" does not (a widened check
+    # stays red by over-reporting).
     mutants = [
         ("clean", "no-snapshot-guard", 'if [ -z "$snap" ]; then echo "KEPT $wt: no pre-dispatch snapshot"; continue; fi', ":"),
         ("clean", "no-list-guard", 'if [ -z "$now" ]; then echo "KEPT agent-$id: git worktree list failed"; continue; fi', ":"),
@@ -624,12 +653,15 @@ exec "$REAL_GIT" "$@"
         ("clean", "no-branch-check", 'if [ -z "$tip" ]; then echo "REMOVED $wt; no branch $br"; continue; fi', ":"),
         ("clean", "no-held-check", 'case "$nl$held$nl" in *"${nl}branch refs/heads/$br$nl"*) echo "REMOVED $wt; kept branch $br: a worktree holds it"; continue ;; esac', ":"),
         ("clean", "no-tip-check", 'if [ -z "$bon" ]; then', "if false; then"),
+        ("clean", "head-points-at", 'git for-each-ref --contains "$head"', 'git for-each-ref --points-at "$head"', {"ancestor-only-head"}),
+        ("clean", "tip-points-at", 'git for-each-ref --contains "$tip"', 'git for-each-ref --points-at "$tip"', {"ancestor-only-tip"}),
         ("clean", "gone-ignores-disk", 'if [ -z "$reg" ] && [ ! -e "$wt" ] && [ ! -L "$wt" ]; then', 'if [ -z "$reg" ]; then'),
         ("clean", "no-gone-path", 'if [ -z "$reg" ] && [ ! -e "$wt" ] && [ ! -L "$wt" ]; then', "if false; then"),
         ("clean", "no-gone-prior", '*"$nl""worktree $wt$nl"*) echo "KEPT $wt: gone now', '*"cepa-never-matches"*) echo "KEPT $wt: gone now'),
         ("clean", "no-gone-branch-check", 'if [ -z "$gtip" ]; then echo "GONE $wt: no worktree and no branch $gbr"; continue; fi', ":"),
         ("clean", "no-gone-held-check", 'case "$nl$now$nl" in *"${nl}branch refs/heads/$gbr$nl"*) echo "KEPT branch $gbr: worktree $wt is gone, but a worktree holds the branch"; continue ;; esac', ":"),
         ("clean", "no-gone-tip-check", 'if [ -z "$gon" ]; then', "if false; then"),
+        ("clean", "gone-points-at", 'git for-each-ref --contains "$gtip"', 'git for-each-ref --points-at "$gtip"', {"harness-removed-ancestor-tip"}),
         ("clean", "no-gone-symlink-check", ' && [ ! -L "$wt" ]; then', "; then"),
         ("clean", "no-gone-reflog-check", 'if [ -n "$glost" ]; then', "if false; then"),
         ("clean", "gone-delete-fail-reports-deleted", 'if git branch -D "$gbr" >/dev/null 2>&1; then', "if git branch -D \"$gbr\" >/dev/null 2>&1 || true; then"),
@@ -643,7 +675,20 @@ exec "$REAL_GIT" "$@"
         ("clean", "no-bad-guard", PARSE + '[ -z "$bad" ] || run=\n', PARSE),
         ("snap", "no-snapshot-bad-report", 'if [ -n "$bad" ]; then\n  echo "SNAPSHOT-FAILED: a line in the run/mode block is not a field"\nelif', "if false; then :\nelif"),
     ]
-    for i, (which, name, old, new) in enumerate(mutants):
+    def killer_problem(kset, only):
+        """None when kset is exactly `only`, else a message. Kept apart so the
+        guard can be tested below without a mutant whose real killers differ."""
+        if kset != only:
+            return "is killed by {%s}, want exactly {%s}" % (", ".join(sorted(kset)), ", ".join(sorted(only)))
+        return None
+    for label, kset, only, want in (("equal set", {"a"}, {"a"}, False),
+                                    ("superset", {"a", "b"}, {"a"}, True),
+                                    ("empty set (a survivor)", set(), {"a"}, True)):
+        if (killer_problem(kset, only) is not None) == want:
+            ok("CLEANUP exact-killer guard: %s is %s" % (label, "refused" if want else "accepted"))
+        else:
+            miss("CLEANUP exact-killer guard: %s is %s" % (label, "accepted" if want else "refused"))
+    for i, (which, name, old, new, *only) in enumerate(mutants):
         counts = {"clean": [CLEAN.count(old)], "snap": [SNAP.count(old)]}.get(which, [SNAP.count(old), CLEAN.count(old)])
         if (which in ("clean", "snap") and counts != [1]) or 0 in counts:
             miss("CLEANUP mutant %s: anchor occurs %s times — re-read this script" % (name, counts))
@@ -651,8 +696,12 @@ exec "$REAL_GIT" "$@"
         snap_m = SNAP.replace(old, new) if which in ("both", "snap") else SNAP
         clean_m = CLEAN if which == "snap" else CLEAN.replace(old, new)
         killers = outcome(snap_m, clean_m, "m%d" % i)
-        if killers:
-            ok("CLEANUP mutant %s is killed by %s" % (name, ", ".join(sorted(set(k[0] for k in killers)))))
+        kset = set(k[0] for k in killers)
+        prob = killer_problem(kset, only[0]) if only else None
+        if prob:
+            miss("CLEANUP mutant %s %s" % (name, prob))
+        elif killers:
+            ok("CLEANUP mutant %s is killed by %s" % (name, ", ".join(sorted(kset))))
         else:
             miss("CLEANUP mutant %s survives every fixture" % name)
 
