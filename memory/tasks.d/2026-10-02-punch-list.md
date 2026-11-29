@@ -3387,6 +3387,31 @@ L114. **After a restart a bot has no Run, and the re-bind block makes a new one 
     answer. Source: item 4 of
     `memory/tasks.d/2026-11-27-feat-optimization-bot-coordinator-mode.md`.
 
+L115. **cepa's CI fills GitHub's hosted-job queue: cut the waste, keep every check.**
+    status: pending
+    severity: P1
+    owner: matrix (tab64@matrix)
+    Evan's choice, relayed by fleet (msg_31d8532fd122, 2026-11-28): no
+    self-hosted runner for cepa (WSL capacity stays for other repos). Measured
+    by fleet with gh: the free plan runs ~20 hosted jobs at once; one
+    residual-integrity run is 65 jobs (~5 min each); it and anchor-counts,
+    model-pins, writeback-gap run on pull_request AND on push to main; no
+    PR/push workflow has a concurrency group. Example run 46205768626: created
+    00:18 UTC, jobs started ~01:20, finished 02:20. coord@main saw the same
+    today: PRs #159-#161 each waited 30-60 min with all 70 checks QUEUED.
+    Asks: (1) concurrency with cancel-in-progress per workflow+ref (keep main
+    runs uncancelled where changelog or a push-only job needs them); (2) do
+    not run the full residual-integrity matrix twice per commit; (3) fold the
+    65 jobs into ~4-6; (4) keep every check that guards a real failure, and
+    record any dropped one. Done: a PR shows the same checks, a typical run
+    starts within minutes, at most ~6 concurrent jobs. Report before/after job
+    count and queue wait here.
+    Known limits (coord@main, from the workflow headers): residual-integrity
+    and model-pins are deliberately NOT path-filtered (a skipped required
+    check reads as a pass); model-pins' runtime detector files and closes its
+    tracking issue only on push (L109); writeback-gap's push run reads every
+    first-parent commit of the push.
+
 L63 OPERATOR LANE NAMES 2026-11-02 (all coord@main sessions restarted on
 1.55.1 by the operator): dpc-pro apgar bath cori levi taussig wright
 (rebuild same names); artist360 cake lucero sonvolt (rebuild) + ozomatli
