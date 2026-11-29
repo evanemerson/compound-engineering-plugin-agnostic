@@ -1670,8 +1670,8 @@ L52. ~~**Detection-gate control gaps (L48 D7) — after L46.**~~
     CI on 86968fe is the check. Residuals:
     `memory/tasks.d/2026-11-27-test-formulation-detection-gate-controls.md`.
 
-L53. **`orca-health.sh` hardening batch (L48 D4) — after L47.**
-    status: deferred
+L53. ~~**`orca-health.sh` hardening batch (L48 D4) — after L47.**~~
+    status: completed
     severity: P3
     owner: optimization (tab71@optimization, resuming 687b214)
     review-2026-10-31-214500 #21 #23 #24 #29 #31 #32, review-2026-10-31-230000
@@ -1687,6 +1687,16 @@ L53. **`orca-health.sh` hardening batch (L48 D4) — after L47.**
     2026-11-29 Evan decided (AskUserQuestion, after the upgrade): #21 prune
     dead ack markers only, never an alert file; #23 keep the limit, no quiet
     period; #31 a settled `unexpected` alerts like `failed`. Resumed by tab71.
+    DONE 2026-11-29: PR #168 merged `56193c2` (1.63.7). tab71 done
+    (msg_f7c5b718b359), head 1aa5ba6 = Handoff; update-branch to 51746a9, CI
+    16/16 green. #29 obsolete; #24 #31 #32, 230000 #7 fixed; #21 prunes dead
+    ack markers only (coord@main read the diff: the one unlink runs in the
+    acked/ and shared ack-marker dirs, never the alert dir); #23 decided
+    (keep the limit); #31 a settled `unexpected` alerts like `failed`. Local:
+    nudge 1002/1002, nudge controls 625/625. optimization parked, branch
+    deleted, tab71's terminal gone, loaded plugin 1.63.7. Residuals: tab71's
+    shard (3 P3s: alert-file lstat/open TOCTOU, PATH reason prefix, pre-1.51
+    REASONS group).
 
 L54. **Two reviews in the same second write one findings file; the second overwrites the first.**
     status: completed
