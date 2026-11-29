@@ -1673,9 +1673,17 @@ L52. ~~**Detection-gate control gaps (L48 D7) — after L46.**~~
 L53. **`orca-health.sh` hardening batch (L48 D4) — after L47.**
     status: deferred
     severity: P3
-    owner: optimization (tab70@optimization)
+    owner: optimization (paused; resume on fix/optimization/health-p3-batch)
     review-2026-10-31-214500 #21 #23 #24 #29 #31 #32, review-2026-10-31-230000
     #7. See `memory/tasks.d/2026-11-01-chore-integrity-p3-backlog-triage.md`.
+    2026-11-29 PAUSED by Evan for a cepa upgrade: tab70 (msg_383047b29d1e)
+    pushed WIP 687b214 on fix/optimization/health-p3-batch (no PR). Measured
+    on dd9e0e8: #29 no longer true; #24 #31 #32 and 230000 #7 fixed in the
+    WIP (23 HEALTH cases, 21 mutants); #21 and the rest of #23 need a design
+    choice. Left: full nudge controls + gates, manifest bump, todos/shard
+    flips, residual shard, PR, /cepa:review. Resume with a NEW worker on that
+    branch only when Evan says. Open decisions: #21 pruning scope, #23 quiet
+    period, #31 whether a settled `unexpected` alerts.
 
 L54. **Two reviews in the same second write one findings file; the second overwrites the first.**
     status: completed
