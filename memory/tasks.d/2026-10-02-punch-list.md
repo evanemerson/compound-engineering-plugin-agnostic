@@ -3345,7 +3345,7 @@ L110. ~~**The REBIND leg has no case with a hanging Orca call.**~~
 L111. **check-model-pins.sh leg 4's zero-coverage floor is met by its own source.**
     status: pending
     severity: P2
-    owner: unassigned (next free lane)
+    owner: formulation (tab67@formulation)
     From `memory/tasks.d/2026-08-03-fix-hang-path-executable-guard.md:139`.
     Re-measured 2026-11-28: CITE_ROOTS (line 484) still holds `scripts`, where
     the checker's own comments carry section tokens, so the `checked -eq 0`
@@ -3354,7 +3354,7 @@ L111. **check-model-pins.sh leg 4's zero-coverage floor is met by its own source
 L112. **check-dispatch-isolation.sh: a `--points-at` mutant on the gone path survives.**
     status: pending
     severity: P2
-    owner: unassigned (next free lane)
+    owner: optimization (tab68@optimization)
     From `memory/tasks.d/2026-11-27-fix-formulation-agent-worktree-leftovers.md`
     (#15). Needs a fixture repo with an ancestor-only commit.
 
@@ -3456,7 +3456,7 @@ L115. ~~**cepa's CI fills GitHub's hosted-job queue: cut the waste, keep every c
 L116. **A push to main that changes only `memory/` still runs the full residual-integrity set.**
     status: pending
     severity: P2
-    owner: unassigned (next free lane)
+    owner: matrix (tab66@matrix)
     From tab64's Handoff (#162, decision 1) and the P2 line of
     `memory/tasks.d/2026-11-28-fix-matrix-ci-queue-waste.md`. About half of
     main's commits are coord@main's direct punch-list pushes; each changes the
