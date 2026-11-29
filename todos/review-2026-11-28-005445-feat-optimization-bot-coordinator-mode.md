@@ -19,8 +19,8 @@ summary:
   ready: 0
   skipped: 0
   applied: 11
-  deferred: 7
-  completed: 0
+  deferred: 6
+  completed: 1
 agents_skipped:
   - agent: performance-oracle
     rule: "no cepa.local.md roster; bash/python health scripts with no hot path beyond bounded Orca calls"
@@ -187,7 +187,8 @@ Judgment (L100's design choice): keep the wait only for `nudge_skipped`, or
 drop it and keep only the shared ack. Filed to the branch shard (item 13).
 
 ### 7
-- status: deferred
+- status: completed
+- resolved: 2026-11-28, fix/optimization/chat-retakes-run (PR #163) — orca-lab measured probe 7 (run-current is per chat; another chat's Run reads null), and the orca-rebind.sh header now cites it
 - severity: P2
 - agent: silent-failure-hunter
 - category: Silent failure
