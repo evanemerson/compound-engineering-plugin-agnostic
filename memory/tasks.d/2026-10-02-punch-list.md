@@ -1673,9 +1673,17 @@ L52. ~~**Detection-gate control gaps (L48 D7) — after L46.**~~
 L53. **`orca-health.sh` hardening batch (L48 D4) — after L47.**
     status: deferred
     severity: P3
-    owner: optimization (tab70@optimization)
+    owner: optimization (paused; resume on fix/optimization/health-p3-batch)
     review-2026-10-31-214500 #21 #23 #24 #29 #31 #32, review-2026-10-31-230000
     #7. See `memory/tasks.d/2026-11-01-chore-integrity-p3-backlog-triage.md`.
+    2026-11-29 PAUSED by Evan for a cepa upgrade: tab70 (msg_383047b29d1e)
+    pushed WIP 687b214 on fix/optimization/health-p3-batch (no PR). Measured
+    on dd9e0e8: #29 no longer true; #24 #31 #32 and 230000 #7 fixed in the
+    WIP (23 HEALTH cases, 21 mutants); #21 and the rest of #23 need a design
+    choice. Left: full nudge controls + gates, manifest bump, todos/shard
+    flips, residual shard, PR, /cepa:review. Resume with a NEW worker on that
+    branch only when Evan says. Open decisions: #21 pruning scope, #23 quiet
+    period, #31 whether a settled `unexpected` alerts.
 
 L54. **Two reviews in the same second write one findings file; the second overwrites the first.**
     status: completed
@@ -3400,6 +3408,8 @@ L113. **P2 design backlog: nine open decisions from the 2026-07 to 2026-10 shard
         (2026-10-22 required-fields :14).
     Two more P2 lines were duplicates: macOS `timeout` is L22, and the idle
     coordinator wake path is L102's open part.
+    2026-11-29: Evan chose "Leave them deferred" (AskUserQuestion). Do not
+    start work on L113 until Evan asks.
 
 L114. ~~**After a restart a bot has no Run, and the re-bind block makes a new one instead of taking the old one back.**~~
     status: completed
@@ -3425,6 +3435,11 @@ L114. ~~**After a restart a bot has no Run, and the re-bind block makes a new on
     re-measure. optimization parked, branch deleted, tab65's terminal gone,
     loaded plugin 1.63.6. Residuals:
     `memory/tasks.d/2026-11-28-fix-optimization-chat-retakes-run.md`.
+    LIVE 2026-11-29 (orca-lab outbox 20261129T181103Z-AU1Cb5pV, sender-
+    measured, Orca 1.4.282, cepa 1.63.6, after a machine reboot): the Home
+    Chat's run-current read null; the rule 2 re-bind block printed "ORCA
+    rebind: ok — took run_cf8f7c0d2b33 back …", rc 0; run-current then
+    reported run_cf8f7c0d2b33. No ask, no manual run-use. orca-lab closed L34.
 
 L115. ~~**cepa's CI fills GitHub's hosted-job queue: cut the waste, keep every check.**~~
     status: completed

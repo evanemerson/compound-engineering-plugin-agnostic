@@ -41,6 +41,8 @@ what cepa 1.63.0 prints.
    null; the Run survives (run-show ok); one `run-use --id <run>` takes it
    back. So today's ask-and-create-a-new-Run path is the wrong default.
    Follow-up filed as punch-list L114.
+   DONE 2026-11-29: L114 (#163, 1.63.6) confirmed live by orca-lab after a
+   reboot: the re-bind block took the Run back, rc 0.
    DONE in code 2026-11-28 (L114, tab65@optimization, cepa 1.63.6):
    `orca-rebind.sh` THE RESTARTED CHAT takes the named Run back with one
    run-use when run-current reports no Run and run-show reads a null
