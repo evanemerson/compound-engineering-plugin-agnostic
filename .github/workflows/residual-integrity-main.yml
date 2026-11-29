@@ -17,7 +17,8 @@ name: residual-integrity-main
 # still catches it: the PR run tested the PR merged into main AS IT WAS THEN.
 # If main moved before the merge (a second PR merged, or a direct push), the
 # merged tree is a new tree, no run recorded it, and the full matrix runs. A
-# direct push to main has no PR run at all, so it always runs the full matrix.
+# direct push to main has no PR run at all, so it runs the full matrix (or,
+# when it changes only memory/, the light set below).
 # Only a tree that is byte-for-byte one a green run already tested is skipped.
 # Measured on the last 16 PR merges before L115: 5 kept the tested tree, 11
 # did not (coord@main pushes docs commits to main between PR runs). So the
@@ -45,13 +46,48 @@ name: residual-integrity-main
 # Never cancelled: no `concurrency:` group here. A queued run in a group is
 # cancelled by the next one, and every push to main must be checked.
 #
+# MEMORY-ONLY PUSHES (punch-list L116). About two thirds of main's commits are
+# coord@main's direct punch-list pushes: 35 of 53 first-parent commits from
+# 2026-11-22 to 2026-11-29 changed only memory/ (probe: for each
+# `git log --first-parent --since='7 days ago' --format=%H origin/main`,
+# `git diff --name-only <c>^ <c>`, counting commits with no path outside
+# memory/). Such a push has no PR run, so `tested-tree` finds nothing and the
+# full matrix ran for a change no heavy check reads. The `scope` job reads every
+# first-parent commit of the push (as writeback-gap.yml does) and says `memory`
+# only when no commit's diff from its first parent names a path outside
+# memory/. Then the `light` job runs only the checks that read memory/, and
+# `full` is skipped. Any path outside memory/ (todos/, CLAUDE.md, scripts/,
+# .github/, a rename out of memory/) runs today's path.
+#
+# Which checks read memory/: measured, not guessed. Each folded check ran on
+# HEAD, on HEAD with memory/ deleted, and on HEAD with hostile plants in
+# memory/tasks.d (a closed-vocabulary open box, a 2g block crossing). Only
+# check-residual-integrity.sh (legs 2-4 walk memory/tasks.d) and its controls
+# (case `real` runs the checker on the live tree and pins its finding set)
+# changed output. The findings-file controls and both fenced-block-state
+# scripts printed the same output in all three trees (fenced-block-state reads
+# plugins/cepa/commands/*.md only). The four long controls (orca-lane,
+# orca-nudge, orca-outbox, stack-gate) were read, not run: none names memory/
+# outside a comment. The probe and its results: memory/tasks.d/
+# 2026-11-29-fix-matrix-memory-only-main-push.md. A check added later that
+# reads memory/ must also get a step in the `light` job (residual-integrity.yml
+# says so above its `check` job).
+#
+# Why skipping the rest is sound: a check that reads no memory/ file sees the
+# same inputs as on the parent commit, and the parent's own push run holds that
+# result (red stays red there). A light run records no tested tree, so it can
+# never let a later push skip the full matrix. Its log names every check it
+# ran, every check it skipped and why, and fails if a light step is no longer a
+# step of residual-integrity.yml. FAILS OPEN like the gate: `light` runs only
+# when `scope` said `memory` exactly; a failed or cancelled `scope` runs `full`.
+#
 # Security: the gate job never checks out the repository, so no repo content
 # runs in the job that holds the token (the boundary model-pins.yml's
 # `sweep-freshness` job states). Event data reaches the step through `env:`
 # only, and every value read back from the API is checked (40 hex, digits)
-# before it is used in a URL. Action pinning is documented in
-# .github/workflows/model-pins.yml; this workflow uses no action in its own
-# job.
+# before it is used in a URL. The `scope` and `light` jobs check out, hold
+# only `contents: read`, and use the pinned checkout action residual-integrity.yml
+# uses; action pinning is documented in .github/workflows/model-pins.yml.
 on:
   push:
     branches: [main]
@@ -118,9 +154,114 @@ jobs:
           done
           decide full "no green residual-integrity run of tree $tree on record ($seen recorded run(s) read) — running the full matrix"
 
+  scope:
+    # L116: is every first-parent commit of this push memory/-only? This job
+    # checks out (to diff), so it holds no `actions` token and runs only git,
+    # never a repo script. Event data reaches the step through `env:` only.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      scope: ${{ steps.paths.outputs.scope }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Classify the paths this push changed
+        id: paths
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -o pipefail
+          decide() {
+            printf 'scope=%s\n' "$1" >> "$GITHUB_OUTPUT"
+            printf '%s\n' "$2"
+            exit 0
+          }
+          full_because() { decide full "scope: $1 — the full path runs"; }
+          if ! [[ "$BEFORE" =~ ^[0-9a-f]{40}$ ]] || [[ "$BEFORE" =~ ^0+$ ]]; then
+            full_because "the push has no usable before SHA"
+          fi
+          git merge-base --is-ancestor "$BEFORE" HEAD 2>/dev/null \
+            || full_because "before $BEFORE is not an ancestor of HEAD (force-push or unknown commit)"
+          shas=$(git rev-list --first-parent "$BEFORE..HEAD") || full_because "git rev-list failed"
+          [ -n "$shas" ] || full_because "the push carries no new commit"
+          mem=0
+          for c in $shas; do
+            git rev-parse -q --verify "$c^1" >/dev/null || full_because "commit $c has no parent"
+            # --no-renames: a move out of memory/ must name its old path too.
+            paths=$(git -c core.quotepath=false diff --no-renames --name-only "$c^1" "$c") \
+              || full_because "git diff failed on $c"
+            while IFS= read -r p; do
+              [ -n "$p" ] || continue
+              case "$p" in
+                memory/*) mem=$((mem + 1)) ;;
+                *) full_because "commit $c changes $p, outside memory/" ;;
+              esac
+            done <<<"$paths"
+          done
+          [ "$mem" -gt 0 ] || full_because "the push changes no path at all"
+          decide memory "scope: every first-parent commit of the push ($(wc -l <<<"$shas") commit(s), $mem path(s)) changes only memory/ — the light path runs"
+
   full:
-    needs: tested-tree
+    needs: [tested-tree, scope]
     # Anything but an exact `skip` runs the matrix: a failed or cancelled gate
-    # leaves `mode` empty.
-    if: ${{ !cancelled() && needs.tested-tree.outputs.mode != 'skip' }}
+    # leaves `mode` empty. Anything but an exact `memory` scope runs it too.
+    if: ${{ !cancelled() && needs.tested-tree.outputs.mode != 'skip' && needs.scope.outputs.scope != 'memory' }}
     uses: ./.github/workflows/residual-integrity.yml
+
+  light:
+    needs: [tested-tree, scope]
+    # L116: only the checks that read memory/ (the header says how that set was
+    # measured). Records no tested tree.
+    if: ${{ !cancelled() && needs.tested-tree.outputs.mode != 'skip' && needs.scope.outputs.scope == 'memory' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Names every check of the full matrix as run or skipped. The light set
+      # is this file's own `bash scripts/` step lines, so the report cannot
+      # drift from the steps below; a light step that is not a step of
+      # residual-integrity.yml is red (a renamed or removed check).
+      - name: Say which checks run on this memory-only push
+        timeout-minutes: 2
+        run: |
+          set -o pipefail
+          pat='run: bash scripts/[A-Za-z0-9._/-]+\.sh( --shard [0-9]+/[0-9]+)?'
+          full_set=$(grep -oE "$pat" .github/workflows/residual-integrity.yml | sed 's/^run: //' | sort -u)
+          light_set=$(grep -oE "$pat" .github/workflows/residual-integrity-main.yml | sed 's/^run: //' | sort -u)
+          [ -n "$full_set" ] || { echo "::error::read no check step from residual-integrity.yml"; exit 1; }
+          [ -n "$light_set" ] || { echo "::error::read no light step from residual-integrity-main.yml"; exit 1; }
+          bad=$(comm -13 <(printf '%s\n' "$full_set") <(printf '%s\n' "$light_set"))
+          if [ -n "$bad" ]; then
+            printf 'light step not in residual-integrity.yml: %s\n' "$bad"
+            echo "::error::a light step is no longer a residual-integrity check; update the light job"
+            exit 1
+          fi
+          while IFS= read -r c; do printf 'RUN      %s — reads memory/\n' "$c"; done <<<"$light_set"
+          skipped=$(comm -23 <(printf '%s\n' "$full_set") <(printf '%s\n' "$light_set"))
+          n=0
+          while IFS= read -r c; do
+            [ -n "$c" ] || continue
+            n=$((n + 1))
+            printf 'SKIPPED  %s — reads no memory/ file; NOT run on this push. Its inputs are unchanged from the parent commit, whose own push run holds its result.\n' "$c"
+          done <<<"$skipped"
+          echo "::notice::memory-only push: ran $(wc -l <<<"$light_set") check(s) that read memory/; skipped $n that do not (not a pass for them — see this step's log)"
+      - name: Check residual integrity
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: bash scripts/check-residual-integrity.sh
+      - name: Check residual-integrity checker controls
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        run: bash scripts/check-residual-integrity-controls.sh
+      - name: Checkout unchanged by the checks
+        if: ${{ !cancelled() }}
+        timeout-minutes: 2
+        run: |
+          changed=$(git status --porcelain --untracked-files=all)
+          if [ -n "$changed" ]; then
+            printf '%s\n' "$changed"
+            echo "::error::a check wrote into the checkout, so later steps in this job read a changed tree"
+            exit 1
+          fi
+          echo "checkout unchanged"
