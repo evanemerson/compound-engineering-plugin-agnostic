@@ -21,7 +21,10 @@ name: residual-integrity-main
 # Only a tree that is byte-for-byte one a green run already tested is skipped.
 # Measured on the last 16 PR merges before L115: 5 kept the tested tree, 11
 # did not (coord@main pushes docs commits to main between PR runs). So the
-# skip saves one full run per PR merge only when main did not move.
+# skip saves one full run per PR merge only when main did not move. Probe:
+# for each squash commit on main, the tree of the merge commit its PR's last
+# run checked out (the checkout log's `HEAD is now at`) against the squash
+# commit's own tree; PR #162's body has the command.
 #
 # The rule that residual-integrity is never path-filtered stands (a skipped
 # required check reads as a pass). This is not a path filter: the input is the
@@ -30,7 +33,14 @@ name: residual-integrity-main
 #
 # FAILS OPEN. Any API failure, an unexpected value, or no record found runs
 # the full matrix. The `full` job runs unless the gate said `skip` exactly, so
-# a gate that crashed or was cancelled also runs the full matrix.
+# a gate that crashed or timed out also runs the full matrix. A cancelled run
+# runs nothing, as any cancelled run does (`!cancelled()` honours a manual
+# cancel).
+#
+# TRUST: the skip trusts what a green run of this repository recorded. A
+# writer can make a PR run upload any tree name and still go green, but a
+# writer can already push to main (it is not branch-protected) and edit the
+# checks themselves; a fork's run is rejected by the repository check.
 #
 # Never cancelled: no `concurrency:` group here. A queued run in a group is
 # cancelled by the next one, and every push to main must be checked.
