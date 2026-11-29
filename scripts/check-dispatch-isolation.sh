@@ -33,8 +33,9 @@
 #   MUTANTS  — each is built from the shipped text by one substitution and must
 #              turn its leg red. A mutant whose anchor text is gone is a MISS,
 #              never a skip. A CLEANUP mutant may name the exact fixtures that
-#              must kill it; any other killer set is a MISS (L112: the three
+#              must kill it; any other killer set is a MISS (L112: the
 #              `--points-at` tip mutants each die on one ancestor-only fixture).
+#              The guard itself is tested on fixed killer sets.
 #
 # STATED LIMITS — a green run does not mean:
 #   - an agent obeys the READ-ONLY line, or that an orchestrator substitutes
@@ -674,6 +675,19 @@ exec "$REAL_GIT" "$@"
         ("clean", "no-bad-guard", PARSE + '[ -z "$bad" ] || run=\n', PARSE),
         ("snap", "no-snapshot-bad-report", 'if [ -n "$bad" ]; then\n  echo "SNAPSHOT-FAILED: a line in the run/mode block is not a field"\nelif', "if false; then :\nelif"),
     ]
+    def killer_problem(kset, only):
+        """None when kset is exactly `only`, else a message. Kept apart so the
+        guard can be tested below without a mutant whose real killers differ."""
+        if kset != only:
+            return "is killed by {%s}, want exactly {%s}" % (", ".join(sorted(kset)), ", ".join(sorted(only)))
+        return None
+    for label, kset, only, want in (("equal set", {"a"}, {"a"}, False),
+                                    ("superset", {"a", "b"}, {"a"}, True),
+                                    ("empty set (a survivor)", set(), {"a"}, True)):
+        if (killer_problem(kset, only) is not None) == want:
+            ok("CLEANUP exact-killer guard: %s is %s" % (label, "refused" if want else "accepted"))
+        else:
+            miss("CLEANUP exact-killer guard: %s is %s" % (label, "accepted" if want else "refused"))
     for i, (which, name, old, new, *only) in enumerate(mutants):
         counts = {"clean": [CLEAN.count(old)], "snap": [SNAP.count(old)]}.get(which, [SNAP.count(old), CLEAN.count(old)])
         if (which in ("clean", "snap") and counts != [1]) or 0 in counts:
@@ -683,9 +697,9 @@ exec "$REAL_GIT" "$@"
         clean_m = CLEAN if which == "snap" else CLEAN.replace(old, new)
         killers = outcome(snap_m, clean_m, "m%d" % i)
         kset = set(k[0] for k in killers)
-        if only and kset != only[0]:
-            miss("CLEANUP mutant %s is killed by {%s}, want exactly {%s}"
-                 % (name, ", ".join(sorted(kset)), ", ".join(sorted(only[0]))))
+        prob = killer_problem(kset, only[0]) if only else None
+        if prob:
+            miss("CLEANUP mutant %s %s" % (name, prob))
         elif killers:
             ok("CLEANUP mutant %s is killed by %s" % (name, ", ".join(sorted(kset))))
         else:
