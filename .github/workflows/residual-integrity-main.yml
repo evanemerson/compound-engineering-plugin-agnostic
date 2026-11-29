@@ -54,7 +54,7 @@ name: residual-integrity-main
 # job.
 on:
   push:
-    branches: [main, fix/matrix/ci-queue-waste]  # TEMP L115 proof: removed before merge
+    branches: [main]
 
 permissions:
   contents: read
