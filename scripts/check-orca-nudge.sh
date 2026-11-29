@@ -281,7 +281,13 @@
 #              THE CHAT (L102 a): from a chat it reads only run-current (and
 #              run-show for a Run it does not report): its own null-holder
 #              Run is ok, a terminal-held or other Run asks, run_not_found is
-#              retired, and confirm: never leads to run-use.
+#              retired, and confirm: never leads to run-use. THE RESTARTED
+#              CHAT (L114): with no Run in run-current and the named Run at
+#              a null holder, one run-use, then run-current again
+#              (STUB_RUNCUR2) must report it; a failed, shapeless or other
+#              re-read fails. A take-back is backed by a run-use and a
+#              re-read after it, and a held Run or a chat on another Run
+#              runs no run-use: each has a check of its own.
 #   HEALTH failed — punch-list L60: a dispatch that settled `failed` with no
 #              worker_done row alerts `failed:<dispatch>` with its stage and
 #              last failure; a worker_done row, an ack, a bad stage, a last
@@ -438,7 +444,12 @@ case "$1 $2" in
     # L89 a: a host's own inbox (--environment) answers from STUB_INBOX_ENV.
     if [ "${3-}" = --environment ]; then printf '%s' "${STUB_INBOX_ENV-}"; exit "${STUB_INBOX_ENV_RC:-0}"; fi
     printf '%s' "${STUB_INBOX-}"; exit "${STUB_INBOX_RC:-0}" ;;
-  "orchestration run-current") printf '%s' "${STUB_RUNCUR-}"; exit "${STUB_RUNCUR_RC:-0}" ;;
+  "orchestration run-current")
+    # STUB_RUNCUR2, when set, answers every call after the first: the
+    # REBIND chat leg's re-read after run-use, L114.
+    read -r n <"$STUB_LOG.rcu"; n=$((n + 1)); echo "$n" >"$STUB_LOG.rcu"
+    if [ "$n" -gt 1 ] && [ -n "${STUB_RUNCUR2+x}" ]; then printf '%s' "$STUB_RUNCUR2"; exit "${STUB_RUNCUR2_RC:-0}"; fi
+    printf '%s' "${STUB_RUNCUR-}"; exit "${STUB_RUNCUR_RC:-0}" ;;
   # L103 C1: orca-send.sh's proof that a bot: send's chat is the bot's.
   "bot chats") printf '%s' "${STUB_BOTCHATS-}"; exit "${STUB_BOTCHATS_RC:-0}" ;;
   "orchestration run-use") printf '%s' "${STUB_RUNUSE-}"; exit "${STUB_RUNUSE_RC:-0}" ;;
@@ -566,7 +577,7 @@ def run(args, show_json=None, ps_json=None, show_rc=0, ps_rc=0,
         env["CEPA_ORCA_OUTBOX_DIR"] = os.path.join(TMP, "no-outbox")
     if path is not None:
         env["PATH"] = path
-    for f in ("err", "ps", "rc", "rs", "wl"):
+    for f in ("err", "ps", "rc", "rcu", "rs", "wl"):
         open(log + "." + f, "w").write("0\n")
     psdir = os.path.join(TMP, "ps")
     shutil.rmtree(psdir, ignore_errors=True)
@@ -3850,15 +3861,22 @@ if LEGS in ("all", "health"):
     # THE CHAT (L102 a, L103 C4): a chat or bot reports or asks, and never
     # runs run-use, terminal list or the recheck, confirm: or not.
     CH = {"ORCA_STRUCTURED_SESSION": "1", "ORCA_AGENT_SESSION_ID": RB_CHAT}
+    RSW0 = "structworker_3c1f9a2e-808b-408e-94e7-5d2a9b1c0e44"
     CHATOK = "ORCA rebind: ok — %s is this chat's Run (its run-current reports it with no recorded holder, as a chat's Run reads)" % RB_RUN
-    def chatask(cur_txt):
-        return ["ORCA rebind: ask — this chat's run-current reports %s, not %s, and a chat never takes a Run it does "
-                "not report (run-use from a chat is not measured), so this chat cannot coordinate %s; nothing was "
-                "changed" % (cur_txt, RB_RUN, RB_RUN),
-                ASKEND + "say whether this chat creates a new Run with run-create (its workers then report there), or "
-                "another session coordinates %s" % RB_RUN]
+    CHATEND = ASKEND + ("say whether this chat creates a new Run with run-create (its workers then report there), or "
+                        "another session coordinates %s" % RB_RUN)
+    def chatask(cur_txt=None, holder=None):
+        if cur_txt:
+            why = "this chat's run-current reports %s, not %s, and a chat never leaves a Run it holds" % (cur_txt, RB_RUN)
+        elif holder:
+            why = ("this chat's run-current reports no Run, and run-show reports %s held by %s; a chat takes back only "
+                   "a Run with no recorded holder" % (RB_RUN, holder))
+        else:
+            why = ("this chat's run-current reports no Run, and run-show for %s failed or returned a shape this reader "
+                   "does not know, so its holder is unread" % RB_RUN)
+        return ["ORCA rebind: ask — %s; nothing was changed" % why, CHATEND]
     TERMASK = ["ORCA rebind: ask — this chat's run-current reports %s held by terminal %s, and a chat never takes a Run "
-               "from a terminal (run-use from a chat is not measured); nothing was changed" % (RB_RUN, DEAD),
+               "from a terminal; nothing was changed" % (RB_RUN, DEAD),
                ASKEND + "say whether terminal %s or this chat coordinates %s (if this chat, it creates a new Run with "
                "run-create)" % (DEAD, RB_RUN)]
     rebind("REBIND chat with no Run says run-create binds one", 0,
@@ -3875,16 +3893,97 @@ if LEGS in ("all", "health"):
            cur=rrun(RB_RUN, DEAD), me=None, env_extra=CH, calls_want=[RCUR])
     rebind("REBIND chat named Run held by a terminal asks", 1, TERMASK, cur=rrun(RB_RUN, DEAD), me=None,
            env_extra=CH, calls_want=[RCUR])
-    rebind("REBIND chat named Run that run-current does not report asks", 1, chatask("no Run"), cur=NORUN,
-           show=rrun(RB_RUN, None), me=None, env_extra=CH, calls_want=[RCUR, RSHOW])
-    rebind("REBIND chat named Run beside another current Run asks", 1, chatask("run_other"),
-           cur=rrun("run_other", None), show=rrun(RB_RUN, None), me=None, env_extra=CH, calls_want=[RCUR, RSHOW])
-    rebind("REBIND chat confirm does not take a Run", 1, chatask("no Run"), stdin=CONFIRMED, cur=NORUN,
-           show=rrun(RB_RUN, None), me=None, env_extra=CH, calls_want=[RCUR, RSHOW])
+    # THE RESTARTED CHAT (L114): no Run in run-current, the named Run found
+    # with no recorded holder: one run-use, then run-current must report it.
+    CRUSE = [RCUR, RSHOW, RUSE, RCUR]
+    TAKEN = ("ORCA rebind: ok — took %s back: this chat's run-current reported no Run, run-show found %s with no "
+             "recorded holder, and after one run-use this chat's run-current reports it (punch-list L114)" % (RB_RUN, RB_RUN))
+    def chatfail(cur_txt, use_rc=0):
+        return ["ORCA rebind failed: after run-use (exit %d), this chat's run-current reports %s, not %s, so run-use did "
+                "not take it back" % (use_rc, cur_txt, RB_RUN),
+                ASKEND + "check in Orca which session holds %s (orchestration run-show --id %s), then ask this chat to "
+                "run the re-bind again, or to create a new Run with run-create" % (RB_RUN, RB_RUN)]
+    _, _ct_out, _ct_calls = rebind("REBIND chat takes back a Run a restart left with no holder", 0, [TAKEN], cur=NORUN,
+                                   show=rrun(RB_RUN, None), me=None,
+                                   env_extra=dict(CH, STUB_RUNCUR2=rrun(RB_RUN, None)))
+    # Each proof leg has a check of its own: a printed take-back is backed by
+    # a run-use, and by a run-current read after it.
+    _ct_taken = _ct_out == [TAKEN]
+    (miss if _ct_taken and RUSE not in _ct_calls else ok)("REBIND chat take-back is backed by a run-use")
+    (miss if _ct_taken and RUSE in _ct_calls and RCUR not in _ct_calls[_ct_calls.index(RUSE):] else ok)(
+        "REBIND chat take-back re-reads run-current after the run-use")
+    # The re-read must be the long form: a short one reads as an unknown shape.
+    _ct_after = _ct_calls[_ct_calls.index(RUSE) + 1:] if RUSE in _ct_calls else []
+    (miss if any(c[:2] == ["orchestration", "run-current"] and c != RCUR for c in _ct_after) else ok)(
+        "REBIND chat take-back re-reads run-current with --full")
+    rebind("REBIND chat take-back re-read held by a structured session counts", 0, [TAKEN], cur=NORUN,
+           show=rrun(RB_RUN, None), me=None, env_extra=dict(CH, STUB_RUNCUR2=rrun(RB_RUN, RSW0)), calls_want=CRUSE)
+    # PR #163 review: a terminal that took the Run between run-show and
+    # run-use shows in the re-read; that is never counted as taken.
+    _, _ctt_out, _ctt_calls = rebind("REBIND chat take-back re-read held by a terminal fails", 3,
+           ["ORCA rebind failed: after run-use (exit 0), this chat's run-current reports %s held by terminal %s, so a "
+            "terminal took it before this chat did" % (RB_RUN, DEAD), chatfail("no Run")[1]], cur=NORUN,
+           show=rrun(RB_RUN, None), me=None, env_extra=dict(CH, STUB_RUNCUR2=rrun(RB_RUN, DEAD)), calls_want=CRUSE)
+    (miss if _ctt_out[:1] == [TAKEN] and RUSE in _ctt_calls and RCUR in _ctt_calls[_ctt_calls.index(RUSE):] else ok)(
+        "REBIND chat never counts a re-read that a terminal holds")
+    rebind("REBIND chat take-back run-use is not retried on vsock", 0, [TAKEN], cur=NORUN, show=rrun(RB_RUN, None),
+           me=None, env_extra=dict(CH, STUB_RUNCUR2=rrun(RB_RUN, None), STUB_ERR_VERB="orchestration run-use",
+                                   STUB_ERR_TIMES="1", STUB_ERR=VSOCK), calls_want=CRUSE)
+    _, _, _cso = rebind("REBIND chat run-show of another Run asks", 1,
+           ["ORCA rebind: ask — this chat's run-current reports no Run, and run-show for %s returned run_other, so its "
+            "holder is unread; nothing was changed" % RB_RUN, CHATEND], cur=NORUN, show=rrun("run_other", None),
+           me=None, env_extra=CH, calls_want=[RCUR, RSHOW])
+    (miss if RUSE in _cso else ok)("REBIND chat runs no run-use for a run-show of another Run")
+    rebind("REBIND chat confirm does not take a Run off another current Run", 1, chatask("run_other"),
+           stdin=CONFIRMED, cur=rrun("run_other", None), show=rrun(RB_RUN, DEAD), me=None, env_extra=CH,
+           calls_want=[RCUR, RSHOW])
+    rebind("REBIND chat take-back in the measured shape", 0, [TAKEN], cur=NORUN, show=rmeasured(RB_RUN, None),
+           me=None, env_extra=dict(CH, STUB_RUNCUR2=rmeasured(RB_RUN, None)), calls_want=CRUSE)
+    rebind("REBIND chat take-back whose run-use fails still counts on the re-read", 0, [TAKEN], cur=NORUN,
+           show=rrun(RB_RUN, None), me=None,
+           env_extra=dict(CH, STUB_RUNCUR2=rrun(RB_RUN, None), STUB_RUNUSE_RC="1"), calls_want=CRUSE)
+    rebind("REBIND chat take-back that run-current does not confirm fails", 3, chatfail("no Run"), cur=NORUN,
+           show=rrun(RB_RUN, None), me=None, env_extra=dict(CH, STUB_RUNCUR2=NORUN), calls_want=CRUSE)
+    rebind("REBIND chat take-back that lands on another Run fails", 3, chatfail("run_other", 1), cur=NORUN,
+           show=rrun(RB_RUN, None), me=None,
+           env_extra=dict(CH, STUB_RUNCUR2=rrun("run_other", None), STUB_RUNUSE_RC="1"), calls_want=CRUSE)
+    rebind("REBIND chat take-back re-read fails", 3,
+           ["ORCA rebind failed: run-use ran (exit 0) but the re-read of run-current failed, so whether this chat took "
+            "%s back is unproven" % RB_RUN, FAILEND], cur=NORUN, show=rrun(RB_RUN, None), me=None,
+           env_extra=dict(CH, STUB_RUNCUR2="", STUB_RUNCUR2_RC="1"), calls_want=CRUSE)
+    rebind("REBIND chat take-back re-read of an unknown shape fails", 3,
+           ["ORCA rebind failed: run-use ran (exit 0) but run-current then returned a shape this reader does not know",
+            FAILEND], cur=NORUN, show=rrun(RB_RUN, None), me=None,
+           env_extra=dict(CH, STUB_RUNCUR2=rrun(RB_RUN, "term_x; id")), calls_want=CRUSE)
+    # Every other answer asks, and never runs run-use: a Run with a holder,
+    # a chat that holds another Run, a run-show that fails or has no shape.
+    for _cn, _ckw, _cwant in (
+            ("REBIND chat named Run held by a terminal with no current Run asks", {"show": rrun(RB_RUN, DEAD)},
+             chatask(holder=DEAD)),
+            ("REBIND chat named Run held by a structured session with no current Run asks", {"show": rrun(RB_RUN, RSW0)},
+             chatask(holder=RSW0)),
+            ("REBIND chat named Run beside another current Run asks",
+             {"cur": rrun("run_other", None), "show": rrun(RB_RUN, None)}, chatask("run_other"))):
+        _, _, _cc = rebind(_cn, 1, _cwant, **dict({"cur": NORUN, "me": None, "env_extra": CH,
+                                                    "calls_want": [RCUR, RSHOW]}, **_ckw))
+    # The same two asks with a re-read that would confirm a take-back: the
+    # case lines go red under any chat mutant, the run-use lines only when a
+    # run-use runs.
+    _, _, _cc = rebind("REBIND chat named Run with a holder asks beside a confirming re-read", 1, chatask(holder=DEAD),
+                       cur=NORUN, show=rrun(RB_RUN, DEAD), me=None, env_extra=dict(CH, STUB_RUNCUR2=rrun(RB_RUN, None)))
+    (miss if RUSE in _cc else ok)("REBIND chat runs no run-use for a named Run with a holder")
+    _, _, _cc = rebind("REBIND chat holding another Run asks beside a confirming re-read", 1, chatask("run_other"),
+                       cur=rrun("run_other", None), show=rrun(RB_RUN, None), me=None,
+                       env_extra=dict(CH, STUB_RUNCUR2=rrun(RB_RUN, None)))
+    (miss if RUSE in _cc else ok)("REBIND chat runs no run-use while it holds another Run")
+    rebind("REBIND chat confirm does not take a held Run", 1, chatask(holder=DEAD), stdin=CONFIRMED, cur=NORUN,
+           show=rrun(RB_RUN, DEAD), me=None, env_extra=CH, calls_want=[RCUR, RSHOW])
     rebind("REBIND chat named Run that is retired says so", 2, RETIRED, cur=NORUN, show=GONE, me=None,
            env_extra=dict(CH, STUB_RUNSHOW_RC="1"), calls_want=[RCUR, RSHOW])
-    rebind("REBIND chat run-show error is an ask, not retired", 1, chatask("no Run"), cur=NORUN, show=OTHERERR,
+    rebind("REBIND chat run-show error is an ask, not retired", 1, chatask(), cur=NORUN, show=OTHERERR,
            me=None, env_extra=dict(CH, STUB_RUNSHOW_RC="1"), calls_want=[RCUR, RSHOW])
+    rebind("REBIND chat run-show of an unknown shape asks", 1, chatask(), cur=NORUN, show=rrun(RB_RUN, None, True),
+           me=None, env_extra=CH, calls_want=[RCUR, RSHOW])
     rebind("REBIND chat run-current fails", 3, ["ORCA rebind failed: run-current failed", FAILEND], cur=NORUN,
            me=None, env_extra=dict(CH, STUB_RUNCUR_RC="1"), calls_want=[RCUR])
     rebind("REBIND a terminal handle wins over a chat identity", 1, NULLASK, cur=rrun(RB_RUN, None),

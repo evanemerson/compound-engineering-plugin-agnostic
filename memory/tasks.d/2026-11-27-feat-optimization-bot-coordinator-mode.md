@@ -41,16 +41,26 @@ what cepa 1.63.0 prints.
    null; the Run survives (run-show ok); one `run-use --id <run>` takes it
    back. So today's ask-and-create-a-new-Run path is the wrong default.
    Follow-up filed as punch-list L114.
+   DONE in code 2026-11-28 (L114, tab65@optimization, cepa 1.63.6):
+   `orca-rebind.sh` THE RESTARTED CHAT takes the named Run back with one
+   run-use when run-current reports no Run and run-show reads a null
+   holder, and counts it on a run-current re-read. Items 5 and 7 are the
+   measurements it rests on. Still open: orca-lab re-measures the live path
+   (expected `ORCA rebind: ok — took <run> back`); not measured here. That
+   open half is the P2 in
+   `memory/tasks.d/2026-11-28-fix-optimization-chat-retakes-run.md`.
 5. [P2] Not measured: `run-use --id <run>` from a chat (does it bind, raise
    `consumer_generation`, set `coordinator_handle`?). cepa never calls it
    from a chat today; a measured result could let a bot re-take its own Run
    after a restart. Use a throwaway Run. — `orca-rebind.sh` (THE CHAT)
+   (cepa did not call it from a chat up to 1.63.5.)
    MEASURED 2026-11-28 by orca-lab (msg_702eb5116aae, sender-measured, Orca
    1.4.280): from a chat, run-use moves the chat's run-current to the named
    Run, sets no coordinator_handle, and raises the generation of the Run
    LEFT, not the Run taken. Also: run-create from a chat switches that chat's
-   run-current to the new Run at once. Open: whether rebind should call
-   run-use from a chat after a restart (needs item 4).
+   run-current to the new Run at once. Answered: DONE in code 2026-11-28
+   (L114, cepa 1.63.6), see item 4; orca-rebind.sh THE RESTARTED CHAT calls
+   it once.
 6. [P3] Not measured: which mailbox `orchestration inbox --limit 200 --json
    --full` lists from a chat (the whole store, as from a terminal, or only
    the chat's Run). The `question:` and `awaited:` alerts assume the whole
@@ -100,6 +110,8 @@ what cepa 1.63.0 prints.
 14. [P2] A chat's `ok` (rebind) and own-Run check (health) trust that a
    chat's run-current reports only its own Run; probe 7 measures it.
    (finding 7) — `plugins/cepa/scripts/orca-rebind.sh` THE CHAT
+   DONE 2026-11-28 (L114, PR #163): probe 7 measured it (item 7), and the
+   orca-rebind.sh header cites the measurement; finding 7 is completed.
 15. [P3] The rule 8 health and drain blocks have no placeholder line for a
    bot's `repo:`; it is given in rule 9's prose only. Adding one needs the
    BLOCK and HEALTHBLOCK legs changed with it. (finding 13)
