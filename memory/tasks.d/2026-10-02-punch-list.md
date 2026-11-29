@@ -3400,6 +3400,8 @@ L113. **P2 design backlog: nine open decisions from the 2026-07 to 2026-10 shard
         (2026-10-22 required-fields :14).
     Two more P2 lines were duplicates: macOS `timeout` is L22, and the idle
     coordinator wake path is L102's open part.
+    2026-11-29: Evan chose "Leave them deferred" (AskUserQuestion). Do not
+    start work on L113 until Evan asks.
 
 L114. ~~**After a restart a bot has no Run, and the re-bind block makes a new one instead of taking the old one back.**~~
     status: completed
