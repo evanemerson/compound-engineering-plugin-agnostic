@@ -72,3 +72,22 @@ the new file, with the same `run:` line, except the shard lines (lane
 - [ ] P3 — `.github/workflows/residual-integrity.yml` `check` job — the
   critical path rises from about 19 to about 40 minutes; split stack-gate
   into its own job if that matters more than one slot (finding 11).
+
+## Learnings (cepa:task Phase 5, inline)
+
+- `if: always()` is still true after a cancel. In a multi-step job under
+  `cancel-in-progress`, it keeps a cancelled run's job running every
+  remaining step. Use `if: ${{ !cancelled() }}`. Proved on run 46222977967:
+  the cancelled `check` job stopped with 18 steps skipped. Found by the
+  adversarial reviewer, not by reading. Proposed CLAUDE.md rule (coord@main
+  decides).
+- A control that names one shard (`orca-nudge-32`, `--shard 4/24`) blocks
+  every re-shard behind an edit to the control. Derive the anchors from the
+  workflow's own N; both controls now do.
+- An exact-tree gate dedups a push run only when main did not move between
+  the PR run and the merge: 5 of the last 16 merges. Direct docs pushes to
+  main are about half of all main commits, so most push-run savings need the
+  memory-only light mode (P2 above).
+- A push-only workflow cannot run before merge. A TEMP commit that adds the
+  PR branch to its `push:` trigger proved it (runs 46218078591 attempts 1
+  and 2: full, then skip), and a revert removed it before review.
