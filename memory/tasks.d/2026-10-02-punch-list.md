@@ -1673,7 +1673,7 @@ L52. ~~**Detection-gate control gaps (L48 D7) — after L46.**~~
 L53. **`orca-health.sh` hardening batch (L48 D4) — after L47.**
     status: deferred
     severity: P3
-    owner: optimization (paused; resume on fix/optimization/health-p3-batch)
+    owner: optimization (tab71@optimization, resuming 687b214)
     review-2026-10-31-214500 #21 #23 #24 #29 #31 #32, review-2026-10-31-230000
     #7. See `memory/tasks.d/2026-11-01-chore-integrity-p3-backlog-triage.md`.
     2026-11-29 PAUSED by Evan for a cepa upgrade: tab70 (msg_383047b29d1e)
@@ -1684,6 +1684,9 @@ L53. **`orca-health.sh` hardening batch (L48 D4) — after L47.**
     flips, residual shard, PR, /cepa:review. Resume with a NEW worker on that
     branch only when Evan says. Open decisions: #21 pruning scope, #23 quiet
     period, #31 whether a settled `unexpected` alerts.
+    2026-11-29 Evan decided (AskUserQuestion, after the upgrade): #21 prune
+    dead ack markers only, never an alert file; #23 keep the limit, no quiet
+    period; #31 a settled `unexpected` alerts like `failed`. Resumed by tab71.
 
 L54. **Two reviews in the same second write one findings file; the second overwrites the first.**
     status: completed
