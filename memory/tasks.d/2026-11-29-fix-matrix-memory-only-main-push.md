@@ -49,8 +49,10 @@ open words, two 2g block crossings). Output compared after path normalization.
 - [ ] P3 — the `parent` job holds one runner slot while the parent commit's
   push run is queued or running (up to its job bound of 150 minutes). Measure
   it on the first few memory-only pushes after a code merge.
-- [ ] P3 — the shard jobs in residual-integrity.yml still use `if: always()`
+- [x] P3 — the shard jobs in residual-integrity.yml still use `if: always()`
   on their single step (their controls require that form). Not touched here.
+  DONE by L117 (fix/matrix/shard-cancel, tab69): every shard step now uses
+  `if: ${{ !cancelled() }}`, and both controls refuse `always()`.
 
 ## Learnings (cepa:task Phase 5, inline)
 

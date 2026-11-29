@@ -53,8 +53,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      # Check first, controls second with `if: always()`, so neither hides the
-      # other — model-pins.yml records why.
+      # Check first, controls second with `if: ${{ !cancelled() }}`, so
+      # neither hides the other (not `always()`: it keeps a cancelled PR run
+      # going, CLAUDE.md Conventions) — model-pins.yml records why.
       - name: Check write-back gap
         env:
           GH_TOKEN: ${{ github.token }}
@@ -82,5 +83,5 @@ jobs:
             *) echo "MISS writeback-gap: unexpected event — nothing was checked"; exit 1 ;;
           esac
       - name: Check write-back-gap checker controls
-        if: always()
+        if: ${{ !cancelled() }}
         run: bash scripts/check-writeback-gap-controls.sh

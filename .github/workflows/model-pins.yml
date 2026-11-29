@@ -95,16 +95,18 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # Policy check first, controls second with `if: always()`. Both always
-      # run, so neither hides the other. Controls-first was tried and inverted
-      # the diagnostic on the common case: the controls build a fixture from
+      # Policy check first, controls second with `if: ${{ !cancelled() }}`.
+      # Both run unless the run is cancelled, so neither hides the other (not
+      # `always()`: it keeps a cancelled PR run going, CLAUDE.md Conventions).
+      # Controls-first was tried and inverted the diagnostic on the common
+      # case: the controls build a fixture from
       # the tree, so a genuinely unpinned dispatch in a PR trips their BASELINE
       # gate, and the red step is then named after the harness while the step
       # named after the policy is skipped entirely. See `cepa:autonomy` §9f.
       - name: Check model pins
         run: bash scripts/check-model-pins.sh
       - name: Check model-pin checker controls
-        if: always()
+        if: ${{ !cancelled() }}
         run: bash scripts/check-model-pins-controls.sh
       # Runs the `runtime-deprecation` job's run: block below against a
       # stubbed `gh`, case by case, plus mutants. It needs no new permission:
@@ -112,7 +114,7 @@ jobs:
       # `contents: read` token, and the block it runs gets only a stub `gh`
       # and a scrubbed environment.
       - name: Check runtime-deprecation observer cases
-        if: always()
+        if: ${{ !cancelled() }}
         run: bash scripts/check-runtime-deprecation.sh
       # The runner has defaulted to Node 24 since 2026-06-16, so
       # FORCE_JAVASCRIPT_ACTIONS_TO_NODE24 is a no-op today and is deliberately
@@ -129,7 +131,7 @@ jobs:
       # runtime by a third-party action via $GITHUB_ENV. Nothing in scope does
       # either today — actions/checkout is the only pinned action.
       - name: Refuse the deprecated-runtime escape hatch
-        if: always()
+        if: ${{ !cancelled() }}
         run: |
           # The needle is ASSEMBLED AT RUN TIME so this guard cannot match its
           # own source. Written as one literal, `grep -rn <name> .github/` finds
