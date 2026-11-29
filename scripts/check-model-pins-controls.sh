@@ -290,8 +290,20 @@ reg 28 'broken citation in a .yml under `.github`' 1 0 "$UNQUAL_9Q" '' \
   'kills: dropping --include=*.yml, which would make the workflow files unscanned'
 reg 37 'broken citation in a .yaml under `.github`' 1 0 "$UNQUAL_9Q" '' \
   'kills: dropping `yaml` from CITE_EXTS. Case 28 plants a .yml and nothing planted a .yaml, so half of leg 4 own extension set had no case behind it'
-reg 29 'no citations anywhere' '+' 0 'leg 4 checked no section citation' '' \
-  'kills: removal of the checked==0 guard — a scan that verifies nothing is not a pass. The pattern names leg 4: leg 5 has a guard of the same wording, and a pattern both could satisfy would let leg 5 stand in for a deleted leg-4 guard'
+reg 29 'no citations anywhere' '+' 0 'leg 4 checked no section citation — a scan' 'outside the tooling root' \
+  'kills: removal of the checked==0 guard — a scan that verifies nothing is not a pass. The pattern names leg 4: leg 5 has a guard of the same wording, and a pattern both could satisfy would let leg 5 stand in for a deleted leg-4 guard. The pattern runs past the dash into the first arm own words, and the forbid names the second arm: with checked==0 that arm fires too, so a pattern both arms satisfy let the second arm stand in for a deleted first arm (mutant l4-checked-zero SURVIVED once, L111)'
+# 29b is case 29 with the whole TOOLING root left alone: `scripts/`, where this
+# checker, this suite, the mutant registry and the sibling checkers live and
+# cite real sections in their own comments. Case 29 strips that root too, so it
+# could not see that the floor was met by the tooling. Before punch-list L111
+# this case was GREEN-for-the-wrong-reason: the floor could fire only if the
+# checker was deleted. L111's first cut kept only check-model-pins.sh here, and
+# review measured the floor still met by its siblings, so the plant now keeps
+# the root. The exact count (1) is the scope invariant: a strip of the other
+# roots touches no other leg, so any second MISS is a regression.
+reg 29b 'no citations anywhere but the tooling root' 1 0 \
+  'leg 4 checked no section citation outside the tooling root' '' \
+  'kills: counting the tooling root (CITE_FLOOR_SKIP) toward the checked==0 floor, and removal of the floor second arm. 29 strips the tooling root too, so it trips the first arm and sees neither'
 reg 30 'a SYMLINKED file inside a citation root is still read' 1 0 "$UNQUAL_9Q" '' \
   'kills: grep -R reverted to -r — grep follows symlinks named on the command line but NOT during recursion'
 reg 31 'a filesystem cycle under `plugins` is reported' 1 0 \
@@ -630,7 +642,7 @@ has_nul() { [ "$(tr -d '\000' < "$1" | wc -c)" -ne "$(wc -c < "$1")" ]; }
 # covered, and the case would go red for a reason that has nothing to do with
 # the checker.
 #
-# THE EXTENSION LIST IS A SECOND COPY of `CITE_EXTS` in check-model-pins.sh:621
+# THE EXTENSION LIST IS A SECOND COPY of `CITE_EXTS` in check-model-pins.sh:634
 # (`$MD_EXTS sh yml yaml`), and it is not derived from it. What actually
 # happens when they diverge, stated correctly because the previous wording here
 # claimed a mechanism the code does not have: an extension added to CITE_EXTS
@@ -756,6 +768,19 @@ ${SS}9c." ;;
         while IFS= read -r p; do sed -i "s/${SS}/S-/g" "$p" || return 1
         done < <(scannable_in "$d/plugins" "$d/.github" "$d/scripts")
         sed -i "s/${SS}/S-/g" "$d/CLAUDE.md" "$d/README.md" ;;
+    # Every citation root stripped, as in 29, EXCEPT the tooling root
+    # `scripts/`. Asserted both ways: the tooling still cites (so the case tests
+    # the exclusion, not an empty corpus), and nothing else scannable does. The
+    # walk's status is captured, as scannable_gone does: an empty list from a
+    # failed walk must not read as a clean strip.
+    29b) grep -rqs "$SS" "$d/scripts" || return 1
+        f=$(scannable_in "$d/plugins" "$d/.github"); [ $? -eq 0 ] || return 1
+        [ -n "$f" ] || return 1
+        while IFS= read -r p; do sed -i "s/${SS}/S-/g" "$p" || return 1; done <<<"$f"
+        sed -i "s/${SS}/S-/g" "$d/CLAUDE.md" "$d/README.md" || return 1
+        grep -rqs "$SS" "$d/scripts" || return 1
+        scannable_gone "$d/plugins" "$d/.github" -- -exec grep -q "$SS" {} \; || return 1
+        grep -q "$SS" "$d/CLAUDE.md" "$d/README.md"; [ $? -eq 1 ] || return 1 ;;
 
     # The target sits at the fixture root, which is NOT a citation root, so the
     # symlink under scripts/ is the only path by which leg 4 can reach it.

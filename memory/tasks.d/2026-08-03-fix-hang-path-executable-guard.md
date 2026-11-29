@@ -136,7 +136,7 @@ source by the prevention agent; none is fixed.
   control→mutant rule exists to prevent. The assertion arrives with the sweep
   tier below.
 
-- [ ] P2 — **leg 4's zero-coverage floor (punch-list L111) greps its own source.**
+- [x] P2 — **CLOSED by PR #166 once merged (fix/formulation/pins-floor-own-source, punch-list L111): the floor now counts only rows cited outside the tooling root `scripts/`; control 29b. See memory/tasks.d/2026-11-29-fix-formulation-pins-floor-own-source.md.** Was: **leg 4's zero-coverage floor (punch-list L111) greps its own source.**
   `scripts/check-model-pins.sh:470` + `:663`. `CITE_ROOTS` includes `scripts`,
   where the checker lives, and its own comments carry 29 `§` tokens — so the
   floor is satisfied by the file's header block and can fire only if the file is

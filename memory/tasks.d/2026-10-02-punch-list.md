@@ -3351,12 +3351,21 @@ L111. **check-model-pins.sh leg 4's zero-coverage floor is met by its own source
     the checker's own comments carry section tokens, so the `checked -eq 0`
     floor (line 763) can fire only if the file is gone.
 
-L112. **check-dispatch-isolation.sh: a `--points-at` mutant on the gone path survives.**
-    status: pending
+L112. ~~**check-dispatch-isolation.sh: a `--points-at` mutant on the gone path survives.**~~
+    status: completed
     severity: P2
     owner: optimization (tab68@optimization)
     From `memory/tasks.d/2026-11-27-fix-formulation-agent-worktree-leftovers.md`
     (#15). Needs a fixture repo with an ancestor-only commit.
+    DONE 2026-11-29: PR #164 merged `554e698`. tab68 done (msg_6391d7e72da5),
+    head 61722fe = Handoff; updated twice (the second for #165's workflow
+    drift), CI 16/16 green on f6445c5. Re-measured: --points-at mutants on
+    all three --contains tip tests in §11b survived (87/90); all three fixed
+    with ancestor-only fixtures and one mutant each, each killed only by its
+    fixture. Checker 93/93. optimization parked, branch deleted, tab68's
+    terminal gone. Residuals:
+    `memory/tasks.d/2026-11-29-test-optimization-isolation-ancestor-tip.md`;
+    #16 and #17 of the source shard stay open (other fixture work).
 
 L113. **P2 design backlog: nine open decisions from the 2026-07 to 2026-10 shards.**
     status: deferred
