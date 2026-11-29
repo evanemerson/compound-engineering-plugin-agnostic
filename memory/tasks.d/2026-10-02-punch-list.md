@@ -3275,8 +3275,8 @@ L107. ~~**`orca-send.sh` to the sender's own bot reads as a failed store and ask
     LIVE 2026-11-28: orca-lab re-measured 1.63.4 from its Home chat
     (msg_e2741d6c36a3): refused, exit 4, no paste ask, no alert file. (4 deferred review P3s, open).
 
-L108. **The weekly mutation sweep fails on its shard time budget (issue #137).**
-    status: pending
+L108. ~~**The weekly mutation sweep fails on its shard time budget (issue #137).**~~
+    status: completed
     severity: P1
     owner: formulation (tab61@formulation)
     Found 2026-11-28 by coord@main's P2 triage (`gh issue list`). Scheduled
@@ -3288,6 +3288,15 @@ L108. **The weekly mutation sweep fails on its shard time budget (issue #137).**
     grep 'finished'`. The workflow header says growth lands on SHARD_COUNT
     (with its literal matrix list). Fix there, prove it with one
     workflow_dispatch sweep on the branch, then close #137.
+    DONE 2026-11-28: PR #159 merged `c0be2e4`. tab61 done (msg_464f3bc0b60e),
+    head 772be6b = Handoff; commits after the proof run were comment-only
+    (checked: `git diff c76b44f 772be6b`). Updated twice (the second for
+    #160's code drift), CI 70/70 green on c0049e8. SHARD_COUNT 8 -> 16;
+    proof run 46189189358: 98 of 98 classified, worst shard 2541s (59% of
+    4320s). Issue #137 closed. formulation parked, branch deleted, tab61's
+    terminal gone. Residuals:
+    `memory/tasks.d/2026-11-28-fix-formulation-sweep-shard-budget.md` (3 P3s).
+    First scheduled run on 16 shards: Monday 2026-11-30.
 
 L109. ~~**The runtime detector's escalation clock never resets (model-pins.yml).**~~
     status: completed
