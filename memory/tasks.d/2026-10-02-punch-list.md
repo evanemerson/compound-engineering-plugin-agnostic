@@ -3342,14 +3342,24 @@ L110. ~~**The REBIND leg has no case with a hanging Orca call.**~~
     `memory/tasks.d/2026-11-28-test-optimization-rebind-hang-case.md`
     (P3: 10 minutes is the Bash tool maximum, under a minute of headroom).
 
-L111. **check-model-pins.sh leg 4's zero-coverage floor is met by its own source.**
-    status: pending
+L111. ~~**check-model-pins.sh leg 4's zero-coverage floor is met by its own source.**~~
+    status: completed
     severity: P2
     owner: formulation (tab67@formulation)
     From `memory/tasks.d/2026-08-03-fix-hang-path-executable-guard.md:139`.
     Re-measured 2026-11-28: CITE_ROOTS (line 484) still holds `scripts`, where
     the checker's own comments carry section tokens, so the `checked -eq 0`
     floor (line 763) can fire only if the file is gone.
+    DONE 2026-11-29: PR #166 merged `65ff818`. tab67 done (msg_e8f45940476d),
+    head 58db5d7 = Handoff; updated twice (the second for #164's code), CI
+    16/16 green on 2aeb081. Measured: the checker's own file alone gave 27
+    pairs, 0 MISS; review then found the sibling files in scripts/ met it
+    too (57 pairs), so the floor now skips the whole scripts/ root
+    (CITE_FLOOR_SKIP); citations there are still resolved. New control 29b
+    expects exactly 1 MISS; sweep registry updated (scripts/mutants/
+    registry.sh; first scheduled 16-shard sweep 2026-11-30 exercises it).
+    formulation parked, branch deleted, tab67's terminal gone. Residuals:
+    `memory/tasks.d/2026-11-29-fix-formulation-pins-floor-own-source.md`.
 
 L112. ~~**check-dispatch-isolation.sh: a `--points-at` mutant on the gone path survives.**~~
     status: completed
