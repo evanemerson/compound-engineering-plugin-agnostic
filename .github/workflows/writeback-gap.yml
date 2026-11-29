@@ -35,6 +35,15 @@ permissions:
   contents: read
   pull-requests: read
 
+# L115: a newer pull_request event (a push, or an `edited` body) cancels that
+# PR's older run: the newer run reads the newer body against the newer tree. A
+# push to main gets a group of its own commit and is never cancelled or
+# replaced: its run reads every first-parent commit of ITS push, so a skipped
+# push run leaves those merges unread.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check:
     runs-on: ubuntu-latest

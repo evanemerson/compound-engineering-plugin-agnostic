@@ -1,0 +1,126 @@
+name: residual-integrity-main
+
+# The push-to-main half of residual-integrity (punch-list L115). The full
+# residual-integrity matrix costs about 270 hosted job-minutes, and GitHub's
+# free plan runs about 20 hosted jobs at once for the whole account. Before
+# L115 every merge ran that matrix twice: once on the PR's merge tree and
+# again on the push to main, for the same tree in the common case.
+#
+# This workflow runs the full matrix on a push to main unless the pushed TREE
+# already passed it. Every residual-integrity run records the tree it tested
+# as an artifact named `tested-tree-<tree sha>` (the `check` job's last steps).
+# The `tested-tree` job below looks that name up and accepts a run only if it
+# concluded `success` (every job green), is a run of residual-integrity.yml or
+# of this file, and ran in this repository (never a fork's run).
+#
+# What a push to main can break that the PR run could not see, and why this
+# still catches it: the PR run tested the PR merged into main AS IT WAS THEN.
+# If main moved before the merge (a second PR merged, or a direct push), the
+# merged tree is a new tree, no run recorded it, and the full matrix runs. A
+# direct push to main has no PR run at all, so it always runs the full matrix.
+# Only a tree that is byte-for-byte one a green run already tested is skipped.
+# Measured on the last 16 PR merges before L115: 5 kept the tested tree, 11
+# did not (coord@main pushes docs commits to main between PR runs). So the
+# skip saves one full run per PR merge only when main did not move. Probe:
+# for each squash commit on main, the tree of the merge commit its PR's last
+# run checked out (the checkout log's `HEAD is now at`) against the squash
+# commit's own tree; PR #162's body has the command.
+#
+# The rule that residual-integrity is never path-filtered stands (a skipped
+# required check reads as a pass). This is not a path filter: the input is the
+# whole tree, and the push run always shows its `tested-tree` check, whose log
+# names the green run it relied on.
+#
+# FAILS OPEN. Any API failure, an unexpected value, or no record found runs
+# the full matrix. The `full` job runs unless the gate said `skip` exactly, so
+# a gate that crashed or timed out also runs the full matrix. A cancelled run
+# runs nothing, as any cancelled run does (`!cancelled()` honours a manual
+# cancel).
+#
+# TRUST: the skip trusts what a green run of this repository recorded. A
+# writer can make a PR run upload any tree name and still go green, but a
+# writer can already push to main (it is not branch-protected) and edit the
+# checks themselves; a fork's run is rejected by the repository check.
+#
+# Never cancelled: no `concurrency:` group here. A queued run in a group is
+# cancelled by the next one, and every push to main must be checked.
+#
+# Security: the gate job never checks out the repository, so no repo content
+# runs in the job that holds the token (the boundary model-pins.yml's
+# `sweep-freshness` job states). Event data reaches the step through `env:`
+# only, and every value read back from the API is checked (40 hex, digits)
+# before it is used in a URL. Action pinning is documented in
+# .github/workflows/model-pins.yml; this workflow uses no action in its own
+# job.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tested-tree:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      # Artifact and run metadata only. No `contents`: no checkout.
+      actions: read
+    outputs:
+      mode: ${{ steps.find.outputs.mode }}
+    steps:
+      - name: Find a green residual-integrity run of this exact tree
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -o pipefail
+          err="$RUNNER_TEMP/gh.err"
+          decide() {
+            printf 'mode=%s\n' "$1" >> "$GITHUB_OUTPUT"
+            printf '%s\n' "$2"
+            exit 0
+          }
+          full_because() {
+            decide full "::warning::residual-integrity-main: $1 — running the full matrix"
+          }
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || full_because "the pushed SHA is not 40 hex"
+          if ! tree=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA" --jq '.commit.tree.sha' 2>"$err"); then
+            full_because "could not read the commit: $(head -c 300 "$err" | head -1)"
+          fi
+          [[ "$tree" =~ ^[0-9a-f]{40}$ ]] || full_because "the tree of $SHA is not 40 hex"
+          if ! ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=tested-tree-$tree&per_page=100" \
+                       --jq '.artifacts[] | select(.expired | not) | .workflow_run.id' 2>"$err"); then
+            full_because "could not list artifacts: $(head -c 300 "$err" | head -1)"
+          fi
+          seen=0
+          for id in $ids; do
+            [[ "$id" =~ ^[0-9]+$ ]] || continue
+            seen=$((seen + 1))
+            if ! row=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" \
+                         --jq '[.conclusion // "none", .path, .head_repository.full_name, .html_url] | @tsv' 2>"$err"); then
+              printf 'run %s: could not read it: %s\n' "$id" "$(head -c 300 "$err" | head -1)"
+              continue
+            fi
+            IFS=$'\t' read -r concl path repo url <<<"$row"
+            case "$path" in
+              .github/workflows/residual-integrity.yml|.github/workflows/residual-integrity-main.yml) ;;
+              *) printf 'run %s: not a residual-integrity run (%s)\n' "$id" "$path"; continue ;;
+            esac
+            if [ "$repo" != "$GITHUB_REPOSITORY" ]; then
+              printf 'run %s: ran in %s, not this repository\n' "$id" "$repo"; continue
+            fi
+            if [ "$concl" != success ]; then
+              printf 'run %s: concluded %s, not success\n' "$id" "$concl"; continue
+            fi
+            decide skip "tree $tree already passed the full residual-integrity matrix: $url"
+          done
+          decide full "no green residual-integrity run of tree $tree on record ($seen recorded run(s) read) — running the full matrix"
+
+  full:
+    needs: tested-tree
+    # Anything but an exact `skip` runs the matrix: a failed or cancelled gate
+    # leaves `mode` empty.
+    if: ${{ !cancelled() && needs.tested-tree.outputs.mode != 'skip' }}
+    uses: ./.github/workflows/residual-integrity.yml

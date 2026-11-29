@@ -38,8 +38,11 @@
 # hosted shards hit the 10-minute bound (run 44033973810), so PR #139 went to
 # 12: shard 1/12 took 2m36s locally, about 1m40s of it the fixed baseline.
 # With 403 mutants hosted shard 1/12 was cancelled at the bound (run
-# 44612546947), so PR #146 went to 32; residual-integrity.yml's orca-nudge-32
-# job has the local and hosted times.
+# 44612546947), so PR #146 went to 32. Those 32 jobs, with the other split
+# jobs, filled the free plan's hosted queue (punch-list L115): 32 baselines
+# were about 6,400 of the shards' 13,181 job-seconds (run 46210946528). L115
+# went to 6 shards with step bounds; residual-integrity.yml's comment above
+# the orca-nudge-1 job states the arithmetic.
 #
 # SELECTORS — a leg that runs a fenced block selects it by a line no mutant
 # edits (repo rule; punch-list L56). When a leg finds a block in SKILL.md and
@@ -1067,22 +1070,30 @@ for n in sorted({want_n or 1, NSHARDS}):
         miss("shards of N=%d: sizes %r, %d of %d names covered"
              % (n, [len(x) for x in parts], len(set(sum(parts, []))), len(names)))
 # Planted workflow edits, checked in process: each must make wf_problems red.
-J2, J3 = "\n  orca-nudge-2:\n", "\n  orca-nudge-32:\n"
-R3 = "        run: bash scripts/check-orca-nudge-controls.sh --shard 32/32\n"
+# The anchors name shard 2 and the LAST shard of the workflow's own N, so they
+# follow the shard count instead of naming one (they named 32/32 until L115
+# cut 32 shards to 6; check-orca-lane-controls.sh does the same). N below 2
+# leaves no second job to plant on: the anchors then miss, which is a MISS,
+# never a skip.
+NL = max(want_n, 2)
+J2, J3 = "\n  orca-nudge-2:\n", "\n  orca-nudge-%d:\n" % NL
+R3 = "        run: bash scripts/check-orca-nudge-controls.sh --shard %d/%d\n" % (NL, NL)
+R2 = "        run: bash scripts/check-orca-nudge-controls.sh --shard 2/%d\n" % NL
 WF_PLANTS = [
     ("two shards in one job", J2, "\n"),
     ("job-level if: false", J3, J3 + "    if: false\n"),
     ("continue-on-error on a job", J3, J3 + "    continue-on-error: true\n"),
-    ("shard 32 job deleted", wf[wf.find(J3):] if J3 in wf else J3, "\n"),
-    ("shard 32 run line commented out", R3, "        # run: bash scripts/check-orca-nudge-controls.sh --shard 32/32\n"),
-    ("shard 32 run line in a block scalar", R3,
-     "        run: |\n          bash scripts/check-orca-nudge-controls.sh --shard 32/32\n"),
-    ("shard 32 run line with || true", R3, R3[:-1] + " || true\n"),
-    ("a quoted mention beside the shard 32 run line", R3,
-     R3 + "      - run: echo bash scripts/check-orca-nudge-controls.sh --shard 32/32\n"),
-    ("shard 2 step without if: always()",
-     "        if: always()\n        run: bash scripts/check-orca-nudge-controls.sh --shard 2/32\n",
-     "        run: bash scripts/check-orca-nudge-controls.sh --shard 2/32\n"),
+    # From the last shard's job header to the next job header (or the end),
+    # so the job goes and every other job stays.
+    ("last shard job deleted", (lambda a: wf[a:a + len(J3) + re.search(
+        r"(?m)^  (?=[A-Za-z0-9_-]+:[ \t]*$)|\Z", wf[a + len(J3):]).start()] if a >= 0 else J3)(wf.find(J3)), "\n"),
+    ("last shard run line commented out", R3, R3.replace("        run:", "        # run:", 1)),
+    ("last shard run line in a block scalar", R3,
+     R3.replace("        run: ", "        run: |\n          ", 1)),
+    ("last shard run line with || true", R3, R3[:-1] + " || true\n"),
+    ("a quoted mention beside the last shard run line", R3,
+     R3 + R3.replace("        run: ", "      - run: echo ", 1)),
+    ("shard 2 step without if: always()", "        if: always()\n" + R2, R2),
 ]
 for label, old, new in WF_PLANTS:
     if wf.count(old) != 1:

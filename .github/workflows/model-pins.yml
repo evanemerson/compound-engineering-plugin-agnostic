@@ -68,6 +68,15 @@ on:
   push:
     branches: [main]
 
+# L115: a newer push to a PR cancels that PR's older run, whose result nobody
+# reads. A push to main gets a group of its own commit and is never cancelled
+# or replaced: the `runtime-deprecation` job files and closes its tracking
+# issue only on a push to main (punch-list L109), and a group lets one run
+# wait and cancels any older waiting run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 # The `check` job inherits this and needs nothing more. `actions: read` is
 # granted at JOB scope in `sweep-freshness` instead of here — see that job for
 # why a credential must not share a job with PR-authored scripts.
