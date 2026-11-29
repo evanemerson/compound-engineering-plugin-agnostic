@@ -3041,7 +3041,7 @@ L101. ~~**A merge approval relayed by Orca message does not pass the worker's au
 L102. **A coord@main in an Orca structured session (no `ORCA_TERMINAL_HANDLE`) cannot re-bind, receive `coord:` mail, or know to drain its outbox.**
     status: pending
     severity: P2
-    owner: optimization (tab54@optimization, with L103 C4)
+    owner: unassigned
     Two reports, both sender-reported, not measured here:
     (a) artist360-docs via orca-lab (outbox 20261124T135518Z-ODlMZKs6): a
     coordinator prompt with an `Orca Run:` line started in an Orca structured
@@ -3500,8 +3500,8 @@ L116. ~~**A push to main that changes only `memory/` still runs the full residua
     concluded success, light ran residual-integrity + controls, full skipped;
     07:52:19 -> 07:54:24 UTC, about 2 minutes, against ~40 before.
 
-L117. **A cancelled PR run's shard jobs keep running, because their step uses `if: always()`.**
-    status: pending
+L117. ~~**A cancelled PR run's shard jobs keep running, because their step uses `if: always()`.**~~
+    status: completed
     severity: P2
     owner: matrix (tab69@matrix)
     Found live by coord@main 2026-11-29 after #162 (L115). PR #166's update
@@ -3514,6 +3514,17 @@ L117. **A cancelled PR run's shard jobs keep running, because their step uses `i
     a cancel; the header (~74-77) says the shard controls require that form
     (check-orca-nudge-controls.sh ~1019-1096, check-orca-lane-controls.sh
     ~552-625 pin it). Same class as the CLAUDE.md `!cancelled()` rule.
+    DONE 2026-11-29: PR #167 merged `f198ed9`. tab69 done (msg_f0ed5f84bc94),
+    head 9d15fed = Handoff; update-branch to 34df472 (for #166), CI 16/16.
+    Every shard step now uses `if: ${{ !cancelled() }}`, and both controls
+    refuse always(); anchor-counts (1), model-pins (3) and writeback-gap (1)
+    steps changed the same way; mutation-sweep keeps its two always()
+    (schedule/dispatch only, never cancelled). Live proof (coord@main
+    re-read): run 46247304325 ended with 11/11 jobs cancelled within ~37 s
+    of push b530783; the newer run 46247351746 started ~53 s after the push.
+    matrix parked, branch deleted, tab69's terminal gone. Residuals:
+    `memory/tasks.d/2026-11-29-fix-matrix-shard-cancel.md` (no control pins
+    !cancelled() on the three other workflows).
 
 L63 OPERATOR LANE NAMES 2026-11-02 (all coord@main sessions restarted on
 1.55.1 by the operator): dpc-pro apgar bath cori levi taussig wright
