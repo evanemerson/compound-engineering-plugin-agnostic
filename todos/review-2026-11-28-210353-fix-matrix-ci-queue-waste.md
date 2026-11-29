@@ -19,8 +19,8 @@ summary:
   ready: 0
   skipped: 0
   applied: 7
-  deferred: 4
-  completed: 0
+  deferred: 2
+  completed: 2
 agents_skipped:
   - agent: python-reviewer
     rule: "not rostered in cepa.local.md (no Python app)"
@@ -103,7 +103,8 @@ The header claims each folded job ends with the checkout guard; only `check` had
 Applied in b4e8d87: the same guard step ends `orca-outbox`.
 
 ### 3
-- status: deferred
+- status: completed
+- resolved: 2026-11-28 fix/matrix/ci-queue-waste (PR #162) — hosted 2-shard run 46218089661 took 1,549 s and 2,366 s; went to 3 shards
 - severity: P2
 - agent: reliability-reviewer
 - category: Timeouts
@@ -205,7 +206,8 @@ Applied in b4e8d87: a TRUST paragraph in the header.
 Applied in b4e8d87: the limit is stated in the header bullet.
 
 ### 9
-- status: deferred
+- status: completed
+- resolved: 2026-11-28 fix/matrix/ci-queue-waste (PR #162) — moot: the proof rerun (run 46218078591 attempt 2) matched the exact path and skipped
 - severity: P3
 - agent: security-sentinel
 - category: API contract

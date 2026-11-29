@@ -19,12 +19,12 @@ the PR #162 body gives the command.
 
 No check was dropped. Every step name of the old file is still a step of
 the new file, with the same `run:` line, except the shard lines (lane
-`--shard I/24` became `--shard I/2`). Job (check) names that changed:
+`--shard I/24` became `--shard I/3`). Job (check) names that changed:
 
 - Jobs merged into `check`: orca-detection, orca-nudge (the check only),
   orca-lane (the check only), stack-gate, lane-stack, orca-cli-path,
   orca-attention.
-- orca-lane-3 to orca-lane-24 are gone (lane controls now 2 shards).
+- orca-lane-4 to orca-lane-24 are gone (lane controls now 3 shards).
 - New: `residual-integrity-main / tested-tree` and, on an untested tree,
   `residual-integrity-main / full / <job>` on pushes to main.
 
@@ -60,13 +60,15 @@ the new file, with the same `run:` line, except the shard lines (lane
 
 ## 2026-11-28 — deferred review findings (todos/review-2026-11-28-210353-fix-matrix-ci-queue-waste.md)
 
-- [ ] P2 — `.github/workflows/residual-integrity.yml` orca-lane-1/2 — lane
+- [x] P2 — `.github/workflows/residual-integrity.yml` orca-lane-1/2 — lane
   shard bound headroom: about 32 min mean, about 43 min at the slowest old
   per-mutant rate, under a 50-minute step bound. Decide from the hosted lane
-  times: 3 shards or a wider bound (finding 3).
-- [ ] P3 — `.github/workflows/residual-integrity-main.yml` gate `case` —
+  times: 3 shards or a wider bound (finding 3). DONE in PR #162: 3 shards
+  after the hosted 2-shard run measured 1,549 s and 2,366 s.
+- [x] P3 — `.github/workflows/residual-integrity-main.yml` gate `case` —
   exact match on the run's `.path`; an `@ref` suffix would disable the skip
-  (fails safe). The proof run's gate rerun settles it (finding 9).
+  (fails safe). The proof run's gate rerun settles it (finding 9). DONE:
+  run 46218078591 attempt 2 matched and skipped; no change needed.
 - [ ] P3 — `.github/workflows/residual-integrity-main.yml` gate — no
   per-call `gh` timeout; bounded by the 5-minute job and fails open
   (finding 10).

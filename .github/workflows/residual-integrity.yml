@@ -386,29 +386,43 @@ jobs:
   # 12m06s with PR #133's mutants; 8 shards took 7m11s to 10m24s with PR
   # #143's 145 mutants (run 44329468205); 24 shards of 153 mutants took 181 to
   # 302 s each, 5,898 job-seconds in all, of which about 2,300 were the 24
-  # baselines (run 46210946528). L115 went to 2 shards: about 95 + 77 x 24 =
-  # 1,900 s, 32 minutes, under a 50-minute step bound.
+  # baselines (run 46210946528). L115 tried 2 shards and measured them hosted
+  # (run 46218089661): 1,549 s and 2,366 s for 77 and 76 mutants, so mutant
+  # cost is uneven and the slow shard used 79% of a 50-minute bound. 3
+  # shards: about 51 mutants each, about 95 + 51 x 30 = 1,625 s (27 minutes)
+  # at the slow shard's rate, 54% of the bound.
   orca-lane-1:
-    # Controls shard 1/2. Static command, no workflow-context interpolation.
+    # Controls shard 1/3. Static command, no workflow-context interpolation.
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca lane controls (shard 1/2)
+      - name: Check Orca lane controls (shard 1/3)
         timeout-minutes: 50
         if: always()
-        run: bash scripts/check-orca-lane-controls.sh --shard 1/2
+        run: bash scripts/check-orca-lane-controls.sh --shard 1/3
 
   orca-lane-2:
-    # Controls shard 2/2. Static command, no workflow-context interpolation.
+    # Controls shard 2/3. Static command, no workflow-context interpolation.
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca lane controls (shard 2/2)
+      - name: Check Orca lane controls (shard 2/3)
         timeout-minutes: 50
         if: always()
-        run: bash scripts/check-orca-lane-controls.sh --shard 2/2
+        run: bash scripts/check-orca-lane-controls.sh --shard 2/3
+
+  orca-lane-3:
+    # Controls shard 3/3. Static command, no workflow-context interpolation.
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check Orca lane controls (shard 3/3)
+        timeout-minutes: 50
+        if: always()
+        run: bash scripts/check-orca-lane-controls.sh --shard 3/3
 
   # The nudge controls run as N shards, one job each (punch-list L42). One
   # job ran them all and took 7m24s-7m58s of its 10-minute bound after
