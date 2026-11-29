@@ -3564,7 +3564,7 @@ L118. **A sender's first orca-send.sh try often fails on the message-file path r
     alert "the message file is not an absolute path to a cepa-send-<name>.txt
     file", which coord@main had to check and ack. coord@main's own first sends
     failed twice on a different rule (a one-line file has an empty body,
-    because line 1 is the subject). Probe: `ls ~/.local/state/cepa/alerts/`
+    because line 1 is the subject). Probe: `ls ~/.local/state/cepa/orca-alerts/`
     send-failed files from those senders, or orca-health.sh's alert lines.
     Options: make the refusal print the exact accepted form with an example
     path, or accept any absolute path to a regular file, or have §12b rule 3
