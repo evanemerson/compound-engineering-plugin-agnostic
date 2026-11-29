@@ -19,13 +19,13 @@ the PR #162 body gives the command.
 
 No check was dropped. Every step name of the old file is still a step of
 the new file, with the same `run:` line, except the shard lines (lane
-`--shard I/24` became `--shard I/3`, nudge `--shard I/32` became `--shard I/4`). Job (check) names that changed:
+`--shard I/24` became `--shard I/3`, nudge `--shard I/32` became `--shard I/6`). Job (check) names that changed:
 
 - Jobs merged into `check`: orca-detection, orca-nudge (the check only),
   orca-lane (the check only), stack-gate, lane-stack, orca-cli-path,
   orca-attention.
 - orca-lane-4 to orca-lane-24 are gone (lane controls now 3 shards).
-- orca-nudge-5 to orca-nudge-32 are gone (nudge controls now 4 shards).
+- orca-nudge-7 to orca-nudge-32 are gone (nudge controls now 6 shards).
 - New: `residual-integrity-main / tested-tree` and, on an untested tree,
   `residual-integrity-main / full / <job>` on pushes to main.
 
@@ -34,9 +34,10 @@ the new file, with the same `run:` line, except the shard lines (lane
 - [x] P1 — fold the nudge controls from 32 jobs to 4. Was blocked on #161
   (it edited scripts/check-orca-nudge-controls.sh); #161 merged 2026-11-29
   03:10 UTC, so PR #162 merged main and did it: anchors from the workflow's
-  own N (as in check-orca-lane-controls.sh), 4 jobs of `--shard I/4`, step
-  bound 50, job bound 60. Arithmetic: about 200 s baseline + 137 x 12 s =
-  1,844 s, 31 min a shard (547 mutants after #161).
+  own N (as in check-orca-lane-controls.sh). 4 shards measured 2,198-2,765 s
+  hosted (run 46223505116; about 18.7 s a mutant, 92% of a 50-min bound), so
+  6 jobs of `--shard I/6`, step bound 60, job bound 70: about 200 + 91 x 18.7
+  = 1,900 s, 32 min a shard (547 mutants after #161).
 - [ ] P2 — a push to main that changes only `memory/` still runs the full
   matrix (12 of the last 25 main commits were direct docs(residuals) pushes).
   No heavy job reads `memory/` or `todos/` (probe: grep

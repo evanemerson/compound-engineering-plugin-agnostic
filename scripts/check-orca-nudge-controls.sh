@@ -41,7 +41,7 @@
 # 44612546947), so PR #146 went to 32. Those 32 jobs, with the other split
 # jobs, filled the free plan's hosted queue (punch-list L115): 32 baselines
 # were about 6,400 of the shards' 13,181 job-seconds (run 46210946528). L115
-# went to 4 shards with step bounds; residual-integrity.yml's comment above
+# went to 6 shards with step bounds; residual-integrity.yml's comment above
 # the orca-nudge-1 job states the arithmetic.
 #
 # SELECTORS — a leg that runs a fenced block selects it by a line no mutant
@@ -1058,7 +1058,7 @@ for n in sorted({want_n or 1, NSHARDS}):
 # Planted workflow edits, checked in process: each must make wf_problems red.
 # The anchors name shard 2 and the LAST shard of the workflow's own N, so they
 # follow the shard count instead of naming one (they named 32/32 until L115
-# cut 32 shards to 4; check-orca-lane-controls.sh does the same). N below 2
+# cut 32 shards to 6; check-orca-lane-controls.sh does the same). N below 2
 # leaves no second job to plant on: the anchors then miss, which is a MISS,
 # never a skip.
 NL = max(want_n, 2)
