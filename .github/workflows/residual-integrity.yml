@@ -19,10 +19,11 @@ name: residual-integrity
 # lines in the log is the designed state, not a deferred failure.
 #
 # Security: this workflow interpolates NO event data (no ${{ github.event.* }})
-# into any run: step — every step is a static `bash scripts/...` invocation, so
-# there is no injection surface. Keep it that way: if a future step needs event
-# data, pass it through env: with quoting rather than interpolating it into the
-# run: body.
+# into any run: step. Every check step is a static `bash scripts/...`
+# invocation; the other run: steps are static commands (the checkout guard and
+# the tested-tree name, which reads only `git rev-parse`). So there is no
+# injection surface. Keep it that way: if a future step needs event data, pass
+# it through env: with quoting rather than interpolating it into the run: body.
 #
 # Action pinning, the bump recipe, and the JS-runtime eligibility constraint on
 # major versions are documented in .github/workflows/model-pins.yml. This
@@ -33,33 +34,61 @@ name: residual-integrity
 # that moves a findings file outside the filtered paths would show no check at
 # all, which reads as "nothing to review" rather than as a failure, and a
 # path-filtered required check can never be satisfied on the PRs it skips.
+#
+# No `push:` trigger (punch-list L115). A push to main runs
+# residual-integrity-main.yml, which calls this workflow (`workflow_call`)
+# unless the pushed tree already passed it; that file's header says what the
+# push run still catches and how it fails open.
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_call:
 
 permissions:
   contents: read
 
+# L115: a newer push to a PR cancels that PR's older run, whose result nobody
+# reads. A run called for a push to main (event `push`) gets a group of its own
+# commit and is never cancelled: a group lets one run wait and cancels any
+# older waiting run, and every push to main must be checked. The group names
+# this workflow literally: in a called workflow `github.workflow` is the
+# caller's name, and a callee in its caller's group deadlocks.
+concurrency:
+  group: residual-integrity-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  # Separate jobs, not one (punch-list L31; L42 split orca-nudge again). One
-  # job ran every step in series and took 7m42s-8m58s of its 10-minute bound
-  # on main by 2026-10-31 (`gh run list --branch main --workflow residual-integrity.yml`); a
-  # cancelled job reads as a red check on every PR. The jobs run in parallel,
-  # each under its own bound. The `check` job's comments below on step order
-  # and on the bound apply to every job: in each job a checker runs before its
-  # controls (a nudge shard job runs its baseline check inside the controls),
-  # and every step keeps the `if: always()` it had. Per-job times are
-  # hosted step times from run 41210093858 (`gh run view <id> --json jobs`).
-  # A new step goes in the job whose subject it shares; when a job nears half
-  # its bound, split it again rather than raise the bound.
+  # FEW JOBS, MANY STEPS (punch-list L115). L31 and L42 split one job into
+  # separate jobs because one job's 10-minute bound was the bound of every
+  # check in it: a slow check cancelled the job, and a cancelled job reads as
+  # a red check on every PR. By 2026-11-28 that split had reached 65 jobs and
+  # about 376 hosted job-minutes a run (run 46210946528, `gh run view <id>
+  # --json jobs`), on a free plan that runs about 20 hosted jobs at once for
+  # the whole account, so every run queued 30 to 118 minutes.
+  #
+  # The guarantees the split bought are kept per STEP, not per job:
+  # - A bound per check: every check step carries its own `timeout-minutes`,
+  #   the bound its old job had. The job bound is only a backstop.
+  # - A failing check is named: every check is still its own named step.
+  # - Every check runs when one fails: every check step keeps `if: always()`.
+  # - Checker before its controls, in every job (model-pins.yml says why).
+  # - A fresh tree per check: each folded job ends with a step that fails if
+  #   any check wrote into the checkout, since later steps share it.
+  #
+  # Where the time goes, so the next split is measured, not guessed (hosted,
+  # run 46210946528): the non-shard checks about 20 minutes together;
+  # stack-gate controls 19; orca-outbox controls 18; each lane controls shard
+  # pays about 95 s of unmutated baseline plus about 24 s a mutant; each nudge
+  # controls shard about 200 s of baseline plus about 12 s a mutant. When a
+  # job's measured time passes about two thirds of its bound, move a step or
+  # add a shard and renumber; do not raise the bound to fit.
   check:
-    # Every check that is not an Orca check. About two minutes.
-    # The bound exists because this job reads files reachable from an
-    # untrusted PR branch, and the default is 360 minutes. Same rationale
-    # as model-pins.yml's `check` job.
+    # Every check that is not a controls shard and not orca-outbox: about 20
+    # minutes of non-shard checks plus about 19 of stack-gate. The bound
+    # exists because this job reads files reachable from an untrusted PR
+    # branch, and the default is 360 minutes. Same rationale as
+    # model-pins.yml's `check` job.
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Policy check first, controls second with `if: always()`. Both always
@@ -67,9 +96,11 @@ jobs:
       # PR trips the CHECKER rather than being reported as a broken harness —
       # model-pins.yml records why the reverse order inverts the diagnostic.
       - name: Check residual integrity
+        timeout-minutes: 10
         run: bash scripts/check-residual-integrity.sh
       - name: Check residual-integrity checker controls
         if: always()
+        timeout-minutes: 10
         run: bash scripts/check-residual-integrity-controls.sh
       # The counting rule ships in the plugin
       # (plugins/cepa/scripts/check-findings-file.sh) and every findings-file
@@ -80,6 +111,7 @@ jobs:
       # workflow-context interpolation.
       - name: Check shipped findings-file check controls
         if: always()
+        timeout-minutes: 10
         run: bash scripts/check-findings-file-controls.sh
       # Fixtures for the three sweep branch-classes no repo in the portfolio
       # can produce: multiple merged PRs on one head, non-trunk base's
@@ -88,6 +120,7 @@ jobs:
       # no workflow-context interpolation.
       - name: Check sweep branch classification
         if: always()
+        timeout-minutes: 10
         run: bash scripts/check-sweep-branch-classes.sh
       # The batch-sibling pattern decides which open PR a `batch:` run may
       # treat as a sibling. It must admit the worktree form <type>/<wt>/<id>-
@@ -97,6 +130,7 @@ jobs:
       # workflow-context interpolation.
       - name: Check batch sibling match
         if: always()
+        timeout-minutes: 10
         run: bash scripts/check-batch-sibling-match.sh
       # A worktree coordinator writes only when its worktree is parked
       # (autonomy section 10f). The script runs 10f's own probe against
@@ -105,6 +139,7 @@ jobs:
       # command, no workflow-context interpolation.
       - name: Check worktree-coordinator write guard
         if: always()
+        timeout-minutes: 10
         run: bash scripts/check-coord-write-guard.sh
       # A read-only dispatch needs no worktree, and the cleanup removes only
       # this run's own agent-* worktrees (autonomy section 11). The script runs
@@ -114,6 +149,7 @@ jobs:
       # workflow-context interpolation.
       - name: Check dispatch isolation
         if: always()
+        timeout-minutes: 10
         run: bash scripts/check-dispatch-isolation.sh
       # Residual 2g: a fenced-block instruction file must never carry state
       # across a block boundary in a shell variable. SIX instances shipped on
@@ -125,9 +161,11 @@ jobs:
       # install state. Static command, no workflow-context interpolation.
       - name: Check fenced-block state crossing
         if: always()
+        timeout-minutes: 10
         run: bash scripts/check-fenced-block-state.sh
       - name: Check fenced-block-state checker controls
         if: always()
+        timeout-minutes: 10
         run: bash scripts/check-fenced-block-state-controls.sh
       # brain-client.sh's argument guards. Same rationale as the step above —
       # a field run cannot cover these, because the failure they prevent is
@@ -138,26 +176,21 @@ jobs:
       # command, no workflow-context interpolation.
       - name: Check brain-client argument guards
         if: always()
+        timeout-minutes: 10
         run: bash scripts/check-brain-client-args.sh
-
-  orca-detection:
-    # Orca detection and turn endings. About three and a half minutes
-    # (3m25s on PR #104), almost all of it the detection controls.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Orca detection (autonomy section 12a) decides whether a run routes its
       # hand-offs through Orca. The check runs the shipped block against stub
       # CLIs and the controls mutate it; their headers own the legs and limits.
-      # The controls took about three minutes hosted; the check's BOUNDS and
-      # TITLE-BOUNDS legs keep them inside this job's timeout. Static
-      # commands, no workflow-context interpolation.
+      # The controls took about four minutes hosted (258 s, run 46210946528);
+      # the check's BOUNDS and TITLE-BOUNDS legs keep them inside their bound.
+      # Static commands, no workflow-context interpolation.
       - name: Check Orca detection
         if: always()
+        timeout-minutes: 10
         run: bash scripts/check-orca-detection.sh
       - name: Check Orca detection controls
         if: always()
+        timeout-minutes: 10
         run: bash scripts/check-orca-detection-controls.sh
       # How a turn ends under Orca (autonomy section 12b rule 7) is cited once
       # and restated nowhere. The check guards the rule and every citation of
@@ -166,10 +199,197 @@ jobs:
       # interpolation.
       - name: Check Orca turn endings
         if: always()
+        timeout-minutes: 10
         run: bash scripts/check-orca-turn-endings.sh
       - name: Check Orca turn endings controls
         if: always()
+        timeout-minutes: 10
         run: bash scripts/check-orca-turn-endings-controls.sh
+      # The autonomy section 12b rule 1 send runs only through
+      # plugins/cepa/scripts/orca-send.sh, which counts a send only by its
+      # stored result.message.id, then runs orca-nudge.sh, which nudges an
+      # idle (`done`) target only; orca-health.sh is the section 12b rule 8
+      # health check, and orca-rebind.sh the rule 2 Run re-bind. The check
+      # runs all four against a stub CLI and never reaches a real terminal;
+      # the controls mutate it, in the orca-nudge-N jobs below. About two
+      # minutes. Headers own the cases and limits. Static command, no
+      # workflow-context interpolation.
+      - name: Check Orca nudge
+        if: always()
+        timeout-minutes: 10
+        run: bash scripts/check-orca-nudge.sh
+      # The lane lifecycle (autonomy section 12b rule 2) runs only through
+      # plugins/cepa/scripts/orca-lane.sh, which creates, names and removes a
+      # lane through Orca and proves each by a complete read. The check runs
+      # it in throwaway git repos against a stub CLI and never reaches a real
+      # Orca; the controls mutate it, in the orca-lane-N jobs below. About 90
+      # seconds. Headers own the legs and limits. Static command, no
+      # workflow-context interpolation.
+      - name: Check Orca lane
+        if: always()
+        timeout-minutes: 10
+        run: bash scripts/check-orca-lane.sh
+      # The lane & stack scheme skill (plugins/cepa/skills/lane-stack/SKILL.md,
+      # punch-list L62). The check parses its orca.yaml example, reads its gate
+      # contract, runs its `make up` example in throwaway git repos with a stub
+      # gate, and checks the coord@main first-prompt template; the controls
+      # mutate the skill. Headers own the legs and limits. Static commands, no
+      # workflow-context interpolation.
+      - name: Check lane-stack skill
+        if: always()
+        timeout-minutes: 10
+        run: bash scripts/check-lane-stack.sh
+      - name: Check lane-stack skill controls
+        if: always()
+        timeout-minutes: 10
+        run: bash scripts/check-lane-stack-controls.sh
+      # /cepa:setup's check of a repo against the skill (punch-list L67,
+      # plugins/cepa/scripts/lane_scheme.py): fixture repos built from the
+      # skill's own examples, one gap per case; the controls mutate the probe.
+      - name: Check lane scheme probe
+        if: always()
+        timeout-minutes: 10
+        run: bash scripts/check-lane-scheme.sh
+      - name: Check lane scheme probe controls
+        if: always()
+        timeout-minutes: 10
+        run: bash scripts/check-lane-scheme-controls.sh
+      # punch-list L81: on Linux Orca's cli is an absolute path whose basename
+      # is orca, which is also the GNOME screen reader's name. The check runs
+      # every site of the cli check against planted launchers and stub tools,
+      # never a real Orca; the controls mutate each site. Headers own the legs
+      # and limits. Static commands, no workflow-context interpolation.
+      - name: Check Orca cli path
+        if: always()
+        timeout-minutes: 10
+        run: bash scripts/check-orca-cli-path.sh
+      - name: Check Orca cli path controls
+        if: always()
+        timeout-minutes: 10
+        run: bash scripts/check-orca-cli-path-controls.sh
+      # The attention flag (autonomy section 12b rule 7) runs only through
+      # plugins/cepa/scripts/orca-attention.sh, which marks this checkout's own
+      # Orca worktree unread with a NEEDS YOU comment and clears it, proving
+      # each by a re-read. The check runs it in a throwaway git repo against a
+      # stub CLI and never reaches a real Orca; the controls mutate it. Headers
+      # own the legs and limits. Static commands, no workflow-context
+      # interpolation.
+      - name: Check Orca attention
+        if: always()
+        timeout-minutes: 10
+        run: bash scripts/check-orca-attention.sh
+      - name: Check Orca attention controls
+        if: always()
+        timeout-minutes: 10
+        run: bash scripts/check-orca-attention-controls.sh
+      # Every worktree Docker stack starts through
+      # plugins/cepa/scripts/stack-gate.sh (punch-list L66), which counts the
+      # running -wt- stacks and free memory and runs the start under its lock.
+      # The check runs it against a stub docker and a fixture meminfo and never
+      # reaches Docker; the controls mutate it and the lane-stack skill's Setup
+      # block, which the check runs. About 30 seconds for the check and 19
+      # minutes for the controls hosted (run 46210946528), so their bound is
+      # 30. Headers own the legs and limits. Static commands, no
+      # workflow-context interpolation.
+      - name: Check stack gate
+        if: always()
+        timeout-minutes: 30
+        run: bash scripts/check-stack-gate.sh
+      - name: Check stack gate controls
+        if: always()
+        timeout-minutes: 30
+        run: bash scripts/check-stack-gate-controls.sh
+      # Every check above shares this checkout. A check that wrote into it
+      # would have changed what every later step read, so that is red.
+      - name: Checkout unchanged by the checks
+        if: always()
+        timeout-minutes: 2
+        run: |
+          changed=$(git status --porcelain --untracked-files=all)
+          if [ -n "$changed" ]; then
+            printf '%s\n' "$changed"
+            echo "::error::a check wrote into the checkout, so later steps in this job read a changed tree"
+            exit 1
+          fi
+          echo "checkout unchanged"
+      # L115: name the tree this run tested, so residual-integrity-main.yml
+      # can skip the full matrix on a push to main of this same tree. These
+      # two steps run only when every step above passed (no `if: always()`),
+      # and the push gate also requires the whole run to conclude `success`,
+      # so a red job anywhere still forces a full push run. A failed upload
+      # costs only that skip, so it does not turn this check red. Static
+      # commands, no workflow-context interpolation into a run: body.
+      - name: Name the tested tree
+        id: tree
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          printf '%s\n' "$tree" > "$RUNNER_TEMP/tested-tree.txt"
+          printf 'sha=%s\n' "$tree" >> "$GITHUB_OUTPUT"
+      - name: Record the tested tree
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-tree-${{ steps.tree.outputs.sha }}
+          path: ${{ runner.temp }}/tested-tree.txt
+          retention-days: 7
+          if-no-files-found: error
+
+  orca-outbox:
+    # The coord:<repo> address (autonomy section 12b rules 1 and 8, punch-list
+    # L61): orca-send.sh writes each coord: message to an outbox on disk and
+    # resolves it to the one live coord@main, orca-health.sh reports what is
+    # undelivered, and orca-outbox.sh is the receiver's drain. The check runs
+    # them in throwaway git repos against a stub CLI and a temp outbox and
+    # never reaches a real Orca; the controls mutate them. The controls step
+    # took 9.5 minutes on main and 12.5 minutes with PR #156's cases on the
+    # hosted runner (2026-11-28), and 18.3 minutes in run 46210946528, so the
+    # bound is 25. Its own job: with the check job it would pass 55 minutes.
+    # Headers own the legs and limits. Static commands, no workflow-context
+    # interpolation.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check Orca outbox
+        if: always()
+        timeout-minutes: 25
+        run: bash scripts/check-orca-outbox.sh
+      - name: Check Orca outbox controls
+        if: always()
+        timeout-minutes: 25
+        run: bash scripts/check-orca-outbox-controls.sh
+
+  # The lane controls run as N shards, one job each (the orca-nudge pattern,
+  # punch-list L42). The controls fail unless each shard runs here exactly
+  # once, in the plain step form, one per job, with no job-level `if:` or
+  # continue-on-error. Every shard first runs the unmutated copy through the
+  # check, so each costs that baseline plus its mutants. History: one job took
+  # 12m06s with PR #133's mutants; 8 shards took 7m11s to 10m24s with PR
+  # #143's 145 mutants (run 44329468205); 24 shards of 153 mutants took 181 to
+  # 302 s each, 5,898 job-seconds in all, of which about 2,300 were the 24
+  # baselines (run 46210946528). L115 went to 2 shards: about 95 + 77 x 24 =
+  # 1,900 s, 32 minutes, under a 50-minute step bound.
+  orca-lane-1:
+    # Controls shard 1/2. Static command, no workflow-context interpolation.
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check Orca lane controls (shard 1/2)
+        timeout-minutes: 50
+        if: always()
+        run: bash scripts/check-orca-lane-controls.sh --shard 1/2
+
+  orca-lane-2:
+    # Controls shard 2/2. Static command, no workflow-context interpolation.
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check Orca lane controls (shard 2/2)
+        timeout-minutes: 50
+        if: always()
+        run: bash scripts/check-orca-lane-controls.sh --shard 2/2
 
   # The nudge controls run as N shards, one job each (punch-list L42). One
   # job ran them all and took 7m24s-7m58s of its 10-minute bound after
@@ -178,29 +398,12 @@ jobs:
   # `--shard` run: lines here and fail unless shards 1/N to N/N each appear
   # once, in the plain step form, one per job, with no job-level `if:` or
   # continue-on-error. Every shard runs the unmutated copy through the check
-  # before its mutants, so the `orca-nudge` job runs only the check (the
-  # orca-lane pattern): when it also ran shard 1, that job ran the baseline
-  # twice. When a shard nears half its bound, add a job and renumber every
-  # --shard I/N rather than raise the bound.
-  orca-nudge:
-    # The nudge check only; the controls run in orca-nudge-1 to orca-nudge-32.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The autonomy section 12b rule 1 send runs only through
-      # plugins/cepa/scripts/orca-send.sh, which counts a send only by its
-      # stored result.message.id, then runs orca-nudge.sh, which nudges an
-      # idle (`done`) target only; orca-health.sh is the section 12b rule 8
-      # health check, and orca-rebind.sh the rule 2 Run re-bind. The check
-      # runs all four against a
-      # stub CLI and never reaches a real terminal; the controls mutate it.
-      # Headers own the cases and limits. Static commands, no workflow-context
-      # interpolation.
-      - name: Check Orca nudge
-        if: always()
-        run: bash scripts/check-orca-nudge.sh
-
+  # before its mutants, so the nudge check itself runs once, in the `check`
+  # job. When a shard nears half its bound, add a job and renumber every
+  # --shard I/N rather than raise the bound. L115 left these 32 jobs as they
+  # were: the controls name `orca-nudge-32` and `--shard 32/32` in their
+  # planted workflow edits, so a fewer-job layout needs a change in
+  # scripts/check-orca-nudge-controls.sh (punch-list L115's residual shard).
   orca-nudge-1:
     # Controls shard 1/32. Static command, no workflow-context interpolation.
     runs-on: ubuntu-latest
@@ -532,375 +735,3 @@ jobs:
       - name: Check Orca nudge controls (shard 32/32)
         if: always()
         run: bash scripts/check-orca-nudge-controls.sh --shard 32/32
-
-  orca-lane:
-    # The lane lifecycle (autonomy section 12b rule 2) runs only through
-    # plugins/cepa/scripts/orca-lane.sh, which creates, names and removes a
-    # lane through Orca and proves each by a complete read. The check runs it
-    # in throwaway git repos against a stub CLI and never reaches a real
-    # Orca; the controls mutate it. About 100 seconds for the check locally.
-    # Headers own the legs and limits. This job runs only the check. The
-    # controls run as shards 1/24 to 24/24 in jobs orca-lane-1 to
-    # orca-lane-24, one per job (the orca-nudge pattern, punch-list L42): as
-    # one job they took 12m06s with PR #133's mutants and were cancelled at
-    # the bound, 4 shards took up to 9m58s with PR #134's, and 8 shards took
-    # 7m11s to 10m24s with PR #143's 145 mutants (run 44329468205, two
-    # cancelled at the bound). Every shard first runs the unmutated copy
-    # through the check, so each costs that baseline plus its mutants: locally
-    # shard 1/8 took 5m41s and shard 1/16 3m52s. The check moved to its own
-    # job because shard 1 ran that baseline twice. The controls fail unless
-    # each shard runs here exactly once. Static commands, no workflow-context
-    # interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca lane
-        if: always()
-        run: bash scripts/check-orca-lane.sh
-
-  orca-lane-1:
-    # Controls shard 1/24. Static command, no workflow-context interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca lane controls (shard 1/24)
-        if: always()
-        run: bash scripts/check-orca-lane-controls.sh --shard 1/24
-
-  orca-lane-2:
-    # Controls shard 2/24. Static command, no workflow-context interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca lane controls (shard 2/24)
-        if: always()
-        run: bash scripts/check-orca-lane-controls.sh --shard 2/24
-
-  orca-lane-3:
-    # Controls shard 3/24. Static command, no workflow-context interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca lane controls (shard 3/24)
-        if: always()
-        run: bash scripts/check-orca-lane-controls.sh --shard 3/24
-
-  orca-lane-4:
-    # Controls shard 4/24. Static command, no workflow-context interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca lane controls (shard 4/24)
-        if: always()
-        run: bash scripts/check-orca-lane-controls.sh --shard 4/24
-
-  orca-lane-5:
-    # Controls shard 5/24. Static command, no workflow-context interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca lane controls (shard 5/24)
-        if: always()
-        run: bash scripts/check-orca-lane-controls.sh --shard 5/24
-
-  orca-lane-6:
-    # Controls shard 6/24. Static command, no workflow-context interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca lane controls (shard 6/24)
-        if: always()
-        run: bash scripts/check-orca-lane-controls.sh --shard 6/24
-
-  orca-lane-7:
-    # Controls shard 7/24. Static command, no workflow-context interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca lane controls (shard 7/24)
-        if: always()
-        run: bash scripts/check-orca-lane-controls.sh --shard 7/24
-
-  orca-lane-8:
-    # Controls shard 8/24. Static command, no workflow-context interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca lane controls (shard 8/24)
-        if: always()
-        run: bash scripts/check-orca-lane-controls.sh --shard 8/24
-
-  orca-lane-9:
-    # Controls shard 9/24. Static command, no workflow-context interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca lane controls (shard 9/24)
-        if: always()
-        run: bash scripts/check-orca-lane-controls.sh --shard 9/24
-
-  orca-lane-10:
-    # Controls shard 10/24. Static command, no workflow-context interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca lane controls (shard 10/24)
-        if: always()
-        run: bash scripts/check-orca-lane-controls.sh --shard 10/24
-
-  orca-lane-11:
-    # Controls shard 11/24. Static command, no workflow-context interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca lane controls (shard 11/24)
-        if: always()
-        run: bash scripts/check-orca-lane-controls.sh --shard 11/24
-
-  orca-lane-12:
-    # Controls shard 12/24. Static command, no workflow-context interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca lane controls (shard 12/24)
-        if: always()
-        run: bash scripts/check-orca-lane-controls.sh --shard 12/24
-
-  orca-lane-13:
-    # Controls shard 13/24. Static command, no workflow-context interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca lane controls (shard 13/24)
-        if: always()
-        run: bash scripts/check-orca-lane-controls.sh --shard 13/24
-
-  orca-lane-14:
-    # Controls shard 14/24. Static command, no workflow-context interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca lane controls (shard 14/24)
-        if: always()
-        run: bash scripts/check-orca-lane-controls.sh --shard 14/24
-
-  orca-lane-15:
-    # Controls shard 15/24. Static command, no workflow-context interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca lane controls (shard 15/24)
-        if: always()
-        run: bash scripts/check-orca-lane-controls.sh --shard 15/24
-
-  orca-lane-16:
-    # Controls shard 16/24. Static command, no workflow-context interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca lane controls (shard 16/24)
-        if: always()
-        run: bash scripts/check-orca-lane-controls.sh --shard 16/24
-
-  orca-lane-17:
-    # Controls shard 17/24. Static command, no workflow-context interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca lane controls (shard 17/24)
-        if: always()
-        run: bash scripts/check-orca-lane-controls.sh --shard 17/24
-
-  orca-lane-18:
-    # Controls shard 18/24. Static command, no workflow-context interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca lane controls (shard 18/24)
-        if: always()
-        run: bash scripts/check-orca-lane-controls.sh --shard 18/24
-
-  orca-lane-19:
-    # Controls shard 19/24. Static command, no workflow-context interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca lane controls (shard 19/24)
-        if: always()
-        run: bash scripts/check-orca-lane-controls.sh --shard 19/24
-
-  orca-lane-20:
-    # Controls shard 20/24. Static command, no workflow-context interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca lane controls (shard 20/24)
-        if: always()
-        run: bash scripts/check-orca-lane-controls.sh --shard 20/24
-
-  orca-lane-21:
-    # Controls shard 21/24. Static command, no workflow-context interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca lane controls (shard 21/24)
-        if: always()
-        run: bash scripts/check-orca-lane-controls.sh --shard 21/24
-
-  orca-lane-22:
-    # Controls shard 22/24. Static command, no workflow-context interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca lane controls (shard 22/24)
-        if: always()
-        run: bash scripts/check-orca-lane-controls.sh --shard 22/24
-
-  orca-lane-23:
-    # Controls shard 23/24. Static command, no workflow-context interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca lane controls (shard 23/24)
-        if: always()
-        run: bash scripts/check-orca-lane-controls.sh --shard 23/24
-
-  orca-lane-24:
-    # Controls shard 24/24. Static command, no workflow-context interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca lane controls (shard 24/24)
-        if: always()
-        run: bash scripts/check-orca-lane-controls.sh --shard 24/24
-
-  stack-gate:
-    # Every worktree Docker stack starts through
-    # plugins/cepa/scripts/stack-gate.sh (punch-list L66), which counts the
-    # running -wt- stacks and free memory and runs the start under its lock.
-    # The check runs it against a stub docker and a fixture meminfo and never
-    # reaches Docker; the controls mutate it and the lane-stack skill's Setup
-    # block, which the check runs. Measured on a dev box at load 16 on 16
-    # cores, not on a hosted runner (L70 items 2-4): about 24 seconds for the
-    # check, about 18 minutes for the controls, so the limit is 30. Headers own the legs
-    # and limits. Static commands, no workflow-context interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check stack gate
-        if: always()
-        run: bash scripts/check-stack-gate.sh
-      - name: Check stack gate controls
-        if: always()
-        run: bash scripts/check-stack-gate-controls.sh
-
-  lane-stack:
-    # The lane & stack scheme skill (plugins/cepa/skills/lane-stack/SKILL.md,
-    # punch-list L62). The check parses its orca.yaml example, reads its gate
-    # contract, runs its `make up` example in throwaway git repos with a stub
-    # gate, and checks the coord@main first-prompt template; the controls
-    # mutate the skill. Headers own the legs and limits. Static commands, no
-    # workflow-context interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check lane-stack skill
-        if: always()
-        run: bash scripts/check-lane-stack.sh
-      - name: Check lane-stack skill controls
-        if: always()
-        run: bash scripts/check-lane-stack-controls.sh
-      # /cepa:setup's check of a repo against the skill (punch-list L67,
-      # plugins/cepa/scripts/lane_scheme.py): fixture repos built from the
-      # skill's own examples, one gap per case; the controls mutate the probe.
-      - name: Check lane scheme probe
-        if: always()
-        run: bash scripts/check-lane-scheme.sh
-      - name: Check lane scheme probe controls
-        if: always()
-        run: bash scripts/check-lane-scheme-controls.sh
-
-  orca-outbox:
-    # The coord:<repo> address (autonomy section 12b rules 1 and 8, punch-list
-    # L61): orca-send.sh writes each coord: message to an outbox on disk and
-    # resolves it to the one live coord@main, orca-health.sh reports what is
-    # undelivered, and orca-outbox.sh is the receiver's drain. The check runs
-    # them in throwaway git repos against a stub CLI and a temp outbox and
-    # never reaches a real Orca; the controls mutate them. The controls step
-    # took 9.5 minutes on main and 12.5 minutes with PR #156's cases on the
-    # hosted runner (2026-11-28), so the bound is 25. Headers own the legs and
-    # limits. Static commands, no workflow-context interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca outbox
-        if: always()
-        run: bash scripts/check-orca-outbox.sh
-      - name: Check Orca outbox controls
-        if: always()
-        run: bash scripts/check-orca-outbox-controls.sh
-
-
-  orca-cli-path:
-    # punch-list L81: on Linux Orca's cli is an absolute path whose basename
-    # is orca, which is also the GNOME screen reader's name. The check runs
-    # every site of the cli check against planted launchers and stub tools,
-    # never a real Orca; the controls mutate each site. Headers own the legs
-    # and limits. Static commands, no workflow-context interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca cli path
-        if: always()
-        run: bash scripts/check-orca-cli-path.sh
-      - name: Check Orca cli path controls
-        if: always()
-        run: bash scripts/check-orca-cli-path-controls.sh
-
-  orca-attention:
-    # The attention flag (autonomy section 12b rule 7) runs only through
-    # plugins/cepa/scripts/orca-attention.sh, which marks this checkout's own
-    # Orca worktree unread with a NEEDS YOU comment and clears it, proving
-    # each by a re-read. The check runs it in a throwaway git repo against a
-    # stub CLI and never reaches a real Orca; the controls mutate it. Headers
-    # own the legs and limits. Static commands, no workflow-context
-    # interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca attention
-        if: always()
-        run: bash scripts/check-orca-attention.sh
-      - name: Check Orca attention controls
-        if: always()
-        run: bash scripts/check-orca-attention-controls.sh

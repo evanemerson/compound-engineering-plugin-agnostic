@@ -34,7 +34,11 @@
 # PR #143: 145 mutants on 8 shards took 7m11s to 10m24s, two cancelled at the
 # bound (run 44329468205). Each shard pays the unmutated baseline (about 100s
 # locally) before its mutants, so it went to 24 shards, and the check moved
-# out of shard 1's job.
+# out of shard 1's job. Those 24 jobs, with the other split jobs, filled the
+# free plan's hosted queue (punch-list L115): 24 baselines were about 2,300 of
+# the shards' 5,898 job-seconds (run 46210946528). L115 went to 2 shards with
+# step bounds; residual-integrity.yml's comment above the orca-lane-1 job
+# states the arithmetic.
 #
 # STATED LIMITS: a mutant is one substitution; two compensating edits are not
 # modeled. The controls prove each named case can fail, not that the case
@@ -595,25 +599,31 @@ for n in sorted({want_n or 1, NSHARDS}):
     (ok if sorted(sum(parts, [])) == sorted(mnames) and all(parts) else miss)(
         "shards of N=%d partition the %d mutants, none empty: sizes %r" % (n, len(mnames), [len(x) for x in parts]))
 # Planted workflow edits, checked in process: each must make wf_problems red.
-J2, J4 = "\n  orca-lane-2:\n", "\n  orca-lane-4:\n"
-R4 = "        run: bash scripts/check-orca-lane-controls.sh --shard 4/24\n"
+# The anchors name shard 2 and the LAST shard of the workflow's own N, so they
+# follow the shard count instead of naming one (they named 4/24 until L115 cut
+# 24 shards to 2, and a fixed anchor then reads as a broken plant, not a
+# workflow defect). N below 2 leaves no second job to plant on: the anchors
+# then miss, which is a MISS, never a skip.
+NL = max(want_n, 2)
+J2, J4 = "\n  orca-lane-2:\n", "\n  orca-lane-%d:\n" % NL
+R4 = "        run: bash scripts/check-orca-lane-controls.sh --shard %d/%d\n" % (NL, NL)
+R2 = "        run: bash scripts/check-orca-lane-controls.sh --shard 2/%d\n" % NL
 WF_PLANTS = [
     ("two shards in one job", J2, "\n"),
     ("job-level if: false", J4, J4 + "    if: false\n"),
     ("continue-on-error on a job", J4, J4 + "    continue-on-error: true\n"),
-    # From the shard 4 job header to the next job header, so the job goes
+    # From the last shard's job header to the next job header, so the job goes
     # and every other job stays.
-    ("shard 4 job deleted", (lambda a: wf[a:a + len(J4) + re.search(
+    ("last shard job deleted", (lambda a: wf[a:a + len(J4) + re.search(
         r"(?m)^  (?=[A-Za-z0-9_-]+:[ \t]*$)|\Z", wf[a + len(J4):]).start()] if a >= 0 else J4)(wf.find(J4)), "\n"),
-    ("shard 4 run line commented out", R4, "        # run: bash scripts/check-orca-lane-controls.sh --shard 4/24\n"),
-    ("shard 4 run line in a block scalar", R4,
-     "        run: |\n          bash scripts/check-orca-lane-controls.sh --shard 4/24\n"),
-    ("shard 4 run line with || true", R4, R4[:-1] + " || true\n"),
-    ("a quoted mention beside the shard 4 run line", R4,
-     R4 + "      - run: echo bash scripts/check-orca-lane-controls.sh --shard 4/24\n"),
+    ("last shard run line commented out", R4, R4.replace("        run:", "        # run:", 1)),
+    ("last shard run line in a block scalar", R4,
+     R4.replace("        run: ", "        run: |\n          ", 1)),
+    ("last shard run line with || true", R4, R4[:-1] + " || true\n"),
+    ("a quoted mention beside the last shard run line", R4,
+     R4 + R4.replace("        run: ", "      - run: echo ", 1)),
     ("shard 2 step without if: always()",
-     "        if: always()\n        run: bash scripts/check-orca-lane-controls.sh --shard 2/24\n",
-     "        run: bash scripts/check-orca-lane-controls.sh --shard 2/24\n"),
+     "        if: always()\n" + R2, R2),
 ]
 for label, old, new in WF_PLANTS:
     if wf.count(old) != 1:

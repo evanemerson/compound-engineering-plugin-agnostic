@@ -12,7 +12,9 @@ name: anchor-counts
 # rather than inferring them from this comment.
 #
 # A separate workflow only to avoid editing residual-integrity.yml in the same
-# PR. It mirrors that workflow's triggers, permissions and step order.
+# PR. It mirrors that workflow's permissions and step order. It keeps its own
+# push trigger: a one-minute job, where residual-integrity's push run moved to
+# residual-integrity-main.yml (punch-list L115).
 #
 # Security: this workflow interpolates NO event data (no ${{ github.event.* }})
 # into any run: step — both steps are static `bash scripts/...` invocations, so
@@ -30,6 +32,14 @@ on:
 
 permissions:
   contents: read
+
+# L115: a newer push to a PR cancels that PR's older run, whose result nobody
+# reads. A push to main gets a group of its own commit and is never cancelled:
+# a group lets one run wait and cancels any older waiting run, and every push
+# to main must be checked.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
