@@ -353,11 +353,15 @@
 #   - A `stale:<dispatch>:<life>` key whose dispatch this check read settled
 #     in the Run's worker-list (it is never read for life again), or read
 #     live with a heartbeat (else dispatch) time after <life>: every life
-#     this script computes is at least that time.
+#     this script computes is at least that time. The second half is off
+#     while THE CLOCK alerts, since a time ahead of `now` is no floor. An
+#     outcome outside OUTCOMES is not settled.
 #   - A `send-failed:<file>` or `outbox:<repo>:<kind>:<file>` key whose alert
-#     file is gone, only when the alert directory was read.
-# An ack directory that fails its shape check (THE ALERT DIRECTORY) is not
-# pruned. A marker that cannot be removed stays, and nothing is printed.
+#     file is gone at prune time, only when the alert directory was read.
+# An ack directory that fails its shape check (THE ALERT DIRECTORY, which
+# also checks the acked/ parent) is not pruned. A marker that cannot be
+# removed stays, and nothing is printed. A clock that steps forward an hour
+# and back drops the acks of the hour it returns to: each asks once more.
 # NOT an alert: liveness `unverifiable`. Orca's guide calls it absence, never
 # proof, and every settled shell or released worker reads that way.
 # An `escalation` sets no attention category (measured), so it is read from
@@ -679,7 +683,7 @@ print(c)
   if [ "$cepa_h_wlok" = 1 ] && cepa_h_ids=$(python3 -I -c '
 import json, re, sys
 rows = []
-for f in sys.argv[4:]:
+for f in sys.argv[6:]:
     d = json.load(open(f))
     r = d["result"]["workers"] if d.get("ok") is True else sys.exit(1)
     if not isinstance(r, list):
@@ -704,8 +708,9 @@ for w in rows:
     if o not in KNOWN:
         odd.add(o if re.fullmatch(r"[a-z_]{1,40}", o) else "unshaped")
     # A row read on two pages (it moved as new ones came in) counts once, as
-    # its most settled copy: failed, then another outcome, then in_progress.
-    rank = {"in_progress": 0, "failed": 2}.get(o, 1)
+    # its most settled copy: failed or unexpected (each alerts), then another
+    # outcome, then in_progress.
+    rank = {"in_progress": 0, "failed": 2, "unexpected": 2}.get(o, 1)
     if i not in byid or rank > byid[i][0]:
         byid[i] = (rank, w)
 for i, (_, w) in byid.items():
@@ -713,6 +718,8 @@ for i, (_, w) in byid.items():
     if o == "in_progress":
         ids.append(i)
         continue
+    if o not in KNOWN:
+        continue   # asked about (OUTCOMES), never read as settled
     settled.append(i)
     if o in ("failed", "unexpected"):
         # L60: where it failed, as Orca names the stage. A settled
@@ -724,11 +731,12 @@ if len(ids) > 20:
     open(sys.argv[2], "w").close()
 open(sys.argv[3], "w").write("".join(x + "\n" for x in failed))
 if odd:
-    open(sys.argv[2][:-len("capped")] + "outcomes", "w").write(" ".join(sorted(odd)))
+    open(sys.argv[4], "w").write(" ".join(sorted(odd)))
 # DEAD ACKS (header): a settled dispatch never raises stale: again.
-open(sys.argv[2][:-len("capped")] + "settled.ids", "w").write("".join(x + "\n" for x in settled))
+open(sys.argv[5], "w").write("".join(x + "\n" for x in settled))
 print(" ".join(ids[:20]))
-' _ "$cepa_h_tmp/capped" "$cepa_h_tmp/failed.ids" "${cepa_h_wf[@]}" 2>/dev/null); then
+' _ "$cepa_h_tmp/capped" "$cepa_h_tmp/failed.ids" "$cepa_h_tmp/outcomes" "$cepa_h_tmp/settled.ids" \
+    "${cepa_h_wf[@]}" 2>/dev/null); then
     for d in $cepa_h_ids; do
       cepa_h_orca "$cepa_h_tmp/show/$d.json" orchestration worker-show --dispatch "$d" --json --full \
         || : >"$cepa_h_tmp/show/$d.fail"
@@ -894,7 +902,9 @@ def own_dir(p, what):
                % what.replace("-", " "))
     return False
 
-acked_ok, shared_ok = own_dir(acked_dir, "ack-dir"), own_dir(shared_dir, "ack-dir")
+# The acked/ parent is checked too, so a symlinked acked/ is not read (PR #168 review).
+acked_ok = own_dir(os.path.dirname(acked_dir), "ack-dir") and own_dir(acked_dir, "ack-dir")
+shared_ok = acked_ok and own_dir(shared_dir, "ack-dir")
 acked = set(listdir(acked_dir, "ack-dir")) if acked_ok else set()
 # L100: one ack of a repo-less alert file counts in every coordinator.
 shared = set(listdir(shared_dir, "ack-dir")) if shared_ok else set()
@@ -1415,9 +1425,11 @@ def dead(n):
     m = STALE.fullmatch(n)
     if m:
         d, t = m.group(1), int(m.group(2))
-        return d in settled or d in floor and t < floor[d]
+        # Not while THE CLOCK alerts: a heartbeat ahead of `now` is no floor.
+        return d in settled or lead[0] <= CLOCK_AHEAD and d in floor and t < floor[d]
     m = FILED.fullmatch(n)
-    return bool(m) and adir_ok and (m.group(1) or m.group(2)) not in anames
+    # Checked at prune time, not against the earlier listing (PR #168 review).
+    return bool(m) and adir_ok and not os.path.lexists(os.path.join(adir, m.group(1) or m.group(2)))
 
 for d, ok, names in ((acked_dir, acked_ok, acked), (shared_dir, shared_ok, shared)):
     for n in sorted(names) if ok else []:

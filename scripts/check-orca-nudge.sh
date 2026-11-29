@@ -3047,6 +3047,24 @@ if LEGS in ("all", "health"):
     hdead("HEALTH DEAD ACKS a stale key of a settled dispatch is pruned",
           (["stale:ctx_cccccc333333:%d" % hb_t], [], []),
           acked=["stale:%s:%d" % (D2, hb_t), "stale:ctx_cccccc333333:%d" % hb_t])
+    # PR #168 review: an outcome outside OUTCOMES is not settled, and no
+    # heartbeat floor holds while THE CLOCK alerts.
+    hdead("HEALTH DEAD ACKS a stale key of an unknown outcome is kept", (["stale:%s:%d" % (D2, hb_t)], [], []),
+          rc=1, out=hodd("paused"), wlist=hwl((D1, "in_progress"), (D2, "paused")), acked=["stale:%s:%d" % (D2, hb_t)])
+    hdead("HEALTH DEAD ACKS no stale key is pruned while the clock alerts", (["stale:%s:%d" % (D1, NOW - 60)], [], []),
+          rc=1, out=hclock(300), shows={D1: hshow(hb=-5)}, acked=["stale:%s:%d" % (D1, NOW - 60)])
+    def link_acked():
+        real = os.path.join(TMP, "hacked.real")
+        shutil.rmtree(real, ignore_errors=True)
+        os.makedirs(os.path.join(real, "wt1"))
+        open(os.path.join(real, "wt1", "waiting:%s:%d" % (D1, HOUR - 1)), "w").close()
+        shutil.rmtree(os.path.join(HDIR, "acked"))
+        os.symlink(real, os.path.join(HDIR, "acked"))
+    health("HEALTH a symlinked acked parent is unreadable", 1,
+           ["ORCA alert: orca-unreadable:ack-dir:%d — %s" % (HOUR, DIRBAD % "ack dir")] + HSUM1, prep=link_acked)
+    good = os.listdir(os.path.join(TMP, "hacked.real", "wt1")) == ["waiting:%s:%d" % (D1, HOUR - 1)]
+    (ok if good else miss)("HEALTH a symlinked acked parent is not pruned")
+    os.unlink(os.path.join(HDIR, "acked"))
     GONE = "999870-GoNe1234.alert"
     hdead("HEALTH DEAD ACKS a marker whose alert file is gone is pruned",
           (["outbox:hrepo:pruned:" + AF, "send-failed:" + AF], [], [AF]), files={AF: afile()},
@@ -3258,6 +3276,12 @@ if LEGS in ("all", "health"):
     health("HEALTH a row live on page 1 and failed on page 2 alerts", 1, [falert()] + HSUM1,
            wlist=hpage([(D1, "in_progress"), (D2, "in_progress")], "eyJwMiI"),
            wpages={"eyJwMiI": hpage([(D2, "failed", "agent_readiness")])},
+           shows={D1: hshow(), D2: fshow()})
+    # PR #168 review: `unexpected` alerts, so it outranks a settled copy.
+    health("HEALTH a row succeeded on page 1 and unexpected on page 2 alerts", 1,
+           [falert().replace(" failed at stage ", " settled unexpected at stage ")] + HSUM1,
+           wlist=hpage([(D1, "in_progress"), (D2, "succeeded")], "eyJwMiI"),
+           wpages={"eyJwMiI": hpage([(D2, "unexpected", "agent_readiness")])},
            shows={D1: hshow(), D2: fshow()})
     health("HEALTH a row seen on two pages counts once", 0, [HOK],
            wlist=hpage([("ctx_%012x" % i, "in_progress") for i in range(20)], "eyJwMiI"),

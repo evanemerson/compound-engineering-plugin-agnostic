@@ -20,10 +20,31 @@ it on Evan's 2026-11-29 decisions.
 
 ## Stated limits (not filed as work)
 
-- [ ] The alert directory still grows by one file per failed send (Evan:
+- The alert directory still grows by one file per failed send (Evan:
   never delete an alert file). An operator who wants it smaller deletes acked
   files by hand; DEAD ACKS then drops their markers on the next check.
-- [ ] The hour rule assumes the clock does not run back across an hour. If it
+- The hour rule assumes the clock does not step forward an hour and back. If it
   does, an alert acked in that hour is asked once more. The stale floor rule
   assumes Orca's `lastHeartbeatAt` never moves back; a reset asks once more.
   Both fail toward an extra question, never a lost alert.
+
+## 2026-11-29 — /cepa:review of PR #168 (todos/ findings file)
+
+Applied: `unexpected` outranks a settled copy across pages; an outcome
+outside OUTCOMES is not settled for DEAD ACKS; no stale floor prune while
+THE CLOCK alerts; a FILED marker is re-checked against the alert file at
+prune time; the acked/ parent gets the shape check; the list step takes its
+output paths as arguments. The rank, outcome, clock and parent fixes each
+have a HEALTH case and a mutant; the prune-time re-check replaced the
+listing test (same two mutants), and the argument paths need none.
+
+Left (P3, judgment, beyond the stated threat model):
+- [ ] THE ALERT DIRECTORY TOCTOU: an alert file is lstat-checked, then
+  opened by path. In a directory other users can write, a swap to a FIFO
+  between the two blocks the read. Fix shape: `os.open(O_NOFOLLOW |
+  O_NONBLOCK)` and `fstat`. Not taken here: a FIFO read with O_NONBLOCK
+  returns EOF, so the S_ISREG check would have no case able to kill its
+  mutant. Needs a FIFO-with-writer fixture first.
+- [ ] The PATH reason still admits a 200-char `[A-Za-z0-9._/-]` prefix
+  before an Orca CLI name (one spaceless token). Cosmetic; tighten to the
+  basename if it ever matters.
