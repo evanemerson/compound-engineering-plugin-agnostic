@@ -1673,7 +1673,7 @@ L52. ~~**Detection-gate control gaps (L48 D7) — after L46.**~~
 L53. **`orca-health.sh` hardening batch (L48 D4) — after L47.**
     status: deferred
     severity: P3
-    owner: unassigned (one worker after L47 merges)
+    owner: optimization (tab70@optimization)
     review-2026-10-31-214500 #21 #23 #24 #29 #31 #32, review-2026-10-31-230000
     #7. See `memory/tasks.d/2026-11-01-chore-integrity-p3-backlog-triage.md`.
 
