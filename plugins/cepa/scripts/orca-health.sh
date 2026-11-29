@@ -117,7 +117,9 @@
 #   long:<dispatch>      dispatched 180 minutes or more ago with no
 #                        worker_done. The longest settled dispatch took 55.
 #   failed:<dispatch>    (punch-list L60) a dispatch of the Run that settled
-#                        `failed` with no worker_done row from it in the
+#                        `failed`, or `unexpected` (OUTCOMES, below; its text
+#                        reads `settled unexpected`, not `failed`), with no
+#                        worker_done row from it in the
 #                        inbox window. Orca sends no message for it: on
 #                        2026-11-02 tab31's start failed (stage
 #                        agent_readiness, lastFailure terminal_exited, no
@@ -340,6 +342,22 @@
 # settled dispatch lists `succeeded`, `failed`, `stopped` and `unexpected`.
 # Any other value raises `orca-unreadable:worker-outcome`, naming it when it
 # is a `[a-z_]` token: a new Orca state is asked about, never read as settled.
+# None of the 208 rows read `unexpected`; a settled `unexpected` raises
+# `failed:<dispatch>` as `failed` does (Evan's decision, 2026-11-29), since
+# Orca settled it without the outcome its worker reports.
+# DEAD ACKS (214500 #21, Evan's decision 2026-11-29). Each check removes the
+# ack markers, in its own ack directory and in acked/_shared/, that can never
+# match again. Nothing else is removed: never an alert file, never a temp file.
+#   - An hour key (`waiting:`, `unbound:`, `orca-unreadable:`) of an hour
+#     before this one: such a key matches only its own hour.
+#   - A `stale:<dispatch>:<life>` key whose dispatch this check read settled
+#     in the Run's worker-list (it is never read for life again), or read
+#     live with a heartbeat (else dispatch) time after <life>: every life
+#     this script computes is at least that time.
+#   - A `send-failed:<file>` or `outbox:<repo>:<kind>:<file>` key whose alert
+#     file is gone, only when the alert directory was read.
+# An ack directory that fails its shape check (THE ALERT DIRECTORY) is not
+# pruned. A marker that cannot be removed stays, and nothing is printed.
 # NOT an alert: liveness `unverifiable`. Orca's guide calls it absence, never
 # proof, and every settled shell or released worker reads that way.
 # An `escalation` sets no attention category (measured), so it is read from
@@ -371,7 +389,8 @@
 #     longer honest gap will alert: one whose turn ended while a background
 #     job runs (the mutation sweep runs ~43 min) sends no heartbeat, prints
 #     nothing and has no `input` category. That costs one question; a missed
-#     hang costs the session.
+#     hang costs the session. Kept as a limit (214500 #23, Evan 2026-11-29):
+#     no quiet-period mechanism; L82 LIFE covers a job that prints or commits.
 #   - Terminal output proves a program drew to the screen, not that it makes
 #     progress. An agent hung inside a turn whose timer still redraws reads
 #     as live until 180 minutes after its dispatch. `check --wait` in the
@@ -389,8 +408,8 @@
 #   - `now` is this machine's clock (THE CLOCK). A WSL clock that runs slow
 #     by up to 180 seconds, or fast by any amount, is not seen; it shifts
 #     every age by that much.
-#   - The alert files, temp files and ack markers are never pruned (214500
-#     #21, kept deferred: which of them is safe to delete is a design choice).
+#   - The alert files and temp files are never pruned, nor a live ack marker
+#     (DEAD ACKS); the alert directory grows by one file per failed send.
 set -u
 
 cepa_h_cli=${1-}
@@ -666,7 +685,7 @@ for f in sys.argv[4:]:
     if not isinstance(r, list):
         sys.exit(1)
     rows += r
-ids, failed, byid, odd = [], [], {}, set()
+ids, failed, byid, odd, settled = [], [], {}, set(), []
 # Every projection.outcome Orca was measured to write (header, OUTCOMES).
 KNOWN = ("in_progress", "succeeded", "failed", "stopped", "unexpected")
 for w in rows:
@@ -693,16 +712,21 @@ for i, (_, w) in byid.items():
     o = w["projection"]["outcome"]
     if o == "in_progress":
         ids.append(i)
-    elif o == "failed":
-        # L60: where it failed, as Orca names the stage.
+        continue
+    settled.append(i)
+    if o in ("failed", "unexpected"):
+        # L60: where it failed, as Orca names the stage. A settled
+        # `unexpected` alerts as `failed` does (214500 #31, header OUTCOMES).
         det = (w["projection"].get("stage") or {}).get("detail")
-        failed.append("%s %s" % (i, det if isinstance(det, str) and re.fullmatch(r"[a-z_]{1,40}", det) else "unknown"))
+        failed.append("%s %s %s" % (i, o, det if isinstance(det, str) and re.fullmatch(r"[a-z_]{1,40}", det) else "unknown"))
 # L94: the cap counts live rows only; finished rows on more pages never do.
 if len(ids) > 20:
     open(sys.argv[2], "w").close()
 open(sys.argv[3], "w").write("".join(x + "\n" for x in failed))
 if odd:
     open(sys.argv[2][:-len("capped")] + "outcomes", "w").write(" ".join(sorted(odd)))
+# DEAD ACKS (header): a settled dispatch never raises stale: again.
+open(sys.argv[2][:-len("capped")] + "settled.ids", "w").write("".join(x + "\n" for x in settled))
 print(" ".join(ids[:20]))
 ' _ "$cepa_h_tmp/capped" "$cepa_h_tmp/failed.ids" "${cepa_h_wf[@]}" 2>/dev/null); then
     for d in $cepa_h_ids; do
@@ -870,9 +894,13 @@ def own_dir(p, what):
                % what.replace("-", " "))
     return False
 
-acked = set(listdir(acked_dir, "ack-dir")) if own_dir(acked_dir, "ack-dir") else set()
+acked_ok, shared_ok = own_dir(acked_dir, "ack-dir"), own_dir(shared_dir, "ack-dir")
+acked = set(listdir(acked_dir, "ack-dir")) if acked_ok else set()
 # L100: one ack of a repo-less alert file counts in every coordinator.
-shared = set(listdir(shared_dir, "ack-dir")) if own_dir(shared_dir, "ack-dir") else set()
+shared = set(listdir(shared_dir, "ack-dir")) if shared_ok else set()
+
+# DEAD ACKS (header): the heartbeat (else dispatch) time of each live dispatch.
+floor = {}
 
 # THE CLOCK (header, 214500 #24): the largest lead of an Orca time over `now`.
 lead = [0]
@@ -975,7 +1003,9 @@ FIELD = {"kind": r"send_(refused|failed|unproven)|nudge_skipped|outbox_(ambiguou
          "type": r"[a-z_]{1,20}", "reason": r"[ -~]{0,300}"}
 other = norepo_hidden = 0
 REPOLESS = " (no repo recorded; shown to every coordinator, and one ack clears it in all of them, L100)"
-for n in listdir(adir, "alert-dir") if own_dir(adir, "alert-dir") else []:
+anames = listdir(adir, "alert-dir") if own_dir(adir, "alert-dir") else None
+adir_ok = anames is not None and not any(k.startswith("orca-unreadable:alert-dir:") for k, _ in alerts)
+for n in anames or []:
     if not re.fullmatch(r"\d{1,12}-[A-Za-z0-9]{1,20}\.alert", n):
         continue
     key = "send-failed:" + n
@@ -1248,6 +1278,7 @@ if run:
             unreadable("worker-show")   # a heartbeat time in a shape this reader cannot date
             continue
         last = hb if hb is not None else start
+        floor[did] = last   # DEAD ACKS (header): no stale: key of this dispatch is ever older
         out_txt = commit_txt = "unread"
         if "input" not in cats and mins(last) >= HB_STALE:
             seen, out_txt, commit_txt = life(r.get("terminal"), handle, start)
@@ -1331,7 +1362,7 @@ if run and not os.path.exists(os.path.join(tmp, "workers.fail")):
     for line in flines:
         if not line:
             continue
-        did, det = line.split(" ", 1)
+        did, outcome, det = line.split(" ", 2)
         k = "failed:" + did
         if k in acked or did in reported:
             continue
@@ -1347,7 +1378,8 @@ if run and not os.path.exists(os.path.join(tmp, "workers.fail")):
                                       else "an unrecognised failure")
             handle = disp.get("assigneeHandle")
         who = did + (" (%s)" % handle if isinstance(handle, str) and re.fullmatch(r"term_[0-9a-f-]{36}", handle) else "")
-        alert(k, "worker %s failed at stage %s with no worker_done (%s); Orca sends no message for it" % (who, det, why))
+        alert(k, "worker %s %s at stage %s with no worker_done (%s); Orca sends no message for it" % (
+            who, "failed" if outcome == "failed" else "settled unexpected", det, why))
 
 # THE CLOCK (header): an Orca time past `now` by more than a late read explains
 # means one of the two clocks is wrong, so no age above can be trusted.
@@ -1363,6 +1395,37 @@ except OSError:
 if run and odd:
     unreadable("worker-outcome", "worker-list holds a dispatch outcome this reader does not know (%s), so that "
                                  "dispatch is not checked" % ", ".join(odd))
+
+# DEAD ACKS (header, 214500 #21): an ack marker that can never match again is
+# removed. Only a marker: an alert file is never deleted here.
+settled = set()
+if run and not os.path.exists(os.path.join(tmp, "workers.fail")):
+    try:
+        settled = set(open(os.path.join(tmp, "settled.ids")).read().split())
+    except OSError:
+        pass
+HOURLY = re.compile(r"(?:waiting:[A-Za-z0-9_]{1,64}|unbound:run_[A-Za-z0-9_-]{1,64}|orca-unreadable:[a-z-]{1,20}):([0-9]{1,12})")
+STALE = re.compile(r"stale:([A-Za-z0-9_]{1,64}):([0-9]{1,12})")
+FILED = re.compile(r"send-failed:(.+)|outbox:[^:]+:(?:ambiguous|mismatch|unreadable|pruned):(.+)")
+
+def dead(n):
+    m = HOURLY.fullmatch(n)
+    if m:
+        return int(m.group(1)) < hour   # an hour key matches only its own hour
+    m = STALE.fullmatch(n)
+    if m:
+        d, t = m.group(1), int(m.group(2))
+        return d in settled or d in floor and t < floor[d]
+    m = FILED.fullmatch(n)
+    return bool(m) and adir_ok and (m.group(1) or m.group(2)) not in anames
+
+for d, ok, names in ((acked_dir, acked_ok, acked), (shared_dir, shared_ok, shared)):
+    for n in sorted(names) if ok else []:
+        if dead(n):
+            try:
+                os.unlink(os.path.join(d, n))
+            except OSError:
+                pass   # left in place: a marker that stays costs nothing but space
 
 seen, hidden = set(), set()
 for k, text in alerts:

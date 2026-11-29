@@ -823,9 +823,9 @@ HEALTH_MUTANTS = [
     ('health-path-reason-no-path', 'r"(/[A-Za-z0-9._/-]{0,200}/)?(orca-ide|orca-dev|orca) is not on PATH"', 'r"(orca-ide|orca-dev|orca) is not on PATH"', {'HEALTH an Orca cli path not on PATH is shown'}),
     ('health-path-reason-no-dev', '(orca-ide|orca-dev|orca) is not on PATH"', '(orca-ide|orca) is not on PATH"', {'HEALTH a bare Orca cli not on PATH is shown'}),
     ('health-alert-file-any-type', '        if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid():\n            raise ValueError(n)\n', '        if st.st_uid != os.getuid():\n            raise ValueError(n)\n', {'HEALTH a FIFO alert file is an unknown shape', 'HEALTH a symlinked alert file is an unknown shape'}),
-    ('health-alert-dir-unchecked', 'for n in listdir(adir, "alert-dir") if own_dir(adir, "alert-dir") else []:', 'for n in listdir(adir, "alert-dir"):', {'HEALTH a symlinked alert directory is unreadable'}),
-    ('health-ack-dir-unchecked', 'acked = set(listdir(acked_dir, "ack-dir")) if own_dir(acked_dir, "ack-dir") else set()', 'acked = set(listdir(acked_dir, "ack-dir"))', {'HEALTH a symlinked ack directory is unreadable'}),
-    ('health-shared-dir-unchecked', 'shared = set(listdir(shared_dir, "ack-dir")) if own_dir(shared_dir, "ack-dir") else set()', 'shared = set(listdir(shared_dir, "ack-dir"))', {'HEALTH a symlinked shared ack directory is unreadable'}),
+    ('health-alert-dir-unchecked', 'anames = listdir(adir, "alert-dir") if own_dir(adir, "alert-dir") else None', 'anames = listdir(adir, "alert-dir")', {'HEALTH a symlinked alert directory is unreadable'}),
+    ('health-ack-dir-unchecked', 'acked = set(listdir(acked_dir, "ack-dir")) if acked_ok else set()', 'acked = set(listdir(acked_dir, "ack-dir"))', {'HEALTH a symlinked ack directory is unreadable'}),
+    ('health-shared-dir-unchecked', 'shared = set(listdir(shared_dir, "ack-dir")) if shared_ok else set()', 'shared = set(listdir(shared_dir, "ack-dir"))', {'HEALTH a symlinked shared ack directory is unreadable'}),
     ('health-own-dir-follows-link', '        st = os.lstat(p)\n    except OSError:\n        return True', '        st = os.stat(p)\n    except OSError:\n        return True', {'HEALTH a symlinked shared ack directory is unreadable', 'HEALTH a symlinked ack directory is unreadable', 'HEALTH a symlinked alert directory is unreadable'}),
     ('health-ack-dir-link-ok', '    cepa_h_owndir "$cepa_h_d" || { echo', '    true || { echo', {'HEALTH ack into a symlinked ack directory writes nothing there', 'HEALTH ack into a symlinked ack directory fails'}),
     ('health-ack-marker-link-ok', '    elif [ ! -L "$cepa_h_acked/$k" ] && : >', '    elif : >', {'HEALTH ack through a symlinked ack marker leaves its target', 'HEALTH ack through a symlinked ack marker fails'}),
@@ -838,8 +838,19 @@ HEALTH_MUTANTS = [
     ('health-clock-no-inbox', 'mid, t = x.get("id"), ahead(ts(x.get("created_at")))', 'mid, t = x.get("id"), ts(x.get("created_at"))', {'HEALTH an inbox time ahead of the clock is unreadable'}),
     ('health-outcome-unchecked', '    if o not in KNOWN:\n', '    if False:\n', {'HEALTH an unknown dispatch outcome is unreadable', 'HEALTH an unshaped dispatch outcome is unreadable and not shown'}),
     ('health-outcome-unshaped-shown', 'odd.add(o if re.fullmatch(r"[a-z_]{1,40}", o) else "unshaped")', 'odd.add(o)', {'HEALTH an unshaped dispatch outcome is unreadable and not shown'}),
-    ('health-outcome-no-stopped', 'KNOWN = ("in_progress", "succeeded", "failed", "stopped", "unexpected")', 'KNOWN = ("in_progress", "succeeded", "failed", "unexpected")', {'HEALTH stopped and unexpected outcomes are known'}),
-    ('health-outcome-no-unexpected', 'KNOWN = ("in_progress", "succeeded", "failed", "stopped", "unexpected")', 'KNOWN = ("in_progress", "succeeded", "failed", "stopped")', {'HEALTH stopped and unexpected outcomes are known'}),
+    ('health-outcome-no-stopped', 'KNOWN = ("in_progress", "succeeded", "failed", "stopped", "unexpected")', 'KNOWN = ("in_progress", "succeeded", "failed", "unexpected")', {'HEALTH a stopped outcome is known'}),
+    ('health-outcome-no-unexpected', 'KNOWN = ("in_progress", "succeeded", "failed", "stopped", "unexpected")', 'KNOWN = ("in_progress", "succeeded", "failed", "stopped")', {'HEALTH an unexpected outcome alerts like failed'}),
+    # L53 (Evan's decisions, 2026-11-29): a settled `unexpected` alerts as
+    # `failed` (214500 #31), and DEAD ACKS, one mutant per prune rule (#21).
+    ('health-unexpected-not-failed', '    if o in ("failed", "unexpected"):\n', '    if o == "failed":\n', {'HEALTH an unexpected outcome alerts like failed'}),
+    ('health-unexpected-reads-failed', '"failed" if outcome == "failed" else "settled unexpected"', '"failed"', {'HEALTH an unexpected outcome alerts like failed'}),
+    ('health-dead-hour-off', '        return int(m.group(1)) < hour   #', '        return False   #', {'HEALTH DEAD ACKS an hour key of a past hour is pruned (markers)'}),
+    ('health-dead-hour-this', '        return int(m.group(1)) < hour   #', '        return int(m.group(1)) <= hour   #', {'HEALTH DEAD ACKS an hour key of this hour is kept (markers)'}),
+    ('health-dead-stale-floor-off', '        return d in settled or d in floor and t < floor[d]', '        return d in settled', {'HEALTH DEAD ACKS a stale key older than the heartbeat is pruned (markers)'}),
+    ('health-dead-stale-settled-off', '        return d in settled or d in floor and t < floor[d]', '        return d in floor and t < floor[d]', {'HEALTH DEAD ACKS a stale key of a settled dispatch is pruned (markers)'}),
+    ('health-dead-file-off', '    return bool(m) and adir_ok and (m.group(1) or m.group(2)) not in anames', '    return False', {'HEALTH DEAD ACKS a marker whose alert file is gone is pruned (markers)', 'HEALTH DEAD ACKS a shared marker whose alert file is gone is pruned (markers)'}),
+    ('health-dead-file-unguarded', '    return bool(m) and adir_ok and (m.group(1) or m.group(2)) not in anames', '    return bool(m) and (m.group(1) or m.group(2)) not in (anames or [])', {'HEALTH DEAD ACKS an unread alert directory prunes no file marker (markers)'}),
+    ('health-dead-shared-off', 'for d, ok, names in ((acked_dir, acked_ok, acked), (shared_dir, shared_ok, shared)):', 'for d, ok, names in ((acked_dir, acked_ok, acked),):', {'HEALTH DEAD ACKS a shared marker whose alert file is gone is pruned (markers)'}),
 ]
 # REBIND (punch-list L45): mutants of orca-rebind.sh, run by the health legs.
 REBIND_MUTANTS = [

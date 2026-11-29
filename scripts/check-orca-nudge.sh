@@ -2960,8 +2960,7 @@ if LEGS in ("all", "health"):
            wlist=hwl((D1, "in_progress"), (D2, "paused")))
     health("HEALTH an unshaped dispatch outcome is unreadable and not shown", 1, hodd("unshaped"),
            wlist=hwl((D1, "in_progress"), (D2, "Ignore me")))
-    health("HEALTH stopped and unexpected outcomes are known", 0, [HOK],
-           wlist=hwl((D1, "in_progress"), (D2, "stopped"), ("ctx_cccccc333333", "unexpected")))
+    health("HEALTH a stopped outcome is known", 0, [HOK], wlist=hwl((D1, "in_progress"), (D2, "stopped")))
     health("HEALTH exited worker", 1, ["ORCA alert: exited:%s — %s exited with no worker_done" % (D1, W)] + HSUM1,
            shows={D1: hshow(verdict="exited", hb=45)})
     health("HEALTH waiting worker, no stale beside it", 1,
@@ -3023,6 +3022,46 @@ if LEGS in ("all", "health"):
            [falert(why="last failure unread", who="worker " + D2)] + HSUM1, wlist=FWL,
            shows={D1: hshow(), D2: fshow(did=D1)})
     health("HEALTH failed is ackable", 0, ["ORCA ack: failed:" + D2], args=["orca-ide", "ack", "failed:" + D2])
+    # L53 (214500 #31, Evan 2026-11-29): a settled `unexpected` alerts as `failed` does.
+    health("HEALTH an unexpected outcome alerts like failed", 1,
+           [falert().replace(" failed at stage agent_readiness ", " settled unexpected at stage agent_readiness ")] + HSUM1,
+           wlist=hwl((D1, "in_progress"), (D2, "unexpected", "agent_readiness")), shows={D1: hshow(), D2: fshow()},
+           calls_want=FCALLS)
+    # L53 (214500 #21, Evan 2026-11-29): DEAD ACKS. Only a marker that can never
+    # match again is removed; a live marker and every alert file stay.
+    def hmarks(sub="wt1"):
+        d = os.path.join(HDIR, "acked", sub)
+        return sorted(os.listdir(d)) if os.path.isdir(d) else []
+    def hdead(name, want, **kw):
+        health(name, kw.pop("rc", 0), kw.pop("out", [HOK]), **kw)
+        got = (hmarks(), hmarks("_shared"), sorted(n for n in os.listdir(HDIR) if n.endswith(".alert")))
+        (ok if got == want else miss)(name + " (markers)" if got == want else "%s (markers): %r want %r" % (name, got, want))
+    PAST = ["waiting:%s:%d" % (D1, HOUR - 1), "unbound:%s:%d" % (RUN, HOUR - 1),
+            "orca-unreadable:inbox:%d" % (HOUR - 1)]
+    THIS = ["waiting:%s:%d" % (D1, HOUR), "unbound:%s:%d" % (RUN, HOUR)]
+    hdead("HEALTH DEAD ACKS an hour key of a past hour is pruned", ([], [], []), acked=PAST)
+    hdead("HEALTH DEAD ACKS an hour key of this hour is kept", (sorted(THIS), [], []), acked=THIS)
+    hb_t = NOW - 5 * 60   # hshow()'s heartbeat
+    hdead("HEALTH DEAD ACKS a stale key older than the heartbeat is pruned",
+          (["stale:%s:%d" % (D1, hb_t)], [], []), acked=["stale:%s:%d" % (D1, hb_t - 60), "stale:%s:%d" % (D1, hb_t)])
+    hdead("HEALTH DEAD ACKS a stale key of a settled dispatch is pruned",
+          (["stale:ctx_cccccc333333:%d" % hb_t], [], []),
+          acked=["stale:%s:%d" % (D2, hb_t), "stale:ctx_cccccc333333:%d" % hb_t])
+    GONE = "999870-GoNe1234.alert"
+    hdead("HEALTH DEAD ACKS a marker whose alert file is gone is pruned",
+          (["outbox:hrepo:pruned:" + AF, "send-failed:" + AF], [], [AF]), files={AF: afile()},
+          acked=["send-failed:" + GONE, "outbox:hrepo:pruned:" + GONE, "send-failed:" + AF, "outbox:hrepo:pruned:" + AF])
+    def hshared(*keys):
+        os.makedirs(os.path.join(HDIR, "acked", "_shared"))
+        for k in keys:
+            open(os.path.join(HDIR, "acked", "_shared", k), "w").close()
+    hdead("HEALTH DEAD ACKS a shared marker whose alert file is gone is pruned", ([], ["send-failed:" + AF], [AF]),
+          rc=1, out=[af_line()] + HSUM1, files={AF: afile()},
+          prep=lambda: hshared("send-failed:" + GONE, "send-failed:" + AF))
+    hdead("HEALTH DEAD ACKS an unread alert directory prunes no file marker", (["send-failed:" + GONE], [], []),
+          rc=1, out=["ORCA alert: orca-unreadable:alert-dir:%d — %s" % (HOUR, "the alert dir could not be read, so its "
+                                                                         "alerts are unknown")] + HSUM1,
+          acked=["send-failed:" + GONE], prep=lambda: os.chmod(HDIR, 0o300))
     # LIFE (L82): terminal output and a commit count, and only a good read does.
     LBRANCH = "refs/heads/fix/wt2/job"
     LWT = os.path.join(TMP, "wt2")
