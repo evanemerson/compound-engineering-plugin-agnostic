@@ -3476,7 +3476,10 @@ L116. ~~**A push to main that changes only `memory/` still runs the full residua
     branch deleted, tab66's terminal gone. Residuals:
     `memory/tasks.d/2026-11-29-fix-matrix-memory-only-main-push.md` (3 P3s,
     one is the shard jobs' remaining always()). Live check: this close commit
-    is the first memory-only push (see the next line once measured).
+    is the first memory-only push. LIVE 2026-11-29: run 46239919368 on
+    96dd97d: scope said memory-only (1 commit, 1 path), parent found its run
+    concluded success, light ran residual-integrity + controls, full skipped;
+    07:52:19 -> 07:54:24 UTC, about 2 minutes, against ~40 before.
 
 L63 OPERATOR LANE NAMES 2026-11-02 (all coord@main sessions restarted on
 1.55.1 by the operator): dpc-pro apgar bath cori levi taussig wright
