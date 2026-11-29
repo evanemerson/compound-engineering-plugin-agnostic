@@ -292,6 +292,17 @@ reg 37 'broken citation in a .yaml under `.github`' 1 0 "$UNQUAL_9Q" '' \
   'kills: dropping `yaml` from CITE_EXTS. Case 28 plants a .yml and nothing planted a .yaml, so half of leg 4 own extension set had no case behind it'
 reg 29 'no citations anywhere' '+' 0 'leg 4 checked no section citation' '' \
   'kills: removal of the checked==0 guard — a scan that verifies nothing is not a pass. The pattern names leg 4: leg 5 has a guard of the same wording, and a pattern both could satisfy would let leg 5 stand in for a deleted leg-4 guard'
+# 29b is case 29 with ONE file left alone: the checker's own source. Case 29
+# strips the section sign from that file too, so it could not see that the
+# floor was met by the checker's own header — `scripts` is a citation root and
+# the checker's comments cite real sections. Before punch-list L111 this case
+# was GREEN-for-the-wrong-reason: 0 leg-4 MISS, because every row the floor
+# counted came from scripts/check-model-pins.sh, so the floor could fire only if
+# that file was deleted. The exact count (1) is the scope invariant: a strip of
+# every other file touches no other leg, so any second MISS is a regression.
+reg 29b 'no citations anywhere but the checker own source' 1 0 \
+  'leg 4 checked no section citation outside its own source' '' \
+  'kills: counting the checker own source toward the checked==0 floor — its header always carries resolving citations, so the floor would be met in every tree that still holds the file. Also kills removal of the floor (with 29)'
 reg 30 'a SYMLINKED file inside a citation root is still read' 1 0 "$UNQUAL_9Q" '' \
   'kills: grep -R reverted to -r — grep follows symlinks named on the command line but NOT during recursion'
 reg 31 'a filesystem cycle under `plugins` is reported' 1 0 \
@@ -630,7 +641,7 @@ has_nul() { [ "$(tr -d '\000' < "$1" | wc -c)" -ne "$(wc -c < "$1")" ]; }
 # covered, and the case would go red for a reason that has nothing to do with
 # the checker.
 #
-# THE EXTENSION LIST IS A SECOND COPY of `CITE_EXTS` in check-model-pins.sh:621
+# THE EXTENSION LIST IS A SECOND COPY of `CITE_EXTS` in check-model-pins.sh:631
 # (`$MD_EXTS sh yml yaml`), and it is not derived from it. What actually
 # happens when they diverge, stated correctly because the previous wording here
 # claimed a mechanism the code does not have: an extension added to CITE_EXTS
@@ -756,6 +767,20 @@ ${SS}9c." ;;
         while IFS= read -r p; do sed -i "s/${SS}/S-/g" "$p" || return 1
         done < <(scannable_in "$d/plugins" "$d/.github" "$d/scripts")
         sed -i "s/${SS}/S-/g" "$d/CLAUDE.md" "$d/README.md" ;;
+    # Every citation root stripped, as in 29, EXCEPT the checker's own source.
+    # Asserted both ways: that file still cites (so the case tests the
+    # exclusion, not an empty corpus) and nothing else scannable does.
+    29b) f="$d/scripts/check-model-pins.sh"
+        grep -q "$SS" "$f" || return 1
+        while IFS= read -r p; do
+          [ "$p" -ef "$f" ] && continue
+          sed -i "s/${SS}/S-/g" "$p" || return 1
+        done < <(scannable_in "$d/plugins" "$d/.github" "$d/scripts")
+        sed -i "s/${SS}/S-/g" "$d/CLAUDE.md" "$d/README.md" || return 1
+        grep -q "$SS" "$f" || return 1
+        before=$(scannable_in "$d/plugins" "$d/.github" "$d/scripts" -- ! -samefile "$f" |
+          xargs -r -d '\n' grep -l "$SS" -- "$d/CLAUDE.md" "$d/README.md" 2>/dev/null)
+        [ -z "$before" ] || return 1 ;;
 
     # The target sits at the fixture root, which is NOT a citation root, so the
     # symlink under scripts/ is the only path by which leg 4 can reach it.

@@ -426,23 +426,43 @@ mut l4-skillfiles-zero "$CHK" \
   'kills: the guard that citation targets are unverifiable when no SKILL.md was found. Expected killer: 38. NOT 20 — case 20 blanks the HEADINGS and keeps the files, so skill_files stays non-zero and this guard never runs.'
 
 mut l4-delimiter "$CHK" \
-  "    cite_pairs=\"\${cite_pairs}\${qual}|\${p}\"\$'\n'
+  "    cite_pairs=\"\${cite_pairs}\${qual}|\${p}\"\$'\\n'
   done
-done <<< \"\$cite_raw\"
+done <<< \"\$1\"
 
 cite_pairs=\$(printf '%s' \"\$cite_pairs\" | grep -v '^\$' | sort -u)
+}
+
+# The floor's rows: pairs cited outside this checker's own source (CITE_SELF).
+cite_pairs_of \"\$floor_raw\"
+declare -A FLOOR_PAIRS=()
+while IFS='|' read -r q a; do
+  [ -n \"\${a:-}\" ] && FLOOR_PAIRS[\"\${q}|\${a}\"]=1
+done <<< \"\$cite_pairs\"
+cite_pairs_of \"\$cite_raw\"
 
 checked=0
+floor_checked=0
 while IFS='|' read -r q a; do" \
-  "    cite_pairs=\"\${cite_pairs}\${qual} \${p}\"\$'\n'
+  "    cite_pairs=\"\${cite_pairs}\${qual} \${p}\"\$'\\n'
   done
-done <<< \"\$cite_raw\"
+done <<< \"\$1\"
 
 cite_pairs=\$(printf '%s' \"\$cite_pairs\" | grep -v '^\$' | sort -u)
+}
+
+# The floor's rows: pairs cited outside this checker's own source (CITE_SELF).
+cite_pairs_of \"\$floor_raw\"
+declare -A FLOOR_PAIRS=()
+while IFS=' ' read -r q a; do
+  [ -n \"\${a:-}\" ] && FLOOR_PAIRS[\"\${q}|\${a}\"]=1
+done <<< \"\$cite_pairs\"
+cite_pairs_of \"\$cite_raw\"
 
 checked=0
+floor_checked=0
 while IFS=' ' read -r q a; do" \
-  'kills: the round-1 defect exactly — an IFS-WHITESPACE row delimiter collapses the leading empty field, so every unqualified citation arrives with an empty anchor and is skipped. Expected killers: 1, 2, 3, 4, 5.'
+  'kills: the round-1 defect exactly — an IFS-WHITESPACE row delimiter collapses the leading empty field, so every unqualified citation arrives with an empty anchor and is skipped. Re-anchored for L111: the floor rows (FLOOR_PAIRS) are read with the same delimiter, so the mutant changes all three sites together or the clean tree goes red on the floor. Expected killers: 1, 2, 3, 4, 5.'
 
 mut l4-qual-dash "$CHK" \
   "  case \"\$qual\" in -*) qual='' ;; esac" \
@@ -474,7 +494,7 @@ mut l4-range-split "$CHK" \
 survivor l4-range-inherit "$CHK" \
   "      [a-z]*) p=\"\${first_num}\${p}\" ;;" \
   "      [a-z]*) continue ;;" \
-  scripts/check-model-pins.sh:705 \
+  scripts/check-model-pins.sh:737 \
   'declared survivor: the arm is unreachable from CITE_RE, which numbers both sides of every hyphen, so no part arriving here can start with a letter. Instrumented and measured at zero firings over this repo entire citation set. Kept as the correct handling for a widened range tail; a control becomes possible the day that widening lands.'
 
 mut l4-qualified-branch "$CHK" \
@@ -486,6 +506,16 @@ mut l4-checked-zero "$CHK" \
   "if [ \"\$checked\" -eq 0 ] && [ \"\$skill_files\" -gt 0 ]; then" \
   "if false; then" \
   'kills: the guard that a scan verifying nothing is not a pass. Expected killer: 29.'
+
+mut l4-floor-self "$CHK" \
+  '    [ "$_cf" -ef "$CITE_SELF" ] || rfloorlist+=("$_cf")' \
+  '    rfloorlist+=("$_cf")' \
+  'kills: excluding the checker own source from the floor rows (punch-list L111) — its header cites real sections, so the floor is met in every tree that still holds the file. Expected killer: 29b only; 29 strips that file too, so it cannot see the exclusion.'
+
+mut l4-floor-arm "$CHK" \
+  '[ "$floor_checked" -eq 0 ] && [ "$skill_files" -gt 0 ]; then' \
+  'false; then' \
+  'kills: the own-source arm of the floor. Expected killer: 29b only; 29 trips the first arm.'
 
 # ===========================================================================
 # Leg 5: section-NAME citations
@@ -629,19 +659,19 @@ mut l5-skill-unreadable "$CHK" \
 survivor l5-scan-rc "$CHK" \
   '      '"'"'0 0 0'"'"'|'"'"'0 0 1'"'"') : ;;' \
   '      *) : ;;' \
-  scripts/check-model-pins.sh:858 \
+  scripts/check-model-pins.sh:905 \
   'declared survivor: the per-file scan exit-status check. No fixture can make sed or grep fail on a file leg 4 has just read; proven by hand with a PATH stub on 2026-10-04.'
 
 survivor l5-index-rc "$CHK" \
   '  if [ "$idx_rc" != '"'"'0 0'"'"' ]; then' \
   '  if false; then' \
-  scripts/check-model-pins.sh:858 \
+  scripts/check-model-pins.sh:905 \
   'declared survivor: the heading-index exit-status check, for the same measured reason as l5-scan-rc.'
 
 survivor l5-unreadable-race "$CHK" \
   '    if [ ! -r "$f" ]; then' \
   '    if false; then' \
-  scripts/check-model-pins.sh:855 \
+  scripts/check-model-pins.sh:902 \
   'declared survivor: the became-unreadable arm. Leg 4 refuses any root it cannot read, so only a race reaches it.'
 
 # ===========================================================================
