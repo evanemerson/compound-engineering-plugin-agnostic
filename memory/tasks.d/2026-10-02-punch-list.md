@@ -3382,8 +3382,8 @@ L113. **P2 design backlog: nine open decisions from the 2026-07 to 2026-10 shard
     Two more P2 lines were duplicates: macOS `timeout` is L22, and the idle
     coordinator wake path is L102's open part.
 
-L114. **After a restart a bot has no Run, and the re-bind block makes a new one instead of taking the old one back.**
-    status: pending
+L114. ~~**After a restart a bot has no Run, and the re-bind block makes a new one instead of taking the old one back.**~~
+    status: completed
     severity: P2
     owner: optimization (tab65@optimization)
     From orca-lab probe 4 (msg_fd2c13181236, sender-measured, Orca 1.4.280,
@@ -3397,6 +3397,15 @@ L114. **After a restart a bot has no Run, and the re-bind block makes a new one 
     run-use once and confirm run-current; keep the ask for every other
     answer. Source: item 4 of
     `memory/tasks.d/2026-11-27-feat-optimization-bot-coordinator-mode.md`.
+    DONE 2026-11-28: PR #163 merged `e74ae01` (1.63.6). tab65 done
+    (msg_fc76944455ca), head 03c9be9 = Handoff; branch already current with
+    main, CI 70/70 green. Chat mode takes a named Run back with one bounded
+    run-use and a run-current re-read only when run-current reports no Run
+    and run-show reads a null holder; a term_ or structworker_ holder or
+    another current Run still asks. NOT measured live here: orca-lab asked to
+    re-measure. optimization parked, branch deleted, tab65's terminal gone,
+    loaded plugin 1.63.6. Residuals:
+    `memory/tasks.d/2026-11-28-fix-optimization-chat-retakes-run.md`.
 
 L115. **cepa's CI fills GitHub's hosted-job queue: cut the waste, keep every check.**
     status: pending
