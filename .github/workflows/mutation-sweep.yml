@@ -76,6 +76,23 @@ permissions:
 #               of the old 150-min step bound — and nobody saw the 72%.
 #   2026-10-19, run 39258911032: 3.35 min per mutant (min 2.96, max 3.48);
 #               timed out at 150 min with less than half the registry run.
+#   2026-11-16, run 43900385679 and 2026-11-23, run 45235490370 (8 shards;
+#               the registry then held 98, so 12 or 13 per shard): both
+#               BUDGET-red, every mutant classified. Mean 5.8 min per mutant
+#               (min 3.8, max 9.6). A shard's own mean ranged 4.3 to 8.4 min
+#               (6042s over 12 on the slowest runner). The spread is the
+#               RUNNER, not the mutant mix: the same shard, with the same
+#               mutants, ran 8.3 then 6.0 min per mutant (shard 6) and 4.3 then
+#               7.4 (shard 8). So size the count from the slowest runner's
+#               rate. Probe: the `shard K/N finished` lines of each merge
+#               report (issue #137), and the gaps between consecutive outcome
+#               lines in each shard job's log (cheap `sweep-*` driver mutants
+#               excluded; a shard's first mutant has no gap). At 8.4 min, 7
+#               mutants take ~59 min, 82% of the 72-min BUDGET threshold, and 8
+#               take ~67 min (93%), so 16 shards was chosen: at most 7 per
+#               shard at those runs. SHARD_STEP_MINUTES and BUDGET_PERCENT
+#               stay: nothing measured says the bound or the alarm is wrong,
+#               only that the work per shard outgrew them.
 #
 # At the second rate a full single-job sweep is ~5.5 h against GitHub's 6 h
 # job ceiling, with one more leg putting it over. Raising the bound was
@@ -95,7 +112,7 @@ permissions:
 # literal timeout-minutes, which must stay above it (see there). A BUDGET finding fails the run
 # with every result intact, one growth step before a timeout would erase them.
 env:
-  SHARD_COUNT: 8
+  SHARD_COUNT: 16
   SHARD_STEP_MINUTES: 120
   BUDGET_PERCENT: 60
 
@@ -125,14 +142,14 @@ jobs:
     # SHARD_STEP_MINUTES.
     timeout-minutes: 130
     strategy:
-      # Without this, the first red shard cancels the other seven mid-run and
+      # Without this, the first red shard cancels the others mid-run and
       # their results are lost — the exact failure shards exist to prevent.
       fail-fast: false
       matrix:
         # A literal list. It must be 1..SHARD_COUNT; a mismatch is caught,
         # not hidden — merge expects SHARD_COUNT logs and reports a missing
         # one as INCOMPLETE with its mutants as NOT-RUN.
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -169,7 +186,7 @@ jobs:
 
   merge:
     # selftest is named too, so a broken classifier is reported as the cause
-    # rather than as eight shards that "never ran".
+    # rather than as every shard "never ran".
     needs: [selftest, shard]
     # always(): a failed or timed-out shard is exactly when this must run. On
     # a cancelled RUN only the issue step is expected to run (the steps before
@@ -196,7 +213,7 @@ jobs:
       # timeout). A fetch that fails leaves an EMPTY file, which merge reports
       # as INCOMPLETE — never as a shard that ran clean.
       #
-      # Bounded as a whole, not only per call: 8 shards x tries x a per-call
+      # Bounded as a whole, not only per call: SHARD_COUNT shards x tries x a per-call
       # bound can exceed this job's own timeout, which would cancel the job
       # before the issue step. The step bound fails the step instead, so the
       # merge still runs on whatever was fetched.
