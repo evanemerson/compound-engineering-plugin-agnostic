@@ -3481,6 +3481,21 @@ L116. ~~**A push to main that changes only `memory/` still runs the full residua
     concluded success, light ran residual-integrity + controls, full skipped;
     07:52:19 -> 07:54:24 UTC, about 2 minutes, against ~40 before.
 
+L117. **A cancelled PR run's shard jobs keep running, because their step uses `if: always()`.**
+    status: pending
+    severity: P2
+    owner: matrix (tab69@matrix)
+    Found live by coord@main 2026-11-29 after #162 (L115). PR #166's update
+    to 86f7b1b cancelled residual-integrity run 46242226341 (58db5d7): its
+    `check` and `orca-outbox` jobs ended cancelled, but orca-lane-1..3 and
+    orca-nudge-1..6 stayed in_progress, and the new run sat `pending` in the
+    same concurrency group behind them. So a cancel costs the full shard time
+    AND delays the newer run. Cause: each shard job's one check step has
+    `if: always()` (residual-integrity.yml ~405-503), which stays true after
+    a cancel; the header (~74-77) says the shard controls require that form
+    (check-orca-nudge-controls.sh ~1019-1096, check-orca-lane-controls.sh
+    ~552-625 pin it). Same class as the CLAUDE.md `!cancelled()` rule.
+
 L63 OPERATOR LANE NAMES 2026-11-02 (all coord@main sessions restarted on
 1.55.1 by the operator): dpc-pro apgar bath cori levi taussig wright
 (rebuild same names); artist360 cake lucero sonvolt (rebuild) + ozomatli
