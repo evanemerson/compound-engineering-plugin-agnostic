@@ -3554,6 +3554,23 @@ L117. ~~**A cancelled PR run's shard jobs keep running, because their step uses 
     `memory/tasks.d/2026-11-29-fix-matrix-shard-cancel.md` (no control pins
     !cancelled() on the three other workflows).
 
+L118. **A sender's first orca-send.sh try often fails on the message-file path rule.**
+    status: pending
+    severity: P3
+    owner: unassigned (not started; Evan to choose)
+    Seen 3 times on 2026-11-28/29, each a first try that the sender fixed on
+    its second: fleet (02:28 UTC, handoff to coord@main), tab66 (07:06,
+    worker_done) and tab71 (23:18, worker_done). Each wrote a send-failed
+    alert "the message file is not an absolute path to a cepa-send-<name>.txt
+    file", which coord@main had to check and ack. coord@main's own first sends
+    failed twice on a different rule (a one-line file has an empty body,
+    because line 1 is the subject). Probe: `ls ~/.local/state/cepa/alerts/`
+    send-failed files from those senders, or orca-health.sh's alert lines.
+    Options: make the refusal print the exact accepted form with an example
+    path, or accept any absolute path to a regular file, or have §12b rule 3
+    show the full file-writing step. Measure which rule each sender broke
+    before picking.
+
 L63 OPERATOR LANE NAMES 2026-11-02 (all coord@main sessions restarted on
 1.55.1 by the operator): dpc-pro apgar bath cori levi taussig wright
 (rebuild same names); artist360 cake lucero sonvolt (rebuild) + ozomatli
