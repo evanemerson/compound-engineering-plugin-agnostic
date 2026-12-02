@@ -2839,6 +2839,13 @@ if LEGS in ("all", "health"):
            args=["orca-ide", "repo:hrepo", RUN])
     health("HEALTH an outbox alert for this repo is not shown in a linked worktree", 0, [HNOTE],
            files={OF: rl_ofile("unknown", "hrepo", "coord:hrepo")})
+    # No repo is named _invalid: an alert about an invalid address keeps the
+    # sender rules, or nobody would ever see it.
+    health("HEALTH an outbox alert for an invalid address is shown to its sender's repo", 1,
+           [rl_oline(H, "hrepo", "coord:_invalid")] + HSUM1, files={OF: rl_ofile(H, "hrepo", "coord:_invalid")},
+           cwd=HREPO)
+    health("HEALTH a repo-less outbox alert for an invalid address is shown to its sender", 1,
+           [rl_oline(H, "unknown", "coord:_invalid")] + HSUM1, files={OF: rl_ofile(H, "unknown", "coord:_invalid")})
     health("HEALTH repo-less outbox alert ack", 0, ["ORCA ack: outbox:hrepo:ambiguous:" + OF],
            files={OF: rl_ofile(target="coord:hrepo")}, args=["orca-ide", "ack", "outbox:hrepo:ambiguous:" + OF],
            calls_want=[], cwd=HREPO)

@@ -55,6 +55,30 @@ All probes ran on this machine, read only, before any change. No file under
   acks for itself alone (no shared marker). Only matters when the sender is
   also a live session that runs the health check.
 
+- [ ] **An outbox alert for repo X reaches no one when X has no live
+  coordinator in its main checkout or bot** (PR #169 review, adversarial and
+  silent-failure, both reproduced in a temp HOME). Cases: `outbox_mismatch`
+  (the live claimant sits in a lane, so by definition not in the main
+  checkout); a pending message to a repo with no coordinator, or a typo'd
+  one, whose 7-day `outbox_pruned` alert then goes to the same empty place.
+  Up to 1.63.7 the sender's repo saw these. Ask 3 of L119 says "shown only
+  to X's coordinator, whatever its sender's repo", so the PR keeps that
+  rule. Options for coord@main: (a) also show `outbox_mismatch`,
+  `outbox_unreadable` and `outbox_pruned` to the sender (repo/worktree, or
+  the named session when repo-less); (b) keep X-only and accept the loss.
+  The sender sees only the one `Orca send pending` line at send time.
+- [ ] **PR #169 review P3s, deferred:** `cepa_send_origin`'s `git -C "$ws"`
+  has no timeout and walks up to a parent repo when `$ws` is no longer a
+  checkout (fix: `timeout`, and require `--show-toplevel` == `$ws`); the
+  ack writes `_shared` before the worktree marker, so a failed second write
+  still hides it from the other named session; the "N alert files ... not
+  shown" note cannot tell "another session's" from "nobody's"; a failed
+  `git rev-parse` in the sender reads as a repo-less send with no note.
+- [ ] **Punch list L100 DONE note** (memory/tasks.d/2026-10-02-punch-list.md,
+  "The one-hour wait before other tabs see it is kept"): false after L119.
+  coord@main writes the punch list; append "Wait removed by L119 (1.63.8)"
+  when L119 closes.
+
 ## Control mutants (for the record)
 
 - New legs, one mutant each. Each is killed by a case that no other new
@@ -74,6 +98,14 @@ All probes ran on this machine, read only, before any change. No file under
     outbox-alert-lane, outbox-alert-pending-counted,
     outbox-invalid-repoless-any, prune-receiver-ack-pending,
     prune-receiver-ack-ignored.
+  - Review fix: health-outbox-alert-invalid-lost (an alert about
+    `coord:_invalid` keeps the sender rules). Its two cases: "…shown to
+    its sender's repo" is killed by no other new leg; the repo-less one
+    is also killed by health-repoless-sender-unnamed. The review fix
+    changed the exact sets of health-repoless-sender-unnamed,
+    health-unbound-null-absent-key, health-old-page-cap,
+    health-runshow-short, health-wlist-short and health-wshow-short
+    (probe: `bash scripts/check-orca-nudge-controls.sh`, MISS lines).
 - Removed with the rules they tested (the label, the one-hour wait):
   health-repoless-all-labeled, -no-wait, -wait-forever, -ack-local,
   -future-hidden, -target-unnamed, -outbox-unlabeled.

@@ -278,7 +278,9 @@
 # pending ones are the drain's (orca-outbox.sh shows them every turn, and the
 # inbound note counts them), so counting them here asked twice. A file under
 # _invalid/ names no repo, so it stays with its sender's repo as before, or,
-# repo-less, with its sender session alone.
+# repo-less, with its sender session alone; so does an alert file whose
+# target is `coord:_invalid` (a prune of such a file), by the alert-file
+# rules.
 # THE REPO-LESS FILE (punch-list L100, then L119). A file whose `repo` is
 # `unknown` (a send from outside any checkout and any `<repo>-bot` home,
 # orca-send.sh THE SENDER'S REPO) is shown only to the sessions it names:
@@ -562,6 +564,9 @@ elif [ $# -ge 2 ]; then
   # as the reader's names_me() reads it, less `run:` (the ack form names no
   # Run): this session's address, or this repo's coordinator address
   # (`coord:<slug>`, `bot:<repo>-bot`) from its main checkout or bot.
+  # The slug is autonomy §5's slug(x), as orca-send.sh cepa_send_slug and the
+  # reader's oslug() compute it. A bot's name is `<repo>-bot` from the raw
+  # repo name, never slugged, so `bot:` uses the raw name on both sides.
   cepa_h_slug=
   if [ "$cepa_h_norepo" = 0 ] && [ "$cepa_h_repo" != unknown ]; then
     cepa_h_slug=$(LC_ALL=C; printf '%s' "$cepa_h_repo" | tr -c 'A-Za-z0-9_-' '-' | tr -s '-')
@@ -956,7 +961,8 @@ def own_dir(p, what):
 acked_ok = own_dir(os.path.dirname(acked_dir), "ack-dir") and own_dir(acked_dir, "ack-dir")
 shared_ok = acked_ok and own_dir(shared_dir, "ack-dir")
 acked = set(listdir(acked_dir, "ack-dir")) if acked_ok else set()
-# L100: one ack of a repo-less alert file counts in every coordinator.
+# L100, L119: one ack of a repo-less alert file counts in the other sessions
+# it names (header, THE SHARED ACK); the reader honours it only for those.
 shared = set(listdir(shared_dir, "ack-dir")) if shared_ok else set()
 
 # DEAD ACKS (header): the heartbeat (else dispatch) time of each live dispatch.
@@ -1097,9 +1103,11 @@ for n in anames or []:
         if key not in acked:
             alert(key, "an alert file in an unknown shape: %s" % n)
         continue
-    if f["kind"].startswith("outbox_") and f["target"].startswith("coord:"):
+    if f["kind"].startswith("outbox_") and f["target"].startswith("coord:") and f["target"] != "coord:_invalid":
         # L119 (header, WHOSE ALERTS): a resolver alert about coord:<X> is
-        # X's coordinator's, whatever its sender's repo.
+        # X's coordinator's, whatever its sender's repo. No repo is named
+        # _invalid, so an alert about an invalid address (a prune of an
+        # _invalid file) keeps the sender rules below, as its file did.
         if norepo:
             norepo_hidden += 1
             continue
