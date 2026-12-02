@@ -74,7 +74,7 @@ All probes ran on this machine, read only, before any change. No file under
   still hides it from the other named session; the "N alert files ... not
   shown" note cannot tell "another session's" from "nobody's"; a failed
   `git rev-parse` in the sender reads as a repo-less send with no note.
-- [ ] **Punch list L100 DONE note** (memory/tasks.d/2026-10-02-punch-list.md,
+- [ ] **Punch list L100 note** (memory/tasks.d/2026-10-02-punch-list.md,
   "The one-hour wait before other tabs see it is kept"): false after L119.
   coord@main writes the punch list; append "Wait removed by L119 (1.63.8)"
   when L119 closes.
