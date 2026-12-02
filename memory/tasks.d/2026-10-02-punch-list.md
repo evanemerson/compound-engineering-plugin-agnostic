@@ -3042,6 +3042,7 @@ L100. ~~**A repo-less alert file (`repo=unknown`) shows in every coordinator, an
     one-hour wait before other tabs see it is kept (coord@main); the
     alternatives are item 13 of
     `memory/tasks.d/2026-11-27-feat-optimization-bot-coordinator-mode.md`.
+    Wait removed by L119 (1.63.8).
 
 L101. ~~**A merge approval relayed by Orca message does not pass the worker's auto-mode classifier.**~~
     status: completed
@@ -3571,10 +3572,19 @@ L118. **A sender's first orca-send.sh try often fails on the message-file path r
     show the full file-writing step. Measure which rule each sender broke
     before picking.
 
-L119. **Repo-less health alerts reach every coordinator; route them to one place.**
-    status: in progress
+L119. ~~**Repo-less health alerts reach every coordinator; route them to one place.**~~
+    status: done
     severity: P2
-    owner: optimization (tab72)
+    owner: optimization (tab72, tab73)
+    DONE 2026-12-02: PR #169 merged `f5114e8` (1.63.8, loaded, freshness
+    rc=0). A send records its repo from the checkout, ORCA_WORKTREE_ID or
+    the <repo>-bot home; a repo-less alert shows only to the sessions it
+    names (the one-hour wait is gone); an outbox alert or file for repo X
+    shows only in X's coordinator. tab72 wrote it; tab73 fixed one residual
+    WARN (closure word) that failed CI. Residuals:
+    `memory/tasks.d/2026-12-02-fix-optimization-repoless-alert-routing.md`.
+    The fleet part of ask 2 (fleet runs no health check) goes to orca-lab
+    with the release note. The outbox-loss review P2 is L120.
     Source: orca-lab-bot handoff msg_3f11fb1e29b4 (orca-lab L37, item 132),
     at Evan's request, 2026-12-02. On 2026-12-01 farmtender-laravel's
     coord@main asked Evan about 13 alerts, most from other repos: 8 old
@@ -3591,6 +3601,19 @@ L119. **Repo-less health alerts reach every coordinator; route them to one place
     every coordinator; (3) an outbox message for repo X is shown only to X's
     coordinator, whatever its sender's repo. Reply to orca-lab with L119 and
     the shipping release.
+
+L120. **An outbox alert for repo X reaches no one when X has no live coordinator.**
+    status: pending
+    severity: P2
+    owner: unassigned (waits for Evan's choice)
+    From PR #169's review (adversarial and silent-failure, both reproduced
+    in a temp HOME). After L119, `outbox_mismatch` (the live claimant is in
+    a lane), and a pending message to a repo with no coordinator or a
+    typo'd repo, whose 7-day `outbox_pruned` alert follows it, show to no
+    one. Up to 1.63.7 the sender's repo saw them. Options: (a) also show
+    `outbox_mismatch`, `outbox_unreadable` and `outbox_pruned` to the
+    sender; (b) keep X-only and accept the loss. Detail: residual shard
+    `memory/tasks.d/2026-12-02-fix-optimization-repoless-alert-routing.md`.
 
 L63 OPERATOR LANE NAMES 2026-11-02 (all coord@main sessions restarted on
 1.55.1 by the operator): dpc-pro apgar bath cori levi taussig wright

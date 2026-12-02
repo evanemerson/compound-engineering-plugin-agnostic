@@ -55,7 +55,7 @@ All probes ran on this machine, read only, before any change. No file under
   acks for itself alone (no shared marker). Only matters when the sender is
   also a live session that runs the health check.
 
-- [ ] **An outbox alert for repo X reaches no one when X has no live
+- [ ] (L120) **An outbox alert for repo X reaches no one when X has no live
   coordinator in its main checkout or bot** (PR #169 review, adversarial and
   silent-failure, both reproduced in a temp HOME). Cases: `outbox_mismatch`
   (the live claimant sits in a lane, so by definition not in the main
@@ -74,7 +74,7 @@ All probes ran on this machine, read only, before any change. No file under
   still hides it from the other named session; the "N alert files ... not
   shown" note cannot tell "another session's" from "nobody's"; a failed
   `git rev-parse` in the sender reads as a repo-less send with no note.
-- [ ] **Punch list L100 note** (memory/tasks.d/2026-10-02-punch-list.md,
+- [x] **Punch list L100 note** (memory/tasks.d/2026-10-02-punch-list.md,
   "The one-hour wait before other tabs see it is kept"): false after L119.
   coord@main writes the punch list; append "Wait removed by L119 (1.63.8)"
   when L119 closes.
