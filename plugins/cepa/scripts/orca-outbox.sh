@@ -38,8 +38,8 @@
 #     "received" it). Live is orca-send.sh's rule: in `terminal list`, and one
 #     agent row on its pane with `hasLivePty: true`. When either read fails,
 #     every such file is shown (the safe side: a duplicate, never a loss).
-#   Refused files are never shown: they were never sendable, and the sender's
-#   own health check reports them.
+#   Refused files are never shown: they were never sendable, and this repo's
+#   own health check counts them (orca-health.sh THE OUTBOX ALERT, L119).
 #   A file is read only in the writer's exact shape (the relay guard): a name
 #   in orca-send.sh's pattern, a regular file (not a symlink) this user owns,
 #   mode 600, at most 64 KiB, and the header orca-send.sh writes with a target
