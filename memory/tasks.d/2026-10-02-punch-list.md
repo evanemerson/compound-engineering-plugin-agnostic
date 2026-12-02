@@ -3571,6 +3571,27 @@ L118. **A sender's first orca-send.sh try often fails on the message-file path r
     show the full file-writing step. Measure which rule each sender broke
     before picking.
 
+L119. **Repo-less health alerts reach every coordinator; route them to one place.**
+    status: in progress
+    severity: P2
+    owner: optimization (tab72)
+    Source: orca-lab-bot handoff msg_3f11fb1e29b4 (orca-lab L37, item 132),
+    at Evan's request, 2026-12-02. On 2026-12-01 farmtender-laravel's
+    coord@main asked Evan about 13 alerts, most from other repos: 8 old
+    refused worker_done sends from ended workers, 1 unthreaded reply, an
+    artist360 outbox message sent from a bot chat (repo=unknown), and an old
+    fleet note. Cause: orca-health.sh's L100 rule shows a repo-less alert to
+    every coordinator after one hour. Live instance on cepa, 2026-12-02:
+    `outbox:artist360:20261201T200657Z-uwMUuDcm.md` (fleet to coord:artist360,
+    repo=unknown) shown to coord@main here; not acked, because one ack of a
+    repo-less file clears it for artist360 too.
+    Asked: (1) record the repo on every send where it can be known (a bot
+    chat's own repo; a worker's worktree repo); (2) route a still-repo-less
+    alert to ONE place (fleet, else only the session it names), never to
+    every coordinator; (3) an outbox message for repo X is shown only to X's
+    coordinator, whatever its sender's repo. Reply to orca-lab with L119 and
+    the shipping release.
+
 L63 OPERATOR LANE NAMES 2026-11-02 (all coord@main sessions restarted on
 1.55.1 by the operator): dpc-pro apgar bath cori levi taussig wright
 (rebuild same names); artist360 cake lucero sonvolt (rebuild) + ozomatli
