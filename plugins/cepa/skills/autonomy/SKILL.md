@@ -2952,11 +2952,15 @@ limits.
      `ORCA health refused: …` or `ORCA health skipped: …` means the check
      did not run: the body says so and the turn ends as it would without it.
      A block that printed none of these lines did not run either.
-     The health check also reports this checkout's own `coord:` sends that
-     are still pending or were refused (`outbox:<repo>:<file>`), the
-     resolver's `ambiguous`, `mismatch`, `unreadable` and `pruned` alerts,
-     and `unknown-shape` files in the outbox. It prints counts and file
-     names only, never a message body (punch-list L61).
+     The health check also reports, to a repo's own coordinator only (its
+     main checkout or its bot), the `coord:<repo>` messages that were
+     refused (`outbox:<repo>:<file>`) and the resolver's `ambiguous`,
+     `mismatch`, `unreadable` and `pruned` alerts about `coord:<repo>`,
+     whatever the sender's repo (punch-list L119); and `unknown-shape` files
+     in the outbox. It prints counts and file names only, never a message
+     body (punch-list L61). An alert file with no recorded repo reaches only
+     the sessions it names, never every coordinator, and only those sessions'
+     acks are shared (`orca-health.sh` THE REPO-LESS FILE, THE SHARED ACK).
    - **A coord@main drains its outbox every turn.** A main coordinator
      (§10) under Orca runs the block below at the start of every turn,
      beside the health check; on its first turn it runs it right after
@@ -3054,7 +3058,7 @@ limits.
    applies, with these changes. The scripts' headers own the measurements
    and the limits: `orca-rebind.sh` (THE CHAT), `orca-health.sh` (BOT MODE,
    THE REPO-LESS FILE), `orca-outbox.sh` (BOT MODE), and `orca-send.sh`
-   (THE CHAT SENDER AND RECIPIENT, THE BOT FIRST).
+   (THE CHAT SENDER AND RECIPIENT, THE BOT FIRST, THE SENDER'S REPO).
    - **Rule 2, the Run.** The chat's own `run-create` binds its Run, and
      that Run is its named Run. The re-bind block runs as written on the
      first turn. From a chat the script prints `ok` for the Run that the

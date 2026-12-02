@@ -231,18 +231,22 @@
 #                        past 1000 rows raises `worker-pages` each hour even
 #                        when nothing is live, the L94 symptom at ten times
 #                        the size.
-#   outbox:<repo>:<newest file>  THE OUTBOX (punch-list L61): messages this
-#                        checkout sent to `coord:<repo>` (orca-send.sh) that
-#                        are still pending or were refused. One alert per
-#                        target repo; the text carries the count, and the key
-#                        the newest file name (#25), so an ack holds until a
-#                        new file arrives. Whose: the alert-file rule below.
+#   outbox:<repo>:<newest file>  THE OUTBOX (punch-list L61): messages that
+#                        any session sent to `coord:<repo>` (orca-send.sh)
+#                        and that were refused, shown only to <repo>'s own
+#                        coordinator (THE OUTBOX ALERT, below). One alert;
+#                        the text carries the count, and the key the newest
+#                        file name (#25), so an ack holds until a new file
+#                        arrives. `outbox:_invalid:<newest file>` counts the
+#                        messages to an invalid coord: address, pending or
+#                        refused, by the alert-file rule below.
 #   outbox:<repo>:(ambiguous|mismatch|unreadable|pruned):<alert file>
 #                        orca-send.sh kept a coord: message pending because
 #                        more than one live coord@main claimed <repo>, a live
 #                        one sat outside <repo>'s main checkout (#17), or an
 #                        Orca read failed (#24); or it pruned an unread file
-#                        after 7 days (#18). From its alert file, by kind.
+#                        after 7 days (#18). From its alert file, by kind,
+#                        shown only to <repo>'s own coordinator (L119).
 #   outbox:<repo>:unknown-shape:<sha1 of the name, 12 hex>  a file under the
 #                        outbox that the writer could not have made: a name
 #                        outside its pattern, a symlink or non-regular file,
@@ -261,26 +265,56 @@
 # worktree wrote; the main checkout's sees the whole repo's. The ok line
 # counts the files it did not show. Acks are per worktree
 # (<alert dir>/acked/<worktree>/), so one coordinator's ack never hides an
-# alert from another.
-# THE REPO-LESS FILE (punch-list L100). A file whose `repo` is `unknown` (a
-# send from outside any checkout) was shown to every coordinator, and each
-# had to ack it: orca-lab saw three such files asked in several tabs on
-# 2026-11-21/22 (sender report). Now it is shown, unlabeled, to the session
-# it names: its sender or target is this session's address, or its target is
-# `run:<this session's Run>`. One that names another session (a known
-# sender, or a target that is another session's address or `run:`) is not
-# shown for its first hour, so that session answers it; after the hour, or
-# when its time is in the future, it is shown to every coordinator, so a file
-# whose session is gone is never lost. One that names no session is shown to
-# every coordinator, labeled `no repo recorded; …`. An ack of a repo-less
-# file is also written under <alert dir>/acked/_shared/, and that marker
-# hides it in every coordinator: one ack, never one per tab. Every ack also
-# writes this worktree's own marker, so an ack always holds where it was
-# given, even for a file the reader cannot parse (PR #153 review). The ack
-# reads the file's last `repo=` line, and the reader splits lines on `\n`
-# only, as the ack's `sed` does, so a reason that quotes `repo=unknown`
-# changes nothing. A worktree named `_shared` or `bot@…` acks as `unknown`,
-# never into the shared or a bot's directory.
+# alert from another. Two kinds are routed by their target instead (L119,
+# below): a resolver alert about `coord:<X>` and a repo-less file.
+# THE OUTBOX ALERT (punch-list L119). A message for repo X (a file under
+# <outbox>/<slug X>/, or an `outbox_*` alert file whose target is
+# `coord:<slug X>`) is shown only to X's coordinator: its main checkout, or
+# its bot (BOT MODE), whatever the sender's repo. Up to 1.63.7 the sender's
+# repo saw it, so a repo-less sender's file reached every coordinator: on
+# 2026-12-01 farmtender-laravel's coord@main asked the operator about an
+# artist360 outbox file from a bot chat (orca-lab-bot handoff
+# msg_3f11fb1e29b4, sender report). Only refused files are counted: the
+# pending ones are the drain's (orca-outbox.sh shows them every turn, and the
+# inbound note counts them), so counting them here asked twice. A file under
+# _invalid/ names no repo, so it stays with its sender's repo as before, or,
+# repo-less, with its sender session alone; so does an alert file whose
+# target is `coord:_invalid` (a prune of such a file), by the alert-file
+# rules.
+# THE REPO-LESS FILE (punch-list L100, then L119). A file whose `repo` is
+# `unknown` (a send from outside any checkout and any `<repo>-bot` home,
+# orca-send.sh THE SENDER'S REPO) is shown only to the sessions it names:
+# its sender or target is this session's address, its target is
+# `run:<this session's Run>`, or its target is this repo's coordinator
+# address (`coord:<slug>` or `bot:<repo>-bot`) and this is the repo's main
+# checkout or bot. Never to every coordinator: from 1.63.0 to 1.63.7 one that
+# named another session was shown to every coordinator after its first hour,
+# and one that named none at once, labeled, and farmtender-laravel's
+# coord@main asked about 13 such alerts of other repos (L119). One that
+# names no session (sender `unknown`, target a `msg_` id, `dispatch:` or
+# `invalid`) is not shown here at all: the fleet bot is its place, and fleet
+# runs no health check (L119 residual, memory/tasks.d/
+# 2026-12-02-fix-optimization-repoless-alert-routing.md). Measured on this
+# machine, 2026-12-02, read only (`grep -l '^repo=unknown$' *.alert | wc -l`
+# in the alert directory): 15 of 235 alert files were repo-less, and 1 of
+# them named no session under this rule.
+# THE SHARED ACK (L100, L119). An ack of a repo-less file that names this
+# session is also written under <alert dir>/acked/_shared/, and that marker
+# hides it in the other session the file names (its sender and its target):
+# one ack, never one per tab. A session the file does not name writes no
+# shared marker, so its ack never clears the alert anywhere else; the reader
+# honours _shared/ only for a repo-less file, and only a session the file
+# names is shown it. The ack form names no Run, so a session named only as
+# `run:` acks for itself alone. The 15 _shared/ markers written under L100
+# are kept (`ls acked/_shared | wc -l`, 2026-12-02: 15, all of live files):
+# each was written after the operator was asked, so dropping them would ask
+# again. Every ack also writes this worktree's own marker, so an ack always
+# holds where it was given, even for a file the reader cannot parse (PR #153
+# review). The ack reads the file's last `repo=`, `sender=` and `target=`
+# lines, and the reader splits lines on `\n` only, as the ack's `sed` does,
+# so a reason that quotes `repo=unknown` changes nothing. A worktree named
+# `_shared` or `bot@…` acks as `unknown`, never into the shared or a bot's
+# directory.
 # BOT MODE (punch-list L103 C4). orca-lab measured from an Orca bot on Orca
 # 1.4.280, 2026-11-27 (sender report, not re-run here; evanemerson/orca-lab
 # docs/research/2026-11-23-bot-coordinator-pilot.md M6): its cwd is
@@ -526,23 +560,44 @@ elif [ $# -ge 2 ]; then
   for cepa_h_d in "$cepa_h_dir" "$cepa_h_dir/acked" "$cepa_h_acked"; do
     cepa_h_owndir "$cepa_h_d" || { echo "ORCA ack failed: the ack directory is a symlink or not this user's"; exit 1; }
   done
+  # L119: true when a file's sender ($1) or target ($2) names this session,
+  # as the reader's names_me() reads it, less `run:` (the ack form names no
+  # Run): this session's address, or this repo's coordinator address
+  # (`coord:<slug>`, `bot:<repo>-bot`) from its main checkout or bot.
+  # The slug is autonomy §5's slug(x), as orca-send.sh cepa_send_slug and the
+  # reader's oslug() compute it. A bot's name is `<repo>-bot` from the raw
+  # repo name, never slugged, so `bot:` uses the raw name on both sides.
+  cepa_h_slug=
+  if [ "$cepa_h_norepo" = 0 ] && [ "$cepa_h_repo" != unknown ]; then
+    cepa_h_slug=$(LC_ALL=C; printf '%s' "$cepa_h_repo" | tr -c 'A-Za-z0-9_-' '-' | tr -s '-')
+    cepa_h_slug=${cepa_h_slug#-} cepa_h_slug=${cepa_h_slug%-}
+  fi
+  cepa_h_named() {
+    [ -n "$cepa_h_me" ] && { [ "$1" = "$cepa_h_me" ] || [ "$2" = "$cepa_h_me" ]; } && return 0
+    [ "$cepa_h_main" = 1 ] && [ -n "$cepa_h_slug" ] \
+      && { [ "$2" = "coord:$cepa_h_slug" ] || [ "$2" = "bot:$cepa_h_repo-bot" ]; }
+  }
   cepa_h_bad=0
   for k in "$@"; do
     cepa_h_af=
     [[ $k == send-failed:* ]] && cepa_h_af=${k#send-failed:}
     [[ $k =~ ^outbox:[^:]+:(ambiguous|mismatch|unreadable|pruned):(.+)$ ]] && cepa_h_af=${BASH_REMATCH[2]}
-    # L100: an alert file with no known repo is acked once for every
-    # coordinator (its marker goes under acked/_shared/).
-    # The marker always goes under this worktree's directory, so the ack
-    # holds here whatever the file says. One that reads repo-less (its last
-    # repo= line, as the reader keeps it) also goes under _shared/, where
-    # every coordinator reads it (PR #153 review: a reader and an ack that
-    # disagree must never leave an ack that does not hold).
-    cepa_h_frepo=
-    [ -z "$cepa_h_af" ] || [ ! -f "$cepa_h_dir/$cepa_h_af" ] \
-      || cepa_h_frepo=$(sed -n 's/^repo=//p' "$cepa_h_dir/$cepa_h_af" 2>/dev/null | tail -n 1)
+    # THE SHARED ACK (header, L100, L119). The marker always goes under this
+    # worktree's directory, so the ack holds here whatever the file says. One
+    # that reads repo-less (its last repo= line, as the reader keeps it) AND
+    # names this session (its last sender= or target= line; cepa_h_named)
+    # also goes under _shared/, where the other session it names reads it
+    # (PR #153 review: a reader and an ack that disagree must never leave an
+    # ack that does not hold). A session the file does not name never
+    # writes there, so its ack cannot clear the alert anywhere else.
+    cepa_h_frepo= cepa_h_fs= cepa_h_ft=
+    if [ -n "$cepa_h_af" ] && [ -f "$cepa_h_dir/$cepa_h_af" ]; then
+      cepa_h_frepo=$(sed -n 's/^repo=//p' "$cepa_h_dir/$cepa_h_af" 2>/dev/null | tail -n 1)
+      cepa_h_fs=$(sed -n 's/^sender=//p' "$cepa_h_dir/$cepa_h_af" 2>/dev/null | tail -n 1)
+      cepa_h_ft=$(sed -n 's/^target=//p' "$cepa_h_dir/$cepa_h_af" 2>/dev/null | tail -n 1)
+    fi
     cepa_h_share=1
-    [ "$cepa_h_frepo" != unknown ] \
+    [ "$cepa_h_frepo" != unknown ] || ! cepa_h_named "$cepa_h_fs" "$cepa_h_ft" \
       || { mkdir -p "$cepa_h_shared" 2>/dev/null && cepa_h_owndir "$cepa_h_shared" && [ ! -L "$cepa_h_shared/$k" ] \
              && : >"$cepa_h_shared/$k" 2>/dev/null; } || cepa_h_share=0
     if [ -n "$cepa_h_af" ] && [ ! -f "$cepa_h_dir/$cepa_h_af" ]; then
@@ -906,7 +961,8 @@ def own_dir(p, what):
 acked_ok = own_dir(os.path.dirname(acked_dir), "ack-dir") and own_dir(acked_dir, "ack-dir")
 shared_ok = acked_ok and own_dir(shared_dir, "ack-dir")
 acked = set(listdir(acked_dir, "ack-dir")) if acked_ok else set()
-# L100: one ack of a repo-less alert file counts in every coordinator.
+# L100, L119: one ack of a repo-less alert file counts in the other sessions
+# it names (header, THE SHARED ACK); the reader honours it only for those.
 shared = set(listdir(shared_dir, "ack-dir")) if shared_ok else set()
 
 # DEAD ACKS (header): the heartbeat (else dispatch) time of each live dispatch.
@@ -1012,7 +1068,19 @@ FIELD = {"kind": r"send_(refused|failed|unproven)|nudge_skipped|outbox_(ambiguou
          "target": r"(msg_[0-9a-f]{6,32}|%s)|invalid" % ADDR[1:-1],
          "type": r"[a-z_]{1,20}", "reason": r"[ -~]{0,300}"}
 other = norepo_hidden = 0
-REPOLESS = " (no repo recorded; shown to every coordinator, and one ack clears it in all of them, L100)"
+# L119 (header, WHOSE ALERTS): this repo's coord: address, as orca-send.sh
+# slugs a `coord:<repo>` target (autonomy §5).
+def oslug(x):
+    return re.sub(r"-+", "-", re.sub(r"[^A-Za-z0-9_-]", "-", x)).strip("-")
+me_slug = oslug(repo) if repo != "unknown" else ""
+
+def names_me(sender, target):
+    # L119: the file names this session: its address as the sender or the
+    # target, `run:<this Run>`, or this repo's coordinator address
+    # (`coord:<repo>`, `bot:<repo>-bot`) when this is its main checkout or bot.
+    if me and me in (sender, target) or run and target == "run:" + run:
+        return True
+    return main and not norepo and bool(me_slug) and target in ("coord:" + me_slug, "bot:%s-bot" % repo)
 anames = listdir(adir, "alert-dir") if own_dir(adir, "alert-dir") else None
 adir_ok = anames is not None and not any(k.startswith("orca-unreadable:alert-dir:") for k, _ in alerts)
 for n in anames or []:
@@ -1035,19 +1103,23 @@ for n in anames or []:
         if key not in acked:
             alert(key, "an alert file in an unknown shape: %s" % n)
         continue
-    label = ""
-    if f["repo"] == "unknown":
-        # L100 (header, WHOSE ALERTS): shown to the session it names; one that
-        # names another session waits an hour for it; any other is shown to
-        # every coordinator, labeled, and one ack (under acked/_shared/)
-        # clears it in all of them.
-        names_me = bool(me) and me in (f["sender"], f["target"]) or bool(run) and f["target"] == "run:" + run
-        names_other = f["sender"] != "unknown" or re.match(r"(run:|term_|orca_session_id:|bot:)", f["target"]) is not None
-        if not names_me and names_other and 0 <= now - int(f["time"]) < 3600:
+    if f["kind"].startswith("outbox_") and f["target"].startswith("coord:") and f["target"] != "coord:_invalid":
+        # L119 (header, WHOSE ALERTS): a resolver alert about coord:<X> is
+        # X's coordinator's, whatever its sender's repo. No repo is named
+        # _invalid, so an alert about an invalid address (a prune of an
+        # _invalid file) keeps the sender rules below, as its file did.
+        if norepo:
+            norepo_hidden += 1
+            continue
+        if not (main and me_slug and f["target"] == "coord:" + me_slug):
             other += 1
             continue
-        if not names_me:
-            label = REPOLESS
+    elif f["repo"] == "unknown":
+        # L119 (header, THE REPO-LESS FILE): only a session it names sees it,
+        # never every coordinator. One that names none is not shown here.
+        if not names_me(f["sender"], f["target"]):
+            other += 1
+            continue
     elif norepo:
         # No checkout and no repo named (BOT MODE): never every repo's files.
         norepo_hidden += 1
@@ -1072,8 +1144,8 @@ for n in anames or []:
                 "mismatch": "kept a %s to %s pending, not sent (%s)",
                 "unreadable": "kept a %s to %s pending: orca-unreadable (%s)",
                 "pruned": "found a %s file for %s too old (%s)"}[cls]
-        alert(key, "%s: orca-send.sh %s, at %s, from %s%s" % (
-            f["worktree"], what % (f["type"], f["target"], oreason), hhmm(int(f["time"])), f["sender"], label))
+        alert(key, "%s: orca-send.sh %s, at %s, from %s" % (
+            f["worktree"], what % (f["type"], f["target"], oreason), hhmm(int(f["time"])), f["sender"]))
         continue
     if key in acked or f["repo"] == "unknown" and key in shared:
         continue
@@ -1082,8 +1154,8 @@ for n in anames or []:
             "send_unproven": "was not proven stored",
             "nudge_skipped": "was stored, but not nudged"}[f["kind"]]
     why = f["reason"] if any(r.fullmatch(f["reason"]) for r in REASONS) else "an unrecognised reason"
-    alert(key, "%s: a %s send to %s %s (%s), at %s, from %s%s" % (
-        f["worktree"], f["type"], f["target"], what, why, hhmm(int(f["time"])), f["sender"], label))
+    alert(key, "%s: a %s send to %s %s (%s), at %s, from %s" % (
+        f["worktree"], f["type"], f["target"], what, why, hhmm(int(f["time"])), f["sender"]))
 if other:
     notes.append("%d alert file%s for other worktrees, repos or sessions not shown" % (other, "" if other == 1 else "s"))
 
@@ -1098,9 +1170,6 @@ OHEAD = [("time", r"\d{1,12}"), ("repo", r"[A-Za-z0-9._@-]{1,100}"), ("worktree"
          ("sender", r"term_[0-9a-f-]{36}|orca_session_id:[0-9a-f-]{36}|unknown"),
          ("target", r"coord:[A-Za-z0-9_-]{1,100}|invalid"),
          ("type", r"[a-z_]{1,20}"), ("session", r"([A-Za-z0-9._@][A-Za-z0-9._@-]{0,99})?")]
-
-def oslug(x):
-    return re.sub(r"-+", "-", re.sub(r"[^A-Za-z0-9_-]", "-", x)).strip("-")
 
 def ofile(path, sub, status):
     # The parsed header, or None for a file the writer could not have made.
@@ -1133,7 +1202,6 @@ def unknown(where, name):
     return k, "a file in the outbox that orca-send.sh did not write (%s/%s); it is never shown or counted" % (
         where, plain)
 
-me_slug = oslug(repo) if repo != "unknown" else ""
 inbound = 0
 # Only an outbox that does not exist is empty: a symlink, a file or a
 # directory that cannot be read is unreadable, never `ok` (review).
@@ -1182,24 +1250,44 @@ for sub in osubs:
                 inbound += 1
             if status == "delivered":
                 continue
-            if norepo and h["repo"] != "unknown":
-                norepo_hidden += 1   # BOT MODE: never every repo's outbox
+            if sub != "_invalid":
+                # L119 (header, THE OUTBOX ALERT): a message for coord:<X> is
+                # X's coordinator's, whatever its sender's repo, and only a
+                # refused one is counted: the drain shows the pending ones.
+                if status != "refused":
+                    continue
+                if norepo:
+                    norepo_hidden += 1   # BOT MODE: never every repo's outbox
+                    continue
+                if not (main and sub == me_slug):
+                    continue
+            elif h["repo"] == "unknown":
+                # No receiver and no repo: only the session that sent it.
+                if not (me and h["sender"] == me):
+                    continue
+            elif norepo:
+                norepo_hidden += 1
                 continue
-            ours = repo == "unknown" or h["repo"] in (repo, "unknown")
-            if ours and not main and repo != "unknown":
-                ours = h["worktree"] == wt
-            if not ours:
-                continue
+            else:
+                ours = repo == "unknown" or h["repo"] == repo
+                if ours and not main and repo != "unknown":
+                    ours = h["worktree"] == wt
+                if not ours:
+                    continue
             mine_n += 1
             pend += status == "pending"
             refd += status == "refused"
             newest = max(newest, n)
     if mine_n:
         k = "outbox:%s:%s" % (sub, newest)
-        if k not in acked:
-            alert(k, "%d message%s to %s not delivered (%d pending, %d refused); newest %s" % (
-                mine_n, "" if mine_n == 1 else "s", "coord:" + sub if sub != "_invalid" else "an invalid coord: address",
-                pend, refd, newest))
+        if k in acked:
+            pass
+        elif sub == "_invalid":
+            alert(k, "%d message%s to an invalid coord: address not delivered (%d pending, %d refused); newest %s" % (
+                mine_n, "" if mine_n == 1 else "s", pend, refd, newest))
+        else:
+            alert(k, "%d message%s to coord:%s refused, never delivered; newest %s" % (
+                mine_n, "" if mine_n == 1 else "s", sub, newest))
 if norepo_hidden:
     unreadable("repo", "this session is in no git checkout and names no repo (a repo: argument, or a bot home "
                        "named <repo>-bot), so %d alert or outbox file%s of named repos were not read (BOT MODE)"

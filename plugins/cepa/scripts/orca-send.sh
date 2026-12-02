@@ -675,6 +675,51 @@ cepa_send_ending() {
     echo "$p ${s:-the target session}"
   fi
 }
+# THE SENDER'S REPO (punch-list L119). Sets the caller's `repo` and `wt`
+# (the alert file's and the outbox header's repo= and worktree=). orca-health.sh
+# routes a file by them, and one with `repo=unknown` reaches only the
+# session it names, so each source below is one more send that is routed.
+#   1. The working directory's git checkout: its repo and worktree, as before.
+#   2. Else this session's own Orca workspace: ORCA_WORKTREE_ID is
+#      `<repo id>::<absolute worktree path>` (measured in a worker terminal,
+#      Orca 1.4.282, 2026-12-02, read only: `env`), so a worker whose shell
+#      left its checkout (a scratch directory) still records its own lane.
+#      Only an absolute path that is a directory is read, with `git -C`.
+#   3. Else a bot home: the real path of the working directory is exactly
+#      $HOME/.orca/bots/<repo>-bot (orca-health.sh's and orca-outbox.sh's
+#      BOT MODE rule), and the worktree is `bot@<repo>`, the name of that
+#      bot's ack directory. Measured 2026-12-02, read only, from
+#      /proc/<pid>/environ and cwd of the live bot chats: a bot chat's cwd is
+#      ~/.orca/bots/<name>, with no ORCA_WORKTREE_ID, ORCA_WORKSPACE_ID or
+#      ORCA_TERMINAL_HANDLE, and ORCA_STRUCTURED_SESSION=1. Orca 1.4.282.
+#   Any other session (the fleet bot, whose home is not `-bot`; a chat
+#   scratch directory; a shell outside Orca) stays `unknown`: it has no repo.
+cepa_send_origin() {
+  local c top ws bots here bn
+  c=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || c=
+  top=$(git rev-parse --show-toplevel 2>/dev/null) || top=
+  if [[ $c != /*/.git ]]; then
+    ws=${ORCA_WORKTREE_ID-}
+    ws=${ws#*::}
+    if [[ ${ORCA_WORKTREE_ID-} == *::/* ]] && [ -d "$ws" ]; then
+      c=$(git -C "$ws" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || c=
+      top=$(git -C "$ws" rev-parse --show-toplevel 2>/dev/null) || top=
+    fi
+  fi
+  case "$c" in
+    /*/.git) repo=${c%/.git} repo=${repo##*/} wt=${top##*/} ;;
+    *)
+      repo=unknown wt=unknown
+      bots=$(cd "$HOME/.orca/bots" 2>/dev/null && pwd -P) || bots=
+      here=$(pwd -P 2>/dev/null) || here=
+      bn=${here##*/}
+      if [ -n "$bots" ] && [ "$here" = "$bots/$bn" ] && [[ $bn =~ ^[A-Za-z0-9_][A-Za-z0-9._-]{0,104}-bot$ ]]; then
+        repo=${bn%-bot} wt=bot@${bn%-bot}
+      fi ;;
+  esac
+  [[ $repo =~ ^[A-Za-z0-9._@-]{1,100}$ ]] || repo=unknown
+  [[ $wt =~ ^[A-Za-z0-9._@-]{1,100}$ ]] || wt=unknown
+}
 # THE ALERT (punch-list L34). Exit 4 and exit 5 print only into the sending
 # session's own output, so a session that then ends its turn tells no one.
 # Each of them also writes one alert file, which orca-health.sh (beside this
@@ -693,12 +738,7 @@ cepa_send_alert() {
   mkdir -p "$dir" 2>/dev/null || { echo "Orca alert not recorded: the alert directory could not be made"; return 0; }
   t=$(date +%s 2>/dev/null) || t=
   [[ $t =~ ^[0-9]{1,12}$ ]] || t=0
-  repo=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || repo=
-  case "$repo" in /*/.git) repo=${repo%/.git} repo=${repo##*/} ;; *) repo=unknown ;; esac
-  [[ $repo =~ ^[A-Za-z0-9._@-]{1,100}$ ]] || repo=unknown
-  wt=$(git rev-parse --show-toplevel 2>/dev/null) || wt=
-  wt=${wt##*/}
-  [[ $wt =~ ^[A-Za-z0-9._@-]{1,100}$ ]] || wt=unknown
+  cepa_send_origin
   # A prune alert speaks for the file's own sender (cepa_send_alert_for).
   [ -z "${cepa_send_arepo-}" ] || repo=$cepa_send_arepo
   [ -z "${cepa_send_awt-}" ] || wt=$cepa_send_awt
@@ -784,12 +824,7 @@ cepa_send_obox_write() {
   [[ $t =~ ^[0-9]{1,12}$ ]] || t=0
   stamp=$(date -u +%Y%m%dT%H%M%SZ 2>/dev/null) || stamp=
   [[ $stamp =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || cepa_send_obox_refuse "the outbox file could not be written"
-  repo=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || repo=
-  case "$repo" in /*/.git) repo=${repo%/.git} repo=${repo##*/} ;; *) repo=unknown ;; esac
-  [[ $repo =~ ^[A-Za-z0-9._@-]{1,100}$ ]] || repo=unknown
-  wt=$(git rev-parse --show-toplevel 2>/dev/null) || wt=
-  wt=${wt##*/}
-  [[ $wt =~ ^[A-Za-z0-9._@-]{1,100}$ ]] || wt=unknown
+  cepa_send_origin
   me=${cepa_send_me:-}
   [[ $me =~ ^(term_[0-9a-f-]{36}|orca_session_id:[0-9a-f-]{36})$ ]] || me=unknown
   typ=$cepa_send_type
@@ -830,10 +865,13 @@ cepa_send_obox_prune() {
       r=$(sed -n '3s/^repo=//p' "$f" 2>/dev/null) w=$(sed -n '4s/^worktree=//p' "$f" 2>/dev/null)
       # L87: a file whose count alert the operator already acked goes with no
       # second alert. orca-health.sh keys that alert `outbox:<sub>:<name>` and
-      # writes its ack under acked/<worktree>/ of the checkout that saw it:
-      # the file's own sender lane (worktree=), or its repo's main checkout
-      # (repo=). Only a plain name is joined into the path.
-      if cepa_send_obox_acked "$sub" "${f##*/}" "$r" "$w"; then
+      # writes its ack under acked/<worktree>/ of the checkout that saw it.
+      # Since L119 that is <sub>'s own coordinator, and the alert counts
+      # refused files only (orca-health.sh, THE OUTBOX ALERT); before it, the
+      # file's own sender lane (worktree=) or its repo's main checkout
+      # (repo=), whose markers still count. Only a plain name is joined into
+      # the path.
+      if cepa_send_obox_acked "$sub" "${f##*/}" "$r" "$w" "$st"; then
         rm -f -- "$f" 2>/dev/null || echo "Orca outbox: could not prune $st/${f##*/}"
         continue
       fi
@@ -854,11 +892,18 @@ cepa_send_obox_prune() {
 # with their UTC stamp). $3 and $4 come from the file's header, so each must
 # be a plain name before it is joined into a path. A main checkout's ack
 # also covers a lane's file: that coordinator saw the same message.
+# L119: when $5 is `refused`, acked/<$1>/ and acked/bot@<$1>/ count too: the
+# receiving repo's main checkout (its directory name is <$1> when the repo's
+# name is its own slug) or its bot. A pending file never counts there: the
+# count alert does not cover it (the drain shows it), so a marker there was
+# never an answer to it. A repo whose name is not its own slug (`foo.bar`)
+# acks under a name this does not find: a second alert, never a loss.
 cepa_send_obox_acked() {
-  local dir w m
+  local dir w m x=
   dir=${CEPA_ORCA_ALERT_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/cepa/orca-alerts}
   [[ $dir == /* ]] || return 1
-  for w in "$3" "$4"; do
+  [ "${5-}" != refused ] || x=bot@$1
+  for w in "$3" "$4" ${x:+"$1"} ${x:+"$x"}; do
     [[ $w =~ ^[A-Za-z0-9._@-]{1,100}$ && $w != . && $w != .. ]] || continue
     for m in "$dir/acked/$w/outbox:$1:"*.md; do
       [ -f "$m" ] || continue

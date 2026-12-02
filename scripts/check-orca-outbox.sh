@@ -52,12 +52,17 @@
 #             a Run Orca did not route as a bot send, it stays pending.
 #   PRUNE   — files older than 7 days go in every status; a pending or
 #             refused one leaves an outbox_pruned alert, a delivered one none,
-#             and one already acked (L87) none. L69: a `.new.*` file over
+#             and one already acked (L87) none; L119: the receiver's own ack
+#             holds a refused file, never a pending one. L69: a `.new.*` file over
 #             an hour old goes (#19); the 7-day cut holds to the hour.
-#   HEALTH  — the sender's count alert (key = newest file, #25), its ack,
-#             a new file re-alerting, worktree scope, the resolver alert
+#   HEALTH  — the receiver's count alert of refused files (key = newest
+#             file, #25), its ack, a new file re-alerting, the resolver alert
 #             kinds, unknown-shape files shown only to the receiving main
 #             checkout, the inbound note, and no body text in any output.
+#             L119: a message or resolver alert for coord:<X> is shown only
+#             to X's main checkout (never the sender's repo or lane, never
+#             X's linked worktree), a pending file raises no count alert,
+#             and a repo-less file to an invalid address only to its sender.
 #   DRAIN   — show: oldest first, claims, a nonce per body, control
 #             characters replaced, unknown-shape skipped unread, the #10
 #             delivered-to-a-gone-handle rule, refused never shown; ack
@@ -618,42 +623,92 @@ check("PRUNE an acked file goes with no alert",
       not [f for f in fl if "Aack000" in f]
       and reasons == sorted("an outbox file was pruned unread after 7 days: dpc-pro/" + n for n in (a_n, a_d, a_s)),
       "files=%s reasons=%s" % (fl, reasons))
+# L119: the receiver's own ack (acked/<repo>/ or acked/bot@<repo>/) holds a
+# refused file, never a pending one (the count alert never covered it).
+reset()
+x_r, x_b, x_p = stamp(12) + "-Axak0001.md", stamp(12) + "-Axak0002.md", stamp(12) + "-Axak0003.md"
+plant("dpc-pro/refused/" + x_r)
+plant("dpc-pro/refused/" + x_b)
+plant("dpc-pro/" + x_p)
+for w, n in (("dpc-pro", x_r), ("bot@dpc-pro", x_b), ("dpc-pro", stamp(11) + "-Axak0009.md")):
+    os.makedirs(os.path.join(ALERTS, "acked", w), exist_ok=True)
+    open(os.path.join(ALERTS, "acked", w, "outbox:dpc-pro:" + n), "w").close()
+rc, out = send({"target": "coord:dpc-pro"}, st=state(runs=[]))
+fl = files()
+reasons = sorted(a.get("reason") for a in alerts() if a.get("kind") == "outbox_pruned")
+check("PRUNE the receiver's ack holds a refused file, never a pending one",
+      not [f for f in fl if "Axak000" in f]
+      and reasons == ["an outbox file was pruned unread after 7 days: dpc-pro/" + x_p], "files=%s reasons=%s" % (fl, reasons))
 
 # ---------------------------------------------------------------- HEALTH
-def health(args, cwd, st=None):
+def health(args, cwd, st=None, extra=None):
     p = subprocess.run(["bash", HEALTH, "orca-ide"] + args, capture_output=True, text=True, cwd=cwd,
-                       env=env(st or state()), timeout=120)
+                       env=env(st or state(), extra), timeout=120)
     return p.returncode, p.stdout.splitlines()
 
 reset()
 n1, n2, n3 = stamp(1) + "-Aaaa0001.md", stamp(0.5) + "-Aaaa0002.md", stamp(0.2) + "-Aaaa0003.md"
 plant("dpc-pro/" + n1)
-plant("dpc-pro/" + n2)
+plant("dpc-pro/refused/" + n2)
 plant("dpc-pro/refused/" + n3)
 plant("dpc-pro/delivered/" + stamp(0.1) + "-Aaaa0004.to-%s.md" % HR)
 plant("helm/" + stamp(0.1) + "-Abbb0001.md", header={"repo": "otherrepo", "worktree": "otherrepo"})
-rc, out = health([], SMAIN)
+# L119 THE OUTBOX ALERT: a message for coord:dpc-pro is dpc-pro's
+# coordinator's alone, whatever its sender's repo, and only refused files
+# are counted (the drain shows the pending ones).
+rc, out = health([], RMAIN)
 key = "outbox:dpc-pro:" + n3
-want = "ORCA alert: %s — 3 messages to coord:dpc-pro not delivered (2 pending, 1 refused); newest %s" % (key, n3)
-check("HEALTH the sender sees one count alert keyed by the newest file",
+want = "ORCA alert: %s — 2 messages to coord:dpc-pro refused, never delivered; newest %s" % (key, n3)
+check("HEALTH the receiver sees one count alert of refused files keyed by the newest",
       rc == 1 and want in out and not [l for l in out if "helm" in l], "out=%s" % out)
 check("HEALTH never prints a body", not [l for l in out if "SENTINEL-BODY-TEXT" in l or "Subject" in l], "out=%s" % out)
-rc2, out2 = health(["ack", key], SMAIN)
 rc, out = health([], SMAIN)
+check("HEALTH the sender's repo is not shown another repo's outbox",
+      rc == 0 and not [l for l in out if "outbox:" in l], "out=%s" % out)
+rc2, out2 = health(["ack", key], RMAIN)
+rc, out = health([], RMAIN)
 check("HEALTH an acked count alert holds", rc2 == 0 and rc == 0 and out[-1].startswith("ORCA health: ok"), "out=%s" % (out2 + out))
 n4 = stamp(0.05) + "-Aaaa0005.md"
-plant("dpc-pro/" + n4)
-rc, out = health([], SMAIN)
+plant("dpc-pro/refused/" + n4)
+rc, out = health([], RMAIN)
 check("HEALTH a new file alerts again under a new key",
-      rc == 1 and any(l.startswith("ORCA alert: outbox:dpc-pro:%s — 4 messages" % n4) for l in out), "out=%s" % out)
-rc, out = health([], SLANE)
-check("HEALTH a linked worktree sees only its own files", rc == 0 and not [l for l in out if "outbox:" in l], "out=%s" % out)
+      rc == 1 and any(l.startswith("ORCA alert: outbox:dpc-pro:%s — 3 messages" % n4) for l in out), "out=%s" % out)
+rc, out = health([], RLANE)
+check("HEALTH the receiver's linked worktree sees no count alert",
+      rc == 0 and not [l for l in out if "outbox:" in l], "out=%s" % out)
 reset()
-plant("dpc-pro/" + n1, header={"worktree": "sendrepo-lane"})
+plant("dpc-pro/" + n1)
+rc, out = health([], RMAIN)
+check("HEALTH a pending file raises no count alert, only the inbound note",
+      rc == 0 and not [l for l in out if l.startswith("ORCA alert:")]
+      and any("1 outbox message for coord:dpc-pro wait" in l for l in out), "out=%s" % out)
+reset()
+plant("dpc-pro/refused/" + n1, header={"worktree": "sendrepo-lane"})
 rc, out = health([], SLANE)
-check("HEALTH a linked worktree sees the files it wrote",
-      rc == 1 and any(l.startswith("ORCA alert: outbox:dpc-pro:%s — 1 message to coord:dpc-pro" % n1) for l in out),
-      "out=%s" % out)
+check("HEALTH a sender's lane is not shown the file it wrote",
+      rc == 0 and not [l for l in out if "outbox:" in l], "out=%s" % out)
+reset()
+plant("dpc-pro/refused/" + n1, header={"repo": "unknown", "worktree": "unknown"})
+rc, out = health([], RMAIN)
+rcs, outs = health([], SMAIN)
+check("HEALTH a repo-less refused file is shown only to its repo's coordinator",
+      rc == 1 and any(l.startswith("ORCA alert: outbox:dpc-pro:%s — 1 message" % n1) for l in out)
+      and rcs == 0 and not [l for l in outs if "outbox:" in l], "out=%s outs=%s" % (out, outs))
+reset()
+plant("_invalid/" + n2)
+rcl, outl = health([], SLANE)
+rcm, outm = health([], SMAIN)
+check("HEALTH a linked worktree is not shown another lane's file to an invalid address",
+      rcl == 0 and not [l for l in outl if "outbox:" in l]
+      and rcm == 1 and any(l.startswith("ORCA alert: outbox:_invalid:" + n2) for l in outm), "out=%s %s" % (outl, outm))
+reset()
+plant("_invalid/" + n1, header={"repo": "unknown", "worktree": "unknown", "target": "invalid"})
+rc, out = health([], SMAIN)
+rcm, outm = health([], SMAIN, extra={"ORCA_TERMINAL_HANDLE": HR})
+rc, out = health([], SMAIN)
+check("HEALTH a repo-less file to an invalid address is shown only to the session that sent it",
+      rc == 1 and any(l.startswith("ORCA alert: outbox:_invalid:%s — 1 message to an invalid" % n1) for l in out)
+      and rcm == 0 and not [l for l in outm if "outbox:" in l], "out=%s outm=%s" % (out, outm))
 reset()
 os.makedirs(ALERTS)
 for i, (kind, reason) in enumerate((
@@ -663,12 +718,15 @@ for i, (kind, reason) in enumerate((
     open(os.path.join(ALERTS, "1793600000-K%d.alert" % i), "w").write(
         "cepa-orca-alert 1\ntime=1793600000\nkind=%s\nrepo=sendrepo\nworktree=sendrepo\nsender=%s\n"
         "target=coord:dpc-pro\ntype=status\nreason=%s\n" % (kind, ME, reason))
-rc, out = health([], SMAIN)
+rc, out = health([], RMAIN)
 got = sorted(l.split(" — ")[0] for l in out if l.startswith("ORCA alert:"))
-check("HEALTH resolver alert files become outbox class keys",
+check("HEALTH resolver alert files become outbox class keys in the receiving main checkout",
       got == ["ORCA alert: outbox:dpc-pro:%s:1793600000-K%d.alert" % (c, i) for i, c in
               enumerate(("ambiguous", "mismatch", "unreadable"))]
       and not [l for l in out if "an unrecognised reason" in l], "out=%s" % out)
+rc, out = health([], SMAIN)
+check("HEALTH resolver alert files are not shown to the sender's repo (L119)",
+      rc == 0 and not [l for l in out if l.startswith("ORCA alert:")], "out=%s" % out)
 # L69 #17, #18: the two reasons 1.63.3 adds are shown, never replaced.
 reset()
 os.makedirs(ALERTS)
@@ -678,7 +736,7 @@ for i, (kind, tgt, reason) in enumerate((
     open(os.path.join(ALERTS, "1793600000-L%d.alert" % i), "w").write(
         "cepa-orca-alert 1\ntime=1793600000\nkind=%s\nrepo=sendrepo\nworktree=sendrepo\nsender=%s\n"
         "target=%s\ntype=status\nreason=%s\n" % (kind, ME, tgt, reason))
-rc, out = health([], SMAIN)
+out = health([], RMAIN)[1] + health([], SMAIN)[1]
 check("HEALTH the L69 reasons are shown, not replaced",
       len([l for l in out if l.startswith("ORCA alert:")]) == 2 and not [l for l in out if "an unrecognised reason" in l]
       and any("the resolver passed its 90-second deadline" in l for l in out)
@@ -967,8 +1025,8 @@ rc, out = health([], BHOME)
 check("BOT health reads a quoted chat sender as an unknown shape",
       rc == 1 and len([l for l in out if ":unknown-shape:" in l]) == 1, "rc=%s out=%s" % (rc, out))
 reset()
-plant("dpc-pro/" + b1, header={"repo": "otherrepo", "worktree": "otherrepo"})
-plant("helm/" + stamp(0.5) + "-Abot0005.md", header={"repo": "otherrepo", "worktree": "otherrepo"})
+plant("dpc-pro/refused/" + b1, header={"repo": "otherrepo", "worktree": "otherrepo"})
+plant("helm/refused/" + stamp(0.5) + "-Abot0005.md", header={"repo": "otherrepo", "worktree": "otherrepo"})
 rc, out = health([], os.path.join(T, "chat"))
 check("BOT health with no repo reads no named repo's outbox",
       rc == 1 and any(l.startswith("ORCA alert: orca-unreadable:repo:") and "2 alert or outbox files of named repos" in l

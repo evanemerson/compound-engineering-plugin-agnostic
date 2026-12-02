@@ -226,6 +226,13 @@
 #              line asks the operator to tell the target. STORE also pins the
 #              `to_handle` fallback: a stored message with none is the
 #              target's.
+#   ALERT    — punch-list L34: exit 4 and 5 each write one alert file of
+#              checked fields; other exits write none. L119 (THE SENDER'S
+#              REPO): outside a checkout the repo and worktree come from
+#              ORCA_WORKTREE_ID's absolute path, else a `<repo>-bot` home
+#              (`bot@<repo>`); a checkout outranks the workspace, and a
+#              relative, id-less or gone workspace path and the fleet home
+#              name no repo.
 #   HEALTH   — (unbound, punch-list L45, L46) the Run is the one named as
 #              argument 2 and read with run-show; with none named, this
 #              pane's run-current Run is checked only when this terminal
@@ -244,11 +251,17 @@
 #              or `unbound` (named Run). Outside a checkout the repo is a
 #              `repo:` argument or a `$HOME/.orca/bots/<repo>-bot` home, else
 #              no named repo's file is shown (`orca-unreadable:repo`); a bad,
-#              empty or mismatched `repo:` is refused. L100: a repo-less file
-#              is shown to the session it names, waits an hour when it names
-#              another, is labeled when it names none, and one ack under
-#              acked/_shared/ clears it everywhere; a reason quoting
-#              `repo=unknown` and a second repo line do not move the ack.
+#              empty or mismatched `repo:` is refused. L100, L119: a repo-less
+#              file is shown only to the sessions it names (its sender or
+#              target address, `run:<Run>`, or this repo's `coord:` or
+#              `bot:` address in its main checkout or bot), never to every
+#              coordinator, and one that names none to no one; its ack goes
+#              under acked/_shared/ only from a session it names, so an
+#              unnamed session's ack never clears it elsewhere, and a legacy
+#              shared marker still holds. A resolver (`outbox_*`) alert about
+#              `coord:<X>` is shown only to X's main checkout or bot. A
+#              reason quoting `repo=unknown` and a second repo line do not
+#              move the ack.
 #   REBIND   — orca-rebind.sh (§12b rule 2, punch-list L45, L46), from
 #              argument 5, in the health legs. With no `run:` field the
 #              script only reports (no Run, or one
@@ -565,6 +578,9 @@ def run(args, show_json=None, ps_json=None, show_rc=0, ps_rc=0,
     # is empty).
     env.pop("ORCA_STRUCTURED_SESSION", None)
     env.pop("ORCA_AGENT_SESSION_ID", None)
+    # Nor its Orca workspace (L119: orca-send.sh reads the repo from it
+    # outside a checkout).
+    env.pop("ORCA_WORKTREE_ID", None)
     env.update(env_extra or {})
     # orca-send.sh writes an alert file on exit 4 and 5 (L34): never into the
     # real alert directory. A case that brings its own directory keeps it.
@@ -2424,6 +2440,7 @@ if LEGS in ("all", "send"):
         if me is not None:
             env["ORCA_TERMINAL_HANDLE"] = me
         args = kw.pop("argv", None) or ["orca-ide", kw.pop("target", H), kw.pop("typ", "question"), kw.pop("mode", "nudge")]
+        where = kw.pop("where", (REPO, WT))
         env.update({"STUB_OSEND": kw.pop("osend_json", osend()), "STUB_OSEND_RC": str(kw.pop("osend_rc", 0)),
                     "STUB_INBOX": kw.pop("inbox_json", inbox())})
         got_rc, out, calls = run([], script=SEND_SCRIPT, stdin=field_lines(args, msg=kw.pop("stdin", STDIN)), env_extra=env, **kw)
@@ -2440,8 +2457,8 @@ if LEGS in ("all", "send"):
             if not m or files != [m.group(1)]:
                 why.append("alert line %r, files %r" % (out[-2:], files))
             else:
-                want = ["cepa-orca-alert 1", "time=1000000", "kind=" + fields[0], "repo=" + REPO,
-                        "worktree=" + WT, "sender=" + fields[1], "target=" + fields[2],
+                want = ["cepa-orca-alert 1", "time=1000000", "kind=" + fields[0], "repo=" + where[0],
+                        "worktree=" + where[1], "sender=" + fields[1], "target=" + fields[2],
                         "type=" + fields[3], "reason=" + fields[4]]
                 got = open(os.path.join(ALERTS, files[0])).read().split("\n")
                 if got != want + [""]:
@@ -2472,6 +2489,34 @@ if LEGS in ("all", "send"):
     alert_case("ALERT a chat id with shell text is unknown", 4,
                ("send_refused", "unknown", H, "question", "the nudge field is not nudge or no-nudge"),
                me=None, mode="yes", env_extra={"ORCA_STRUCTURED_SESSION": "1", "ORCA_AGENT_SESSION_ID": ACHAT[:-4] + "$(x)"})
+    # L119 THE SENDER'S REPO: outside a checkout, this session's own Orca
+    # workspace (ORCA_WORKTREE_ID), else a `<repo>-bot` home, names the repo.
+    SREPO, SLANE = os.path.join(TMP, "srepo"), os.path.join(TMP, "srepo-lane")
+    if not os.path.isdir(SREPO):
+        for a in (["init", "-q", SREPO], ["-C", SREPO, "-c", "user.name=c", "-c", "user.email=c@c", "commit", "-q",
+                  "--allow-empty", "-m", "c"], ["-C", SREPO, "worktree", "add", "-q", "--detach", SLANE]):
+            subprocess.run(["git"] + a, capture_output=True, check=True)
+    SBH = os.path.join(TMP, "sbhome")
+    for b in ("srepo-bot", "fleet"):
+        os.makedirs(os.path.join(SBH, ".orca", "bots", b), exist_ok=True)
+    SOUT = os.path.join(TMP, "sout")
+    os.makedirs(SOUT, exist_ok=True)
+    REFUSED = ("send_refused", H, H, "question", "the nudge field is not nudge or no-nudge")
+    alert_case("ALERT outside a checkout with no workspace the repo is unknown", 4, REFUSED, mode="yes", cwd=SOUT,
+               where=("unknown", "unknown"))
+    alert_case("ALERT outside a checkout the Orca workspace names the repo", 4, REFUSED, mode="yes", cwd=SOUT,
+               where=("srepo", "srepo-lane"), env_extra={"ORCA_WORKTREE_ID": "abc-123::" + SLANE})
+    alert_case("ALERT a checkout outranks the Orca workspace", 4, REFUSED, mode="yes",
+               env_extra={"ORCA_WORKTREE_ID": "abc-123::" + SLANE})
+    for tag, ws in (("a relative workspace path", "abc-123::srepo-lane"), ("a workspace with no id part", SLANE),
+                    ("a workspace path that is gone", "abc-123::" + SLANE + "-gone")):
+        alert_case("ALERT %s names no repo" % tag, 4, REFUSED, mode="yes", cwd=SOUT, where=("unknown", "unknown"),
+                   env_extra={"ORCA_WORKTREE_ID": ws})
+    alert_case("ALERT a <repo>-bot home names the repo", 4, REFUSED, mode="yes",
+               cwd=os.path.join(SBH, ".orca", "bots", "srepo-bot"), where=("srepo", "bot@srepo"),
+               env_extra={"HOME": SBH})
+    alert_case("ALERT the fleet home names no repo", 4, REFUSED, mode="yes",
+               cwd=os.path.join(SBH, ".orca", "bots", "fleet"), where=("unknown", "unknown"), env_extra={"HOME": SBH})
     alert_case("ALERT stored send writes none", 0, None, mode="no-nudge")
     alert_case("ALERT nudge skip writes none", 1, None, ps_json=ps(row("waiting")))
     # L65: a nudge lost to a failed Orca call writes a nudge_skipped file.
@@ -2697,39 +2742,71 @@ if LEGS in ("all", "health"):
         and not os.path.exists(os.path.join(HDIR, "acked", "unknown", "send-failed:" + AF))
     (ok if good else miss)("HEALTH a bot ack marks bot@<repo>" if good else
                            "HEALTH a bot ack marks bot@<repo>: %r" % sorted(os.listdir(os.path.join(HDIR, "acked"))))
-    # L100: a file with no recorded repo is shown only to the session it
-    # names; one naming nobody is shown labeled, and one ack clears it in all.
-    REPOLESS = " (no repo recorded; shown to every coordinator, and one ack clears it in all of them, L100)"
+    # L100, then L119: a file with no recorded repo is shown only to the
+    # sessions it names, never to every coordinator, and its shared ack is
+    # written only by a session it names.
+    HNOTE = HOK + " (1 alert file for other worktrees, repos or sessions not shown)"
     def rl_file(sender="unknown", target="dispatch:ctx_abcdef123456", age=120, reason=None, extra=""):
         return afile(repo="unknown", wt="unknown").replace("sender=" + WORKER, "sender=" + sender) \
             .replace("target=dispatch:ctx_abcdef123456", "target=" + target) \
             .replace("time=%d" % (NOW - 120), "time=%d" % (NOW - age)) + extra
-    def rl_line(sender="unknown", target="dispatch:ctx_abcdef123456", label=REPOLESS, at="13:44"):
+    def rl_line(sender="unknown", target="dispatch:ctx_abcdef123456", at="13:44"):
         return ("ORCA alert: send-failed:%s — unknown: a worker_done send to %s stored nothing "
-                "(Orca did not return \"ok\": true (run_required)), at %s UTC, from %s%s" % (AF, target, at, sender, label))
-    health("HEALTH repo-less file naming no session is shown labeled", 1, [rl_line()] + HSUM1, files={AF: rl_file()})
-    health("HEALTH repo-less file naming no session is shown in a linked worktree too", 1, [rl_line()] + HSUM1,
-           files={AF: rl_file()}, cwd=HWT)
-    health("HEALTH repo-less ack is shared", 0, ["ORCA ack: send-failed:" + AF], files={AF: rl_file()},
-           args=["orca-ide", "ack", "send-failed:" + AF], calls_want=[])
-    good = os.path.exists(os.path.join(HDIR, "acked", "_shared", "send-failed:" + AF)) \
-        and os.path.exists(os.path.join(HDIR, "acked", "wt1", "send-failed:" + AF))
-    (ok if good else miss)("HEALTH repo-less ack marks _shared" if good else
-                           "HEALTH repo-less ack marks _shared: %r" % sorted(os.listdir(os.path.join(HDIR, "acked"))))
-    health("HEALTH one repo-less ack clears it in another coordinator", 0, [HOK], keep=True, cwd=HREPO)
-    health("HEALTH repo-less file naming this terminal is shown unlabeled", 1, [rl_line(sender=H, label="")] + HSUM1,
+                "(Orca did not return \"ok\": true (run_required)), at %s UTC, from %s" % (AF, target, at, sender))
+    # Another session (OTHER) in the main checkout, with no Run of its own,
+    # so the named Run's holder check stays out of these cases.
+    HOK_NR = "ORCA health: ok — no Run named or held here; alert files and own questions checked"
+    AS_OTHER = dict(cwd=HREPO, me=OTHER, args=["orca-ide"], env_extra={"STUB_RUNCUR": HNORUN})
+    def hmark_shared():
+        os.makedirs(os.path.join(HDIR, "acked", "_shared"), exist_ok=True)
+        open(os.path.join(HDIR, "acked", "_shared", "send-failed:" + AF), "w").close()
+    def hmarked(sub):
+        d = os.path.join(HDIR, "acked", sub)
+        return os.path.exists(os.path.join(d, "send-failed:" + AF))
+    health("HEALTH repo-less file naming no session is not shown", 0, [HNOTE], files={AF: rl_file()})
+    health("HEALTH repo-less file naming no session is not shown in the main checkout", 0, [HNOTE],
+           files={AF: rl_file()}, cwd=HREPO)
+    health("HEALTH repo-less file naming this terminal is shown", 1, [rl_line(sender=H)] + HSUM1,
            files={AF: rl_file(sender=H)})
-    health("HEALTH repo-less file naming this Run is shown unlabeled", 1,
-           [rl_line(target="run:" + RUN, label="")] + HSUM1, files={AF: rl_file(target="run:" + RUN)})
-    health("HEALTH repo-less file naming another session waits an hour for it", 0,
-           [HOK + " (1 alert file for other worktrees, repos or sessions not shown)"], files={AF: rl_file(sender=OTHER)})
-    health("HEALTH repo-less file naming another Run waits an hour for it", 0,
-           [HOK + " (1 alert file for other worktrees, repos or sessions not shown)"],
-           files={AF: rl_file(target="run:run_other")})
-    health("HEALTH repo-less file targeting another session waits an hour for it", 0,
-           [HOK + " (1 alert file for other worktrees, repos or sessions not shown)"], files={AF: rl_file(target=OTHER)})
-    health("HEALTH repo-less file naming another session with a future time is shown", 1,
-           [rl_line(sender=OTHER, at="13:56")] + HSUM1, files={AF: rl_file(sender=OTHER, age=-600)})
+    health("HEALTH repo-less file targeting this terminal is shown", 1, [rl_line(target=H)] + HSUM1,
+           files={AF: rl_file(target=H)})
+    health("HEALTH repo-less file naming this Run is shown", 1,
+           [rl_line(target="run:" + RUN)] + HSUM1, files={AF: rl_file(target="run:" + RUN)})
+    health("HEALTH repo-less file naming another session is never shown", 0, [HNOTE],
+           files={AF: rl_file(sender=OTHER, age=86400)})
+    health("HEALTH repo-less file naming another Run is not shown", 0, [HNOTE],
+           files={AF: rl_file(target="run:run_other", age=86400)})
+    health("HEALTH repo-less file targeting another session is not shown", 0, [HNOTE],
+           files={AF: rl_file(target=OTHER, age=86400)})
+    health("HEALTH repo-less file targeting this repo's coord address is shown in its main checkout", 1,
+           [rl_line(target="coord:hrepo")] + HSUM1, files={AF: rl_file(target="coord:hrepo")}, cwd=HREPO)
+    health("HEALTH repo-less file targeting this repo's coord address is not shown in a linked worktree", 0, [HNOTE],
+           files={AF: rl_file(target="coord:hrepo")})
+    health("HEALTH repo-less file targeting this repo's bot is shown to the bot", 1,
+           [rl_line(target="bot:hrepo-bot")] + HSUM1, files={AF: rl_file(target="bot:hrepo-bot")}, cwd=TMP,
+           args=["orca-ide", "repo:hrepo", RUN])
+    health("HEALTH repo-less file targeting another repo's coord address is not shown", 0, [HNOTE],
+           files={AF: rl_file(target="coord:other-repo")}, cwd=HREPO)
+    # THE SHARED ACK: a named session's ack clears the file in the other
+    # session it names; an unnamed session's ack stays its own.
+    health("HEALTH repo-less ack by a named session is shared", 0, ["ORCA ack: send-failed:" + AF],
+           files={AF: rl_file(sender=H, target="coord:hrepo")}, args=["orca-ide", "ack", "send-failed:" + AF],
+           calls_want=[])
+    good = hmarked("_shared") and hmarked("wt1")
+    (ok if good else miss)("HEALTH repo-less ack by a named session marks _shared" if good else
+                           "HEALTH repo-less ack by a named session marks _shared: %r"
+                           % sorted(os.listdir(os.path.join(HDIR, "acked"))))
+    health("HEALTH one repo-less ack clears it in the other session it names", 0, [HOK_NR], keep=True, **AS_OTHER)
+    health("HEALTH repo-less ack by a session it does not name stays local", 0, ["ORCA ack: send-failed:" + AF],
+           files={AF: rl_file(sender=OTHER)}, args=["orca-ide", "ack", "send-failed:" + AF], calls_want=[])
+    good = hmarked("wt1") and not hmarked("_shared")
+    (ok if good else miss)("HEALTH repo-less ack by a session it does not name marks this worktree only" if good else
+                           "HEALTH repo-less ack by a session it does not name marks this worktree only: %r"
+                           % sorted(os.listdir(os.path.join(HDIR, "acked"))))
+    health("HEALTH an unnamed session's ack never clears it for the session it names", 1,
+           [rl_line(sender=OTHER)] + HSUM1, keep=True, **AS_OTHER)
+    health("HEALTH a legacy shared marker still holds for a named session", 0, [HOK],
+           files={AF: rl_file(sender=H)}, prep=hmark_shared)
     # PR #153 review F1: a file the reader cannot parse, but whose last repo=
     # line is unknown, is still silenced by its ack (the marker is also this
     # worktree's).
@@ -2739,23 +2816,48 @@ if LEGS in ("all", "health"):
     health("HEALTH its ack holds", 0, ["ORCA ack: send-failed:" + AF], keep=True,
            args=["orca-ide", "ack", "send-failed:" + AF], calls_want=[])
     health("HEALTH an unknown-shape repo-less file stays acked", 0, [HOK], keep=True)
-    # L100 for the resolver's outbox_* alert files.
+    # L119 THE OUTBOX ALERT: a resolver alert about coord:<X> is X's
+    # coordinator's alone, whatever its sender's repo.
     OF = "999880-OuTbOx12.alert"
-    def rl_ofile(sender="unknown"):
-        return "\n".join(["cepa-orca-alert 1", "time=%d" % (NOW - 120), "kind=outbox_ambiguous", "repo=unknown",
-                          "worktree=unknown", "sender=" + sender, "target=coord:dpc-pro", "type=status",
+    def rl_ofile(sender="unknown", repo="unknown", target="coord:dpc-pro"):
+        return "\n".join(["cepa-orca-alert 1", "time=%d" % (NOW - 120), "kind=outbox_ambiguous", "repo=" + repo,
+                          "worktree=" + repo, "sender=" + sender, "target=" + target, "type=status",
                           "reason=more than one live coord@main claims dpc-pro: %s %s" % (H, OTHER)]) + "\n"
-    OKEY = "outbox:dpc-pro:ambiguous:" + OF
-    def rl_oline(sender="unknown", label=REPOLESS):
-        return ("ORCA alert: %s — unknown: orca-send.sh kept a status to coord:dpc-pro pending, not sent (more than one "
-                "live coord@main claims dpc-pro: %s %s), at 13:44 UTC, from %s%s" % (OKEY, H, OTHER, sender, label))
-    health("HEALTH repo-less outbox alert naming no session is shown labeled", 1, [rl_oline()] + HSUM1,
-           files={OF: rl_ofile()})
-    health("HEALTH repo-less outbox alert naming this terminal is shown unlabeled", 1, [rl_oline(H, "")] + HSUM1,
-           files={OF: rl_ofile(H)})
-    health("HEALTH repo-less outbox alert ack", 0, ["ORCA ack: " + OKEY], files={OF: rl_ofile()},
-           args=["orca-ide", "ack", OKEY], calls_want=[])
-    health("HEALTH one repo-less outbox ack clears it in another coordinator", 0, [HOK], keep=True, cwd=HREPO)
+    def rl_oline(sender="unknown", repo="unknown", target="coord:dpc-pro"):
+        return ("ORCA alert: outbox:%s:ambiguous:%s — %s: orca-send.sh kept a status to %s pending, not sent (more "
+                "than one live coord@main claims dpc-pro: %s %s), at 13:44 UTC, from %s"
+                % (target[len("coord:"):], OF, repo, target, H, OTHER, sender))
+    health("HEALTH a repo-less outbox alert for another repo is not shown", 0, [HNOTE], files={OF: rl_ofile()},
+           cwd=HREPO)
+    health("HEALTH an outbox alert for another repo is not shown to the session that sent it", 0, [HNOTE],
+           files={OF: rl_ofile(H, "hrepo")}, cwd=HREPO)
+    health("HEALTH an outbox alert for this repo is shown to its main checkout", 1,
+           [rl_oline(H, "other-repo", "coord:hrepo")] + HSUM1, files={OF: rl_ofile(H, "other-repo", "coord:hrepo")},
+           cwd=HREPO)
+    health("HEALTH an outbox alert for this repo is shown to its bot", 1,
+           [rl_oline(target="coord:hrepo")] + HSUM1, files={OF: rl_ofile(target="coord:hrepo")}, cwd=TMP,
+           args=["orca-ide", "repo:hrepo", RUN])
+    health("HEALTH an outbox alert for this repo is not shown in a linked worktree", 0, [HNOTE],
+           files={OF: rl_ofile("unknown", "hrepo", "coord:hrepo")})
+    # No repo is named _invalid: an alert about an invalid address keeps the
+    # sender rules, or nobody would ever see it.
+    health("HEALTH an outbox alert for an invalid address is shown to its sender's repo", 1,
+           [rl_oline(H, "hrepo", "coord:_invalid")] + HSUM1, files={OF: rl_ofile(H, "hrepo", "coord:_invalid")},
+           cwd=HREPO)
+    health("HEALTH a repo-less outbox alert for an invalid address is shown to its sender", 1,
+           [rl_oline(H, "unknown", "coord:_invalid")] + HSUM1, files={OF: rl_ofile(H, "unknown", "coord:_invalid")})
+    health("HEALTH repo-less outbox alert ack", 0, ["ORCA ack: outbox:hrepo:ambiguous:" + OF],
+           files={OF: rl_ofile(target="coord:hrepo")}, args=["orca-ide", "ack", "outbox:hrepo:ambiguous:" + OF],
+           calls_want=[], cwd=HREPO)
+    health("HEALTH a repo-less outbox ack holds in its main checkout", 0, [HOK], keep=True, cwd=HREPO)
+    good = os.path.exists(os.path.join(HDIR, "acked", "_shared", "outbox:hrepo:ambiguous:" + OF))
+    (ok if good else miss)("HEALTH a repo-less outbox ack by its repo's coordinator marks _shared" if good else
+                           "HEALTH a repo-less outbox ack by its repo's coordinator marks _shared: %r"
+                           % sorted(os.listdir(os.path.join(HDIR, "acked"))))
+    health("HEALTH one repo-less outbox ack clears it for the repo's bot too", 0, [HOK], keep=True, cwd=TMP,
+           args=["orca-ide", "repo:hrepo", RUN])
+    health("HEALTH no checkout and no repo hides an outbox alert for a named repo", 1, [NOREPO] + HSUM1,
+           files={OF: rl_ofile(target="coord:hrepo")}, cwd=TMP)
     # A worktree named like the shared ack directory acks as unknown.
     SHWT = os.path.join(TMP, "_shared")
     if not os.path.isdir(SHWT):
@@ -2768,14 +2870,14 @@ if LEGS in ("all", "health"):
                            "HEALTH a worktree named _shared marks unknown: %r" % sorted(os.listdir(os.path.join(HDIR, "acked"))))
     health("HEALTH a quoted chat sender in an alert file is an unknown shape", 1, UNK,
            files={AF: afile().replace("sender=" + WORKER, "sender=orca_session_id:%s $(id)" % CHAT_ID)})
-    health("HEALTH repo-less file naming another session is shown after an hour", 1,
-           [rl_line(sender=OTHER, at="12:46")] + HSUM1, files={AF: rl_file(sender=OTHER, age=3600)})
     # Quoted shape: `repo=unknown` inside the reason is not the repo line, so
     # the ack stays this worktree's; two repo lines read as the last one, as
-    # the reader reads them.
+    # the reader reads them. The sender is this session, so only the repo
+    # line keeps these acks local (L119: a session it does not name never
+    # writes _shared, whatever the repo line says).
     QREASON = 'the Orca output has a shape this reader does not know'
     health("HEALTH a quoted repo=unknown in the reason keeps the ack local", 0, ["ORCA ack: send-failed:" + AF],
-           files={AF: afile(reason=QREASON + " repo=unknown")}, args=["orca-ide", "ack", "send-failed:" + AF],
+           files={AF: afile(reason=QREASON + " repo=unknown").replace("sender=" + WORKER, "sender=" + H)}, args=["orca-ide", "ack", "send-failed:" + AF],
            calls_want=[])
     good = os.path.exists(os.path.join(HDIR, "acked", "wt1", "send-failed:" + AF)) \
         and not os.path.isdir(os.path.join(HDIR, "acked", "_shared"))
@@ -2783,7 +2885,7 @@ if LEGS in ("all", "health"):
                            "HEALTH a quoted repo=unknown marks this worktree only: %r"
                            % sorted(os.listdir(os.path.join(HDIR, "acked"))))
     health("HEALTH two repo lines ack as the last one", 0, ["ORCA ack: send-failed:" + AF],
-           files={AF: afile().replace("repo=hrepo\n", "repo=unknown\nrepo=hrepo\n")},
+           files={AF: afile().replace("repo=hrepo\n", "repo=unknown\nrepo=hrepo\n").replace("sender=" + WORKER, "sender=" + H)},
            args=["orca-ide", "ack", "send-failed:" + AF], calls_want=[])
     good = os.path.exists(os.path.join(HDIR, "acked", "wt1", "send-failed:" + AF)) \
         and not os.path.isdir(os.path.join(HDIR, "acked", "_shared"))
@@ -2917,9 +3019,9 @@ if LEGS in ("all", "health"):
            + ["ORCA health: 2 alerts — ask the operator (§12b rule 8)", HSUM1[1]],
            files={AF: afile()}, prep=lambda: hlink(("acked", "wt1"), "send-failed:" + AF))
     health("HEALTH a symlinked shared ack directory is unreadable", 1,
-           ["ORCA alert: orca-unreadable:ack-dir:%d — %s" % (HOUR, DIRBAD % "ack dir"), rl_line()]
+           ["ORCA alert: orca-unreadable:ack-dir:%d — %s" % (HOUR, DIRBAD % "ack dir"), rl_line(sender=H)]
            + ["ORCA health: 2 alerts — ask the operator (§12b rule 8)", HSUM1[1]],
-           files={AF: rl_file()}, prep=lambda: hlink(("acked", "_shared"), "send-failed:" + AF))
+           files={AF: rl_file(sender=H)}, prep=lambda: hlink(("acked", "_shared"), "send-failed:" + AF))
     health("HEALTH ack into a symlinked ack directory fails", 1,
            ["ORCA ack failed: the ack directory is a symlink or not this user's"],
            args=["orca-ide", "ack", "exited:" + D1], prep=lambda: hlink(("acked", "wt1")))
@@ -2930,7 +3032,7 @@ if LEGS in ("all", "health"):
         os.makedirs(os.path.join(HDIR, "acked", sub), exist_ok=True)
         open(os.path.join(helse(), "victim"), "w").write("keep")
         os.symlink(os.path.join(HELSE, "victim"), os.path.join(HDIR, "acked", sub, "send-failed:" + AF))
-    for sub, f, what in (("wt1", afile(), "ack marker"), ("_shared", rl_file(), "shared ack marker")):
+    for sub, f, what in (("wt1", afile(), "ack marker"), ("_shared", rl_file(sender=H), "shared ack marker")):
         health("HEALTH ack through a symlinked %s fails" % what, 1,
                ["ORCA ack failed: send-failed:%s — the %s could not be written" % (AF, what)],
                args=["orca-ide", "ack", "send-failed:" + AF], files={AF: f}, prep=lambda sub=sub: plant_marker(sub))
@@ -2938,7 +3040,7 @@ if LEGS in ("all", "health"):
         (ok if good else miss)("HEALTH ack through a symlinked %s leaves its target" % what)
     health("HEALTH repo-less ack into a symlinked shared directory fails", 1,
            ["ORCA ack failed: send-failed:%s — the shared ack marker could not be written" % AF],
-           args=["orca-ide", "ack", "send-failed:" + AF], files={AF: rl_file()},
+           args=["orca-ide", "ack", "send-failed:" + AF], files={AF: rl_file(sender=H)},
            prep=lambda: hlink(("acked", "_shared")))
     # L53 (214500 #24): THE CLOCK. An Orca time more than 180 seconds after
     # `now` makes every age unknown.

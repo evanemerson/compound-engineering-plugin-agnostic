@@ -86,10 +86,16 @@ what cepa 1.63.0 prints.
    `coord:` send could record its repo from the bot home name, as health
    and the drain now read it. — `orca-send.sh` outbox write, `orca-health.sh`
    section 1b
+   **Closed by L119 (PR #169, 1.63.8):** a bot's send records its repo from
+   its home name, and an outbox file for repo X counts only in X's
+   coordinator.
 9. [P3] A repo-less alert file that names a session no coordinator runs as
    waits one hour unseen before every coordinator sees it (stated in the
    health header). A liveness read of the named session would shorten it.
    — `orca-health.sh` (THE REPO-LESS FILE)
+   **Superseded by L119 (PR #169, 1.63.8):** the one-hour wait is gone; a
+   repo-less file is shown only to the sessions it names. What is left is
+   in memory/tasks.d/2026-12-02-fix-optimization-repoless-alert-routing.md.
 10. [P3] From a chat, a named Run with a null holder raises no `unbound`:
    Orca records no chat as a holder, so another chat's Run reads the same.
    — `orca-health.sh` (STATED LIMITS)
@@ -109,6 +115,10 @@ what cepa 1.63.0 prints.
    Options: wait only for `nudge_skipped`, or drop the wait and keep the
    shared ack. L100's design choice; coord@main decides. (finding 6)
    — `plugins/cepa/scripts/orca-health.sh` section 1
+   **Closed by L119 (PR #169, 1.63.8):** the wait is dropped and the shared
+   ack kept, for named sessions only. The new residual "a named session
+   that has ended is shown nothing" replaces it
+   (memory/tasks.d/2026-12-02-fix-optimization-repoless-alert-routing.md).
 14. [P2] A chat's `ok` (rebind) and own-Run check (health) trust that a
    chat's run-current reports only its own Run; probe 7 measures it.
    (finding 7) — `plugins/cepa/scripts/orca-rebind.sh` THE CHAT
