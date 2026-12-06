@@ -8,11 +8,19 @@ case that does not set it reads "not reachable" and no real docker is reached.
 
 State keys:
   pre         rows for `ps -a --no-trunc --format …` (the read before rm):
-              {"id", "project", "wd"}; a row may be a raw string, printed as is
+              {"id", "project", "wd"}, printed \x1f-separated as the
+              script's format asks; a row may be a raw string, printed as is
   containers  rows for `ps -aq` and `container inspect` (after rm): {"id", "image"}
-  images      {"id", "project"}; `image rm` deletes from this list
+  images      {"id", "project", "tags"}; `image ls` prints one row per tag
+              (`tags`, default 1), as real docker does; `image rm` deletes
+              from this list
   refuse      image ids `image rm` keeps (it then exits 1)
   fail        verbs that exit 1: "pre", "ps", "inspect", "ls", "ls2", "rm"
+  rc          {"pre": n, "rm": n}: that verb exits n instead (a timeout is 124)
+
+A list call without `-a` or `--no-trunc` exits 98 (real docker would hide
+stopped containers or print short ids); any call it does not know exits 97.
+A label filter with no value matches every labeled image, as docker's does.
 """
 import json, os, sys
 
@@ -33,11 +41,17 @@ def save():
     json.dump(st, open(path, "w"))
 
 
+rc = st.get("rc", {})
+if a[:1] == ["ps"] or a[:2] == ["image", "ls"]:
+    if not ({"-a", "-aq"} & set(a)) or "--no-trunc" not in a:
+        sys.exit(98)
 if a[:1] == ["ps"] and "--format" in a:
+    if "pre" in rc:
+        sys.exit(rc["pre"])
     if "pre" in fail:
         sys.exit(1)
     for r in st.get("pre", []):
-        print(r if isinstance(r, str) else "%s\t%s\t%s" % (r["id"], r.get("project", ""), r.get("wd", "")))
+        print(r if isinstance(r, str) else "%s\x1f%s\x1f%s" % (r["id"], r.get("project", ""), r.get("wd", "")))
     sys.exit(0)
 if a[:2] == ["ps", "-aq"]:
     if "ps" in fail:
@@ -61,17 +75,22 @@ if a[:2] == ["image", "ls"]:
     if ("ls" in fail and st["lsn"] == 1) or ("ls2" in fail and st["lsn"] > 1):
         sys.exit(1)
     flt = a[a.index("--filter") + 1]
-    pre = "label=com.docker.compose.project="
-    want = flt[len(pre):] if flt.startswith(pre) else None
-    if want is None:
-        sys.exit(1)
-    for i in st.get("images", []):
-        if i.get("project") == want:
+    key = "label=com.docker.compose.project"
+    if flt == key:
+        hit = [i for i in st.get("images", []) if i.get("project")]
+    elif flt.startswith(key + "="):
+        hit = [i for i in st.get("images", []) if i.get("project") == flt[len(key) + 1:]]
+    else:
+        sys.exit(97)
+    for i in hit:
+        for _ in range(i.get("tags", 1)):
             print(i["id"])
     sys.exit(0)
 if a[:2] == ["image", "rm"]:
     if "--force" in a or "-f" in a:
         sys.exit(9)
+    if "rm" in rc:
+        sys.exit(rc["rm"])
     if "rm" in fail:
         sys.exit(1)
     ids = a[2:]
@@ -80,4 +99,4 @@ if a[:2] == ["image", "rm"]:
     save()
     sys.exit(1 if ref & set(ids) else 0)
 sys.stderr.write("docker stub: unknown call %r\n" % a)
-sys.exit(1)
+sys.exit(97)

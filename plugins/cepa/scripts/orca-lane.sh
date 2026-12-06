@@ -264,7 +264,7 @@
 #     `com.docker.compose.project` label (measured on Docker 29.7.2, Compose
 #     5.5.1, 2026-12-05); a container also carries
 #     `com.docker.compose.project.working_dir`. So step 5c reads every
-#     container (`docker ps -a`, bounded at 5 s), and a project is the lane's
+#     container (`docker ps -a`, bounded at 3 s), and a project is the lane's
 #     only when a container's working dir is the lane's path or under it, and
 #     no container of that project has a working dir outside it. With no such
 #     container (a stack never started, or torn down before), the project is
@@ -277,8 +277,12 @@
 #     it is never listed.
 #   - Docker not installed, not reachable, a read of an unknown shape, a
 #     failed read or a removal that leaves images: one line, exit unchanged.
-#   - Every docker call stops at 596 s from the script's start; a run that
-#     reached it skips the rest and says the images are kept.
+#   - The project name must contain `-wt-`, which lane-stack requires of
+#     every lane project. A name without it (a fixed `name:` in the compose
+#     file) can be the main checkout's too, with its containers down, so its
+#     images are kept (PR #170 review).
+#   - Every docker call stops at 594 s from the script's start; a call with
+#     no time left is not made, and the line says so.
 #   - Stated limit: an image that another build made FROM a lane image
 #     inherits its project label; if no container uses it, it is removed too.
 #
@@ -380,11 +384,11 @@
 #     once can both pass step 1. One coord@main per repo makes it rare; the
 #     basename check in step 3 then stops the second.
 #   - `rm` runs the repo's archive hook with Orca's own bound; the script
-#     bounds the call at 300 s. Worst case about 596 s of bounded calls:
+#     bounds the call at 300 s. Worst case 593 s of bounded calls:
 #     four reads at 2 x 17 s, the fetch 62 s, the trunk read 12 s, the reflog
-#     check 62 s, the docker read (L121) 7 s, rm 302 s, and the two WSL host
+#     check 62 s, the docker read (L121) 5 s, rm 302 s, and the two WSL host
 #     reads (L89) at 7 s each. Step 8's docker calls use only what is left
-#     before 596 s (IMAGES); local git work (measured 2-10 s on the 2026-11-01
+#     before 594 s (IMAGES), which in that worst case is nothing; local git work (measured 2-10 s on the 2026-11-01
 #     lanes) comes on top. The `terminal list` read and the three L89 e host
 #     lane reads are not in that sum: they run only on the way to `kept`, so
 #     `rm` never follows them. Run the block
@@ -565,7 +569,7 @@ cepa_ln_orca() {
 # IMAGES (L121). One docker call, bounded at $2 seconds plus a 2-second kill,
 # and never past the rm budget (cepa_ln_dkend, seconds since the script
 # started). Exit 2 when no budget is left.
-cepa_ln_dkend=596
+cepa_ln_dkend=594
 cepa_ln_dk() {
   local out=$1 bound=$2 left
   shift 2
@@ -581,28 +585,41 @@ cepa_ln_dk() {
 cepa_ln_dk_pre() {
   local cid proj wd p projs= shared= n=0
   command -v docker >/dev/null 2>&1 || { cepa_ln_dkmsg="docker is not installed; image removal skipped"; return 0; }
-  cepa_ln_dk "$cepa_ln_tmp/dkps" 5 ps -a --no-trunc \
-      --format $'{{.ID}}\t{{.Label "com.docker.compose.project"}}\t{{.Label "com.docker.compose.project.working_dir"}}' \
-    || { cepa_ln_dkmsg="docker is not reachable (not running?); image removal skipped"; return 0; }
+  # Fields split on \x1f, not a tab: a tab is IFS white space, so `read`
+  # would merge an empty project field into the next one.
+  cepa_ln_dk "$cepa_ln_tmp/dkps" 3 ps -a --no-trunc \
+      --format $'{{.ID}}\x1f{{.Label "com.docker.compose.project"}}\x1f{{.Label "com.docker.compose.project.working_dir"}}'
+  case $? in
+    0) ;;
+    2) cepa_ln_dkmsg="no time was left in the rm budget for docker's container list; image removal skipped"; return 0 ;;
+    124|137) cepa_ln_dkmsg="docker's container list timed out; image removal skipped"; return 0 ;;
+    *) cepa_ln_dkmsg="docker is not reachable (docker ps failed); image removal skipped"; return 0 ;;
+  esac
   while IFS= read -r cid; do
     [ -n "$cid" ] || continue
-    IFS=$'\t' read -r cid proj wd <<<"$cid"
+    IFS=$'\x1f' read -r cid proj wd <<<"$cid"
     [[ $cid =~ ^[0-9a-f]{64}$ ]] && [[ -z $proj || $proj =~ ^[a-z0-9][a-z0-9_-]*$ ]] \
       || { cepa_ln_dkmsg="docker's container list has a shape this script does not know, so the lane's compose project is unknown; image removal skipped"; return 0; }
     n=$((n + 1))
-    printf '%s\t%s\n' "$proj" "$wd" >>"$cepa_ln_tmp/dkrows"
+    printf '%s\x1f%s\n' "$proj" "$wd" >>"$cepa_ln_tmp/dkrows" \
+      || { cepa_ln_dkmsg="a temp file write failed; image removal skipped"; return 0; }
     [ -n "$proj" ] || continue
     if [ "$wd" = "$r_path" ] || [[ $wd == "$r_path"/* ]]; then
       [[ " $projs " == *" $proj "* ]] || projs+="${projs:+ }$proj"
     fi
   done <"$cepa_ln_tmp/dkps"
   [ -n "$projs" ] || { cepa_ln_dkmsg="no container of this lane carries a compose project label, so its project cannot be derived with certainty; image removal skipped"; return 0; }
-  while IFS=$'\t' read -r proj wd; do
+  while IFS=$'\x1f' read -r proj wd; do
     [[ " $projs " == *" $proj "* ]] || continue
     [ "$wd" = "$r_path" ] || [[ $wd == "$r_path"/* ]] || [[ " $shared " == *" $proj "* ]] || shared+=" $proj"
   done <"$cepa_ln_tmp/dkrows"
   for p in $projs; do
-    if [[ " $shared " == *" $p "* ]]; then
+    if [[ $p != *-wt-* ]]; then
+      # lane-stack: every lane project name contains -wt-. A name without it
+      # can be the main checkout's (a fixed `name:` in the compose file), whose
+      # containers may all be down now, so nothing proves it is not shared.
+      cepa_ln_dkmsg+="${cepa_ln_dkmsg:+; }compose project $p has no -wt- in its name, so it may be shared with another checkout; its images are kept"
+    elif [[ " $shared " == *" $p "* ]]; then
       cepa_ln_dkmsg+="${cepa_ln_dkmsg:+; }compose project $p also has containers outside this lane, so its images are kept"
     else
       cepa_ln_dkp+="${cepa_ln_dkp:+ }$p"
@@ -614,7 +631,7 @@ cepa_ln_dk_pre() {
 # lane's projects that no container (of any project, or none) uses. Never
 # forced. Prints one `ORCA lane: images …` line; never changes the exit code.
 cepa_ln_dk_rm() {
-  local p id ids= used= cand= kept= left= unk= c msg
+  local p id ids= used= cand= kept= left= unk= rmw= c msg
   [ -n "$cepa_ln_dkp" ] || { echo "ORCA lane: images — ${cepa_ln_dkmsg:-no compose project of this lane was found; image removal skipped}"; return 0; }
   for p in $cepa_ln_dkp; do
     cepa_ln_dk "$cepa_ln_tmp/dkimg" 10 image ls -a --no-trunc --filter "label=com.docker.compose.project=$p" --format '{{.ID}}' \
@@ -648,7 +665,11 @@ cepa_ln_dk_rm() {
     # Never --force: docker itself then refuses an image another tag or a
     # child image still needs, and that image is reported as left.
     # shellcheck disable=SC2086
-    cepa_ln_dk "$cepa_ln_tmp/dkrmi" 60 image rm $cand || :
+    cepa_ln_dk "$cepa_ln_tmp/dkrmi" 60 image rm $cand
+    case $? in
+      2) echo "ORCA lane: images — no time was left in the rm budget to remove them; kept:$(cepa_ln_dkshort $cand)"; return 0 ;;
+      124|137) rmw=" (docker image rm timed out)" ;;
+    esac
     for p in $cepa_ln_dkp; do
       cepa_ln_dk "$cepa_ln_tmp/dkimg" 10 image ls -a --no-trunc --filter "label=com.docker.compose.project=$p" --format '{{.ID}}' \
         || { unk=1; break; }
@@ -658,10 +679,10 @@ cepa_ln_dk_rm() {
     done
   fi
   if [ -n "$unk" ]; then
-    msg="asked docker to remove $(wc -w <<<"$cand") image(s) of compose project(s) $cepa_ln_dkp, but the re-list failed, so whether they are gone is unknown (check with docker image ls):$(cepa_ln_dkshort $cand)"
+    msg="asked docker to remove $(wc -w <<<"$cand") image(s) of compose project(s) $cepa_ln_dkp$rmw, but the re-list failed, so whether they are gone is unknown (check with docker image ls):$(cepa_ln_dkshort $cand)"
   else
     msg="removed $(( $(wc -w <<<"$cand") - $(wc -w <<<"$left") )) of $(wc -w <<<"$ids") image(s) of compose project(s) $cepa_ln_dkp"
-    [ -z "$left" ] || msg+="; removal failed, left:$(cepa_ln_dkshort $left) (read docker image ls, then docker image rm by hand)"
+    [ -z "$left" ] || msg+="; removal failed$rmw, left:$(cepa_ln_dkshort $left) (docker refuses an image a tag, a child image or a container still needs; check with docker image rm <id>)"
   fi
   [ -z "$kept" ] || msg+="; kept, in use by a container:$(cepa_ln_dkshort $kept)"
   [ -z "$cepa_ln_dkmsg" ] || msg+="; $cepa_ln_dkmsg"

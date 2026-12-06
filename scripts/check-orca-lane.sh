@@ -91,9 +91,13 @@
 #            image survive; a working dir under the lane counts, a sibling
 #            path does not; a project with a container outside the lane, an
 #            image a container uses, an unknown container row and a failed
-#            container read keep images; a refused removal and a failed
-#            re-list are reported; docker not reachable is one line; no image
-#            call is made when the hook fails or the removal is not proved.
+#            container read keep images, and so does a project with no -wt-
+#            in its name; a multi-tag image (one `image ls` row per tag) is
+#            named once; an empty project field does not shift the row; a
+#            refused or timed-out removal, a failed re-list and a timed-out
+#            container list are reported; docker not reachable is one line;
+#            no image call is made when the hook fails or the removal is not
+#            proved. The stub refuses a list call without -a or --no-trunc.
 #   HOOKS  — L76: Orca's saved hookSettings (stubbed per case) against
 #            orca.yaml. create: unset, shared-only, local-only matching, and
 #            run-both with no local script create; local-only differing or
@@ -1478,7 +1482,7 @@ expect("RM images a refused removal is reported", W.run(F(cli=CLI, action="rm", 
        rc=0, first="ORCA lane: removed im6", has=(IM + "removed 1 of 2 image(s)", "removal failed, left: " + "a" * 12))
 p = W.lane("im7")
 expect("RM images docker not reachable", W.run(F(cli=CLI, action="rm", lane="im7")), rc=0,
-       first="ORCA lane: removed im7", has=(IM + "docker is not reachable (not running?); image removal skipped",))
+       first="ORCA lane: removed im7", has=(IM + "docker is not reachable (docker ps failed); image removal skipped",))
 p = W.lane("im8")
 expect("RM images an unknown container row", W.run(F(cli=CLI, action="rm", lane="im8"),
        env=dk(p, pre_extra=["zz\t%s\t%s" % (P, p)])), rc=0, has=(IM + "docker's container list has a shape",))
@@ -1491,6 +1495,35 @@ expect("RM images a failed container read keeps all",
        W.run(F(cli=CLI, action="rm", lane="im10"), env=dk(p, fail=["inspect"])), rc=0,
        has=(IM + "the containers could not be read",))
 (ok if not drm() else miss)("RM images a failed container read removes nothing: %r" % drm())
+p = W.lane("im13")
+expect("RM images a multi-tag image counts once", W.run(F(cli=CLI, action="rm", lane="im13"),
+       env=dk(p, images=[{"id": IA, "project": P, "tags": 2}, {"id": ID, "project": P}, {"id": IB, "project": Q}, {"id": IC}])),
+       rc=0, has=(IM + "removed 2 of 2 image(s)",))
+(ok if drm() == [[IA, ID]] else miss)("RM images a multi-tag image is named once: %r" % drm())
+p = W.lane("im14")
+expect("RM images a project without -wt- is kept",
+       W.run(F(cli=CLI, action="rm", lane="im14"), env=dk(p, pre=[{"id": C1, "project": "repo", "wd": p}],
+             images=[{"id": IA, "project": "repo"}, {"id": IC}])),
+       rc=0, has=(IM + "compose project repo has no -wt- in its name",))
+(ok if not drm() and len(dimgs()) == 2 else miss)("RM images a project without -wt- removes nothing: %r" % drm())
+p = W.lane("im15")
+expect("RM images an empty project field does not shift the row",
+       W.run(F(cli=CLI, action="rm", lane="im15"), env=dk(p, pre_extra=[C4 + "\x1f\x1f/x/plain"])), rc=0,
+       has=(IM + "removed 2 of 2 image(s)",))
+p = W.lane("im16")
+expect("RM images a timed-out container list is named", W.run(F(cli=CLI, action="rm", lane="im16"),
+       env=dk(p, rc={"pre": 124})), rc=0, has=(IM + "docker's container list timed out",))
+p = W.lane("im17")
+expect("RM images a timed-out removal is named", W.run(F(cli=CLI, action="rm", lane="im17"), env=dk(p, rc={"rm": 124})),
+       rc=0, has=(IM + "removed 0 of 2 image(s)", "removal failed (docker image rm timed out), left: " + "a" * 12))
+p = W.lane("im18")
+expect("RM images none left", W.run(F(cli=CLI, action="rm", lane="im18"),
+       env=dk(p, images=[{"id": IB, "project": Q}, {"id": IC}])), rc=0,
+       has=(IM + "none left for compose project(s) " + P,))
+p = W.lane("im19")
+expect("RM images a failed container list keeps all", W.run(F(cli=CLI, action="rm", lane="im19"), env=dk(p, fail=["ps"])),
+       rc=0, has=(IM + "the container list failed",))
+(ok if not drm() else miss)("RM images a failed container list removes nothing: %r" % drm())
 W.lane("im11")
 got = W.run(F(cli=CLI, action="rm", lane="im11"), mode="rmnoop", env=dk(os.path.join(W.ws, "repo", "im11")))
 expect("RM images not touched when the removal is not proved", got, rc=3, lacks=(IM,))

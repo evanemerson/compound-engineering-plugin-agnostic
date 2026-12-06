@@ -98,8 +98,8 @@ scripts:
   # stack through the gate (the start only), migrates after it, then stops it.
   # See "Setup" in cepa's lane-stack skill.
   setup: env -u COMPOSE_PROJECT_NAME make worktree-init
-  # Removes this lane's own stack, volumes and images
-  # (`docker compose down -v --rmi local`). Refuses in the main checkout.
+  # Removes this lane's own stack, volumes and images (e.g.
+  # `docker compose down -v --rmi local`). Refuses in the main checkout.
   archive: make worktree-clean
 setupAgentStartupPolicy: wait-for-setup
 defaultTabs:
@@ -121,8 +121,9 @@ The contract, item by item:
    images the project built). Why: removed lanes left about 84 GB of orphan
    images (disk audit, 2026-12-05; punch-list L121). `--rmi local` keeps
    pulled images (a service with its own `image:`), so shared base images
-   stay. `orca-lane.sh rm` then removes any image still labeled with the
-   lane's project, as a backstop (its header, IMAGES). A non-Docker repo
+   stay. `orca-lane.sh rm` then removes the images of the lane's proved
+   compose project as a backstop; its header (IMAGES) owns the proof and
+   which images it keeps. A non-Docker repo
    has none.
 3. `setupAgentStartupPolicy: wait-for-setup` whenever `scripts.setup` exists,
    so no worker runs beside an unfinished setup. With no setup it orders
