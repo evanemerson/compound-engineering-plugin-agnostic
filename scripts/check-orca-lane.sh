@@ -98,6 +98,16 @@
 #            container list are reported; docker not reachable is one line;
 #            no image call is made when the hook fails or the removal is not
 #            proved. The stub refuses a list call without -a or --no-trunc.
+#            L122, files the caller does not own (`id` on PATH is a stub that
+#            reports another uid when STUB_ID_UID is set, and only once
+#            STUB_ID_FLAG exists when that is set): rm refuses before
+#            `worktree rm`, names the top-most paths with their owner uid and
+#            the throwaway-container chown with the caller's uid:gid, and
+#            names the operator's host-ownership-fix.sh only when it exists
+#            under $HOME, and never runs it; an `id` that fails refuses as
+#            unknown; a runtime_error rm after which the lane holds such a
+#            file names them (more than 5 end with a count) instead of a
+#            plain failure.
 #   HOOKS  — L76: Orca's saved hookSettings (stubbed per case) against
 #            orca.yaml. create: unset, shared-only, local-only matching, and
 #            run-both with no local script create; local-only differing or
@@ -194,6 +204,14 @@ class World:
         self.dklog = os.path.join(self.d, "docker.log")
         # `sleep` logs and returns; `date +%s` is a clock that moves
         # STUB_DATE_STEP per read, so the poll's 120 s bound runs in no time.
+        # L122: `id` reports STUB_ID_UID/GID when set (and, with STUB_ID_FLAG
+        # set, only once that file exists); otherwise the real id.
+        idt = ('#!/bin/sh\nif [ -n "$STUB_ID_UID" ] && { [ -z "$STUB_ID_FLAG" ] || [ -e "$STUB_ID_FLAG" ]; }; then\n'
+               '  [ "$STUB_ID_UID" != fail ] || exit 1\n'
+               '  case "$1" in -u) echo "$STUB_ID_UID" ;; -g) echo "${STUB_ID_GID:-$STUB_ID_UID}" ;; *) exit 1 ;; esac\n'
+               '  exit 0\nfi\nexec /usr/bin/id "$@"\n')
+        open(os.path.join(self.bin, "id"), "w").write(idt)
+        os.chmod(os.path.join(self.bin, "id"), 0o755)
         for n, t in (("sleep", '#!/bin/sh\n[ -z "$STUB_SLEEP_LOG" ] || echo "$1" >>"$STUB_SLEEP_LOG"\n'),
                      ("date", '#!/bin/sh\n[ -n "$STUB_DATE_STEP" ] || exec /usr/bin/env -i PATH=/usr/bin:/bin date "$@"\n'
                               'n=$(cat "$STUB_CLOCK" 2>/dev/null || echo 0)\necho "$n"\necho $((n + STUB_DATE_STEP)) >"$STUB_CLOCK"\n')):
@@ -253,6 +271,8 @@ class World:
                  STUB_DOCKER_LOG=self.dklog)
         e.pop("ORCA_CLI_COMMAND", None)
         e.pop("STUB_DOCKER", None)
+        for k in ("STUB_ID_UID", "STUB_ID_GID", "STUB_ID_FLAG"):
+            e.pop(k, None)
         open(self.dklog, "w").close()
         e.update(env or {})
         r = subprocess.run(["bash", script or SCRIPT, *args], input=fields, cwd=cwd or self.main, capture_output=True,
@@ -1240,6 +1260,44 @@ os.remove(os.path.join(p, "f.txt"))
 open(os.path.join(p, "new.txt"), "w").write("x")
 expect("RM a mixed change is not called a partial removal", W.run(F(cli=CLI, action="rm", lane="d3")), rc=1,
        first="ORCA lane: kept d3 — it has changes", lacks=("partial removal",), verbs_lack=[["worktree", "rm"]])
+# L122: files the caller does not own. The stub `id` makes every file in
+# the lane foreign, since a test cannot chown to root without sudo.
+OWN = "ORCA lane: kept %s — "
+p = W.lane("own1")
+os.makedirs(os.path.join(p, "node_modules", "logs"))
+open(os.path.join(p, "node_modules", "logs", "x.log"), "w").write("x")
+NOWN = len(os.listdir(p))
+fake_home = os.path.join(W.d, "home-nohelper")
+os.makedirs(fake_home)
+got = W.run(F(cli=CLI, action="rm", lane="own1"), env={"STUB_ID_UID": "4242", "STUB_ID_GID": "4343", "HOME": fake_home})
+expect("RM files not owned are refused before rm", got, rc=1,
+       first=OWN % "own1" + "%d path(s) under it are not owned by you (uid 4242): " % NOWN,
+       has=("node_modules (uid ", ".git (uid ", "f.txt (uid ", "cannot delete them from its trash",
+            "Ending first line: Needed from you: chown them back to 4242:4343 without sudo, from a throwaway container that mounts only this lane: "
+            "docker run --rm -v " + p + ":/w busybox chown -R 4242:4343 /w, then ask again"),
+       lacks=("node_modules/logs", "host-ownership-fix", "deleting ignored"), verbs_lack=[["worktree", "rm"]])
+(ok if os.path.isdir(p) else miss)("RM files not owned keeps the lane")
+helper_home = os.path.join(W.d, "home-helper")
+hp = os.path.join(helper_home, "webapps", "orca-lab", "scripts", "host-ownership-fix.sh")
+os.makedirs(os.path.dirname(hp))
+open(hp, "w").write("#!/bin/sh\necho RAN >>%s\n" % os.path.join(W.d, "helper-ran"))
+expect("RM files not owned name the helper when it exists",
+       W.run(F(cli=CLI, action="rm", lane="own1"), env={"STUB_ID_UID": "4242", "STUB_ID_GID": "4343", "HOME": helper_home}), rc=1,
+       first=OWN % "own1", has=("(or the operator's helper " + hp + ": a dry run by default, --apply acts), then ask again",),
+       verbs_lack=[["worktree", "rm"]])
+(ok if not os.path.exists(os.path.join(W.d, "helper-ran")) else miss)("RM never runs the ownership helper")
+expect("RM an id that fails refuses as unknown",
+       W.run(F(cli=CLI, action="rm", lane="own1"), env={"STUB_ID_UID": "fail"}), rc=1,
+       first=OWN % "own1" + "id -u or id -g failed, so who owns its files is unknown", verbs_lack=[["worktree", "rm"]])
+p = W.lane("own2")
+NOWN = len(os.listdir(p)) + 3
+flag = os.path.join(W.d, "own2-flag")
+got = W.run(F(cli=CLI, action="rm", lane="own2"), mode="rmerror,rmroot",
+            env={"STUB_ID_UID": "4242", "STUB_ID_FLAG": flag, "STUB_ID_FLAG_SET": flag, "STUB_RM_EXTRA": "3", "HOME": fake_home})
+expect("RM a runtime_error after a foreign file appears names it", got, rc=3,
+       first="ORCA lane failed: worktree rm failed (runtime_error); own2 may be kept: %d path(s) under it are not owned by you (uid 4242)" % NOWN,
+       has=(", and %d more." % (NOWN - 5), "extra0 (uid ", "Ending first line: Needed from you: chown them back to 4242:4242 without sudo",), lacks=("partial removal",))
+(ok if any(c[:2] == ["worktree", "rm"] for c in got[2]) else miss)("RM the post-rm ownership scan follows a real rm call")
 HK = "ORCA lane failed: the archive hook failed (exit "
 p = W.lane("h1")
 move_origin()

@@ -98,8 +98,9 @@ scripts:
   # stack through the gate (the start only), migrates after it, then stops it.
   # See "Setup" in cepa's lane-stack skill.
   setup: env -u COMPOSE_PROJECT_NAME make worktree-init
-  # Removes this lane's own stack, volumes and images (e.g.
-  # `docker compose down -v --rmi local`). Refuses in the main checkout.
+  # Removes this lane's own stack, volumes and images (contract item 2:
+  # `docker compose down -v --rmi local --remove-orphans`, then a labeled
+  # `docker image rm`). Refuses in the main checkout.
   archive: make worktree-clean
 setupAgentStartupPolicy: wait-for-setup
 defaultTabs:
@@ -116,15 +117,35 @@ The contract, item by item:
    `worktree-init` (shape below). A non-Docker repo has a `setup` only when a
    fresh lane needs something installed.
 2. `scripts.archive` is present in a Docker repo and tears down only this
-   lane's own project: its containers, its volumes **and its images**
-   (`docker compose down -v --rmi local`, or an equivalent that removes the
-   images the project built). Why: removed lanes left about 84 GB of orphan
-   images (disk audit, 2026-12-05; punch-list L121). `--rmi local` keeps
-   pulled images (a service with its own `image:`), so shared base images
-   stay. `orca-lane.sh rm` then removes the images of the lane's proved
-   compose project as a backstop; its header (IMAGES) owns the proof and
-   which images it keeps. A non-Docker repo
-   has none.
+   lane's own project: its containers, its volumes **and its images**. Why:
+   removed lanes left about 84 GB of orphan images (disk audit, 2026-12-05;
+   punch-list L121). Two steps, with `<project>` the lane's compose project
+   (property 7):
+
+   ```sh
+   docker compose down -v --rmi local --remove-orphans
+   ids=$(docker image ls -q --filter "label=com.docker.compose.project=<project>" | sort -u)
+   [ -z "$ids" ] || docker image rm $ids || echo "kept image(s) still in use: $ids"
+   ```
+
+   - `--remove-orphans` (L122): without it, `--rmi local` keeps the images
+     of every service outside the active model, such as a service behind an
+     inactive profile or one since removed from the compose file, even when
+     the project has no containers (measured on Compose 5.5.1, 2026-12-05,
+     2 of 2 runs each way; farmtender-laravel#273 saw it first).
+   - The labeled `docker image rm` (L122): `--rmi local` never removes an
+     image whose service sets its own `image:` key, even one the project
+     built (a 2.8 GB backend image in artist-360#1369). Every image compose
+     builds carries the `com.docker.compose.project` label, `image:` key or
+     not; a pulled base image (postgres, busybox) carries none, so it stays.
+     Never `--force`: docker then refuses an image a container of another
+     project still uses, and that refusal must not fail the hook (the `||
+     echo`), or Orca removes nothing.
+
+   `orca-lane.sh rm` then removes the labeled images of the lane's proved
+   compose project as a backstop, by the same rule (no `--force`, an image
+   in use kept); its header (IMAGES) owns the proof and which images it
+   keeps. A non-Docker repo has none.
 3. `setupAgentStartupPolicy: wait-for-setup` whenever `scripts.setup` exists,
    so no worker runs beside an unfinished setup. With no setup it orders
    nothing and is left out.
