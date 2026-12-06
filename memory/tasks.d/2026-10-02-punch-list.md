@@ -3627,6 +3627,18 @@ L121. ~~**Removing a lane also removes its Docker images.**~~ (item 314)
     Release note sent to orca-lab-bot. Deferred P3s:
     `memory/tasks.d/2026-12-05-fix-formulation-lane-rm-images.md`.
 
+L122. ~~**Lane teardown leaves images (--remove-orphans, image: key), and root-owned dirs block lane rm.**~~ (item 342)
+    status: completed
+    owner: tools-bot (repo bot)
+    From orca-lab-bot (its item 310): farmtender's teardown test
+    (Halyard-Digital/farmtender-laravel#273) and artist360's
+    (evanemerson/artist-360#1369). Done in PR #172 (`d5af438`), cepa 1.65.0:
+    archive teardown is `docker compose down -v --rmi local --remove-orphans`
+    plus a labeled, never-forced `docker image rm`; `orca-lane.sh rm` refuses a
+    lane whose directories block a delete and names the chown fix. Release
+    note sent to orca-lab-bot. Deferred P3s:
+    `memory/tasks.d/2026-12-05-fix-matrix-lane-teardown-orphans.md`.
+
 L63 OPERATOR LANE NAMES 2026-11-02 (all coord@main sessions restarted on
 1.55.1 by the operator): dpc-pro apgar bath cori levi taussig wright
 (rebuild same names); artist360 cake lucero sonvolt (rebuild) + ozomatli
