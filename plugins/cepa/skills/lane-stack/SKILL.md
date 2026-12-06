@@ -56,7 +56,8 @@ every gated start refuses with `STACK gate: not found`, by design.
 6. **The gate only refuses and lists.** coord@main asks the operator which
    stacks to stop, and stops only those.
 7. **A finished worker or a parked lane stops its stack.** Only
-   `orca-lane.sh rm` (through the repo's `scripts.archive`) deletes volumes.
+   `orca-lane.sh rm` (through the repo's `scripts.archive`) deletes volumes
+   and the lane's images.
 
 ## Which repos need what
 
@@ -97,7 +98,8 @@ scripts:
   # stack through the gate (the start only), migrates after it, then stops it.
   # See "Setup" in cepa's lane-stack skill.
   setup: env -u COMPOSE_PROJECT_NAME make worktree-init
-  # Removes this lane's own stack and volumes. Refuses in the main checkout.
+  # Removes this lane's own stack, volumes and images
+  # (`docker compose down -v --rmi local`). Refuses in the main checkout.
   archive: make worktree-clean
 setupAgentStartupPolicy: wait-for-setup
 defaultTabs:
@@ -114,7 +116,14 @@ The contract, item by item:
    `worktree-init` (shape below). A non-Docker repo has a `setup` only when a
    fresh lane needs something installed.
 2. `scripts.archive` is present in a Docker repo and tears down only this
-   lane's own project. A non-Docker repo has none.
+   lane's own project: its containers, its volumes **and its images**
+   (`docker compose down -v --rmi local`, or an equivalent that removes the
+   images the project built). Why: removed lanes left about 84 GB of orphan
+   images (disk audit, 2026-12-05; punch-list L121). `--rmi local` keeps
+   pulled images (a service with its own `image:`), so shared base images
+   stay. `orca-lane.sh rm` then removes any image still labeled with the
+   lane's project, as a backstop (its header, IMAGES). A non-Docker repo
+   has none.
 3. `setupAgentStartupPolicy: wait-for-setup` whenever `scripts.setup` exists,
    so no worker runs beside an unfinished setup. With no setup it orders
    nothing and is left out.

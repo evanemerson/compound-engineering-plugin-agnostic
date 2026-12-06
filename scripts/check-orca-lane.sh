@@ -84,6 +84,16 @@
 #            orca.yaml comparison; a PR into the default still counts; a
 #            malformed or doubled override is unknown. L77 items 2, 3, 4, 6:
 #            each Ending line, and the remedy each names is run for real.
+#            L121, the lane's own images (scripts/fixtures/orca-lane-docker-
+#            stub.py is `docker` on PATH in every case, so no case reaches a
+#            real daemon): the lane's project's images are removed, never
+#            forced, while another project's image and an unlabeled base
+#            image survive; a working dir under the lane counts, a sibling
+#            path does not; a project with a container outside the lane, an
+#            image a container uses, an unknown container row and a failed
+#            container read keep images; a refused removal and a failed
+#            re-list are reported; docker not reachable is one line; no image
+#            call is made when the hook fails or the removal is not proved.
 #   HOOKS  — L76: Orca's saved hookSettings (stubbed per case) against
 #            orca.yaml. create: unset, shared-only, local-only matching, and
 #            run-both with no local script create; local-only differing or
@@ -115,6 +125,7 @@ import json, os, re, shutil, subprocess, sys, tempfile, textwrap
 SKILL = os.environ["CEPA_LANE_SKILL"]
 STUB = os.path.realpath("scripts/fixtures/orca-lane-stub.py")
 GHSTUB = os.path.realpath("scripts/fixtures/orca-lane-gh-stub.py")
+DKSTUB = os.path.realpath("scripts/fixtures/orca-lane-docker-stub.py")
 # orca-lane.sh finds orca-lane-reflog.sh beside itself: run both from one dir.
 PLUGS = tempfile.mkdtemp(prefix="cepa-lane-plug-")
 SCRIPT = os.path.join(PLUGS, "orca-lane.sh")
@@ -174,6 +185,9 @@ class World:
         os.makedirs(self.bin)
         os.symlink(STUB, os.path.join(self.bin, "orca-ide"))
         os.symlink(GHSTUB, os.path.join(self.bin, "gh"))
+        # L121: `docker` is always the stub, so no case reaches a real daemon.
+        os.symlink(DKSTUB, os.path.join(self.bin, "docker"))
+        self.dklog = os.path.join(self.d, "docker.log")
         # `sleep` logs and returns; `date +%s` is a clock that moves
         # STUB_DATE_STEP per read, so the poll's 120 s bound runs in no time.
         for n, t in (("sleep", '#!/bin/sh\n[ -z "$STUB_SLEEP_LOG" ] || echo "$1" >>"$STUB_SLEEP_LOG"\n'),
@@ -231,8 +245,11 @@ class World:
         self.load(); self.st["lists"] = 0; self.save()
         e = dict(os.environ, PATH=self.bin + ":" + os.environ["PATH"], STUB_STATE=self.state, STUB_LOG=self.log,
                  STUB_MODE=mode, WSL_DISTRO_NAME=DISTRO, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1",
-                 STUB_GH=self.gh, STUB_GH_LOG=self.ghlog, STUB_SLEEP_LOG=self.sleeps, STUB_CLOCK=clock)
+                 STUB_GH=self.gh, STUB_GH_LOG=self.ghlog, STUB_SLEEP_LOG=self.sleeps, STUB_CLOCK=clock,
+                 STUB_DOCKER_LOG=self.dklog)
         e.pop("ORCA_CLI_COMMAND", None)
+        e.pop("STUB_DOCKER", None)
+        open(self.dklog, "w").close()
         e.update(env or {})
         r = subprocess.run(["bash", script or SCRIPT, *args], input=fields, cwd=cwd or self.main, capture_output=True,
                            text=True, env=e, timeout=120)
@@ -1398,6 +1415,90 @@ W.git("-C", pk, "reset", "-q", "--hard", "origin/main")
 hook(hs("local-only", setup="make init"))
 expect("HOOKS a resume onto a shadow fails", W.run(F(cli=CLI, action="create", lane="k9", base="main")), rc=3,
        first="ORCA lane failed: the lane is created and parked at " + pk + ", but Orca's saved hook settings shadow its orca.yaml")
+W.done()
+
+# ---- RM, the lane's own images (L121). `pre` is what docker shows before
+# Orca's rm (the archive hook's `down` then removes the lane's containers);
+# `containers` is what is left after it.
+W = World("img")
+P, Q = "repo-wt-im-abc123", "repo-wt-other-def456"
+IA, ID, IB, IC = ("sha256:" + c * 64 for c in "adbc")
+C1, C2, C3, C4, C5 = (c * 64 for c in "12345")
+
+
+def dk(lane_wd, pre_extra=(), post_extra=(), **kw):
+    st = {"pre": [{"id": C1, "project": P, "wd": lane_wd}, {"id": C2, "project": Q, "wd": "/x/other"},
+                  {"id": C3, "project": "", "wd": ""}] + list(pre_extra),
+          "containers": [{"id": C2, "image": IB}, {"id": C3, "image": IC}] + list(post_extra),
+          "images": [{"id": IA, "project": P}, {"id": ID, "project": P}, {"id": IB, "project": Q}, {"id": IC}]}
+    st.update(kw)
+    f = os.path.join(W.d, "docker.json")
+    json.dump(st, open(f, "w"))
+    return {"STUB_DOCKER": f}
+
+
+def dimgs():
+    return sorted(i["id"] for i in json.load(open(os.path.join(W.d, "docker.json")))["images"])
+
+
+def dcalls():
+    return [json.loads(l) for l in open(W.dklog) if l.strip()]
+
+
+def drm():
+    return [c[2:] for c in dcalls() if c[:2] == ["image", "rm"]]
+
+
+IM = "ORCA lane: images — "
+p = W.lane("im1")
+got = W.run(F(cli=CLI, action="rm", lane="im1"), env=dk(p))
+expect("RM images removes the lane's own", got, rc=0, first="ORCA lane: removed im1",
+       has=(IM + "removed 2 of 2 image(s) of compose project(s) " + P,))
+(ok if dimgs() == sorted([IB, IC]) else miss)("RM images another project's and a base image survive: %r" % dimgs())
+(ok if drm() == [[IA, ID]] else miss)("RM images exact image rm argv, never forced: %r" % drm())
+p = W.lane("im2")
+expect("RM images a working dir under the lane counts", W.run(F(cli=CLI, action="rm", lane="im2"), env=dk(p + "/docker")),
+       rc=0, has=(IM + "removed 2 of 2 image(s)",))
+p = W.lane("im3")
+expect("RM images a sibling path is not the lane", W.run(F(cli=CLI, action="rm", lane="im3"), env=dk(p + "-2")), rc=0,
+       first="ORCA lane: removed im3", has=(IM + "no container of this lane carries a compose project label",))
+(ok if not drm() and len(dimgs()) == 4 else miss)("RM images a sibling path removes nothing: %r" % drm())
+p = W.lane("im4")
+expect("RM images a project with a container outside the lane is kept",
+       W.run(F(cli=CLI, action="rm", lane="im4"), env=dk(p, pre_extra=[{"id": C4, "project": P, "wd": "/x/elsewhere"}])),
+       rc=0, has=(IM + "compose project %s also has containers outside this lane" % P,))
+(ok if not drm() and len(dimgs()) == 4 else miss)("RM images a shared project removes nothing: %r" % drm())
+p = W.lane("im5")
+expect("RM images an image in use is kept",
+       W.run(F(cli=CLI, action="rm", lane="im5"), env=dk(p, post_extra=[{"id": C5, "image": IA}])), rc=0,
+       has=(IM + "removed 1 of 2 image(s)", "kept, in use by a container: " + "a" * 12))
+(ok if IA in dimgs() and ID not in dimgs() else miss)("RM images the image in use survives: %r" % dimgs())
+p = W.lane("im6")
+expect("RM images a refused removal is reported", W.run(F(cli=CLI, action="rm", lane="im6"), env=dk(p, refuse=[IA])),
+       rc=0, first="ORCA lane: removed im6", has=(IM + "removed 1 of 2 image(s)", "removal failed, left: " + "a" * 12))
+p = W.lane("im7")
+expect("RM images docker not reachable", W.run(F(cli=CLI, action="rm", lane="im7")), rc=0,
+       first="ORCA lane: removed im7", has=(IM + "docker is not reachable (not running?); image removal skipped",))
+p = W.lane("im8")
+expect("RM images an unknown container row", W.run(F(cli=CLI, action="rm", lane="im8"),
+       env=dk(p, pre_extra=["zz\t%s\t%s" % (P, p)])), rc=0, has=(IM + "docker's container list has a shape",))
+(ok if not drm() else miss)("RM images an unknown row removes nothing: %r" % drm())
+p = W.lane("im9")
+expect("RM images a failed re-list is unknown", W.run(F(cli=CLI, action="rm", lane="im9"), env=dk(p, fail=["ls2"])),
+       rc=0, has=(IM + "asked docker to remove 2 image(s)", "whether they are gone is unknown"))
+p = W.lane("im10")
+expect("RM images a failed container read keeps all",
+       W.run(F(cli=CLI, action="rm", lane="im10"), env=dk(p, fail=["inspect"])), rc=0,
+       has=(IM + "the containers could not be read",))
+(ok if not drm() else miss)("RM images a failed container read removes nothing: %r" % drm())
+W.lane("im11")
+got = W.run(F(cli=CLI, action="rm", lane="im11"), mode="rmnoop", env=dk(os.path.join(W.ws, "repo", "im11")))
+expect("RM images not touched when the removal is not proved", got, rc=3, lacks=(IM,))
+(ok if not [c for c in dcalls() if c[:1] == ["image"]] else miss)("RM images no image call before the proof: %r" % dcalls())
+p = W.lane("im12")
+got = W.run(F(cli=CLI, action="rm", lane="im12"), mode="hookfail", env=dk(p))
+expect("RM images not touched when the archive hook fails", got, rc=3, lacks=(IM,))
+(ok if not [c for c in dcalls() if c[:1] == ["image"]] else miss)("RM images no image call after a failed hook: %r" % dcalls())
 W.done()
 
 # ---- BLOCK

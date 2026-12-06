@@ -2161,7 +2161,14 @@ limits.
        A failed hook removes nothing; never pass
        `--allow-failed-archive-hook` without the operator's yes, because a
        failed teardown can leave a stack or volumes behind; the waiver is
-       the operator's own `worktree rm`, never the script's. The script
+       the operator's own `worktree rm`, never the script's. A Docker
+       repo's `archive:` removes the lane's own containers, volumes and
+       images (`docker compose down -v --rmi local` or an equivalent,
+       `cepa:lane-stack` contract item 2): removed lanes left about 84 GB of
+       orphan images (disk audit, 2026-12-05). After the removal is proved,
+       the script also removes any image still labeled with the lane's
+       compose project; its header (IMAGES) owns how it proves the project
+       and which images it keeps. The script
        lists the ignored files it deletes (the operator's decision,
        2026-11-01). Its header owns the guards it applies first. Among
        them, the plain HEAD reflog test is §11b's (owned there), and a
