@@ -318,10 +318,12 @@ if verb == ["worktree", "rm"]:
     if "rmtimeout" in MODE or "rminprogress" in MODE:  # Orca keeps deleting after the CLI gives up
         os.remove(os.path.join(w["path"], "f.txt"))
         err("runtime_timeout" if "rmtimeout" in MODE else "worktree_removal_in_progress", "still removing")
-    if "rmroot" in MODE:  # L122: a container wrote a file the caller does not own
-        open(os.environ["STUB_ID_FLAG_SET"], "w").close()
+    if "rmroot" in MODE:  # L122: a container wrote directories the caller cannot empty
         for i in range(int(os.environ.get("STUB_RM_EXTRA", "0"))):
-            open(os.path.join(w["path"], "extra%d" % i), "w").close()
+            d = os.path.join(w["path"], "blk%d" % i)
+            os.makedirs(d)
+            open(os.path.join(d, "f"), "w").close()
+            os.chmod(d, 0o555)
     if "rmerror" in MODE:
         err("runtime_error", "worktree removal failed")
     if "rmnoop" in MODE:

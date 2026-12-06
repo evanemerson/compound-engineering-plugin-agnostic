@@ -98,9 +98,8 @@ scripts:
   # stack through the gate (the start only), migrates after it, then stops it.
   # See "Setup" in cepa's lane-stack skill.
   setup: env -u COMPOSE_PROJECT_NAME make worktree-init
-  # Removes this lane's own stack, volumes and images (contract item 2:
-  # `docker compose down -v --rmi local --remove-orphans`, then a labeled
-  # `docker image rm`). Refuses in the main checkout.
+  # Removes this lane's own stack, volumes and images (contract item 2).
+  # Refuses in the main checkout.
   archive: make worktree-clean
 setupAgentStartupPolicy: wait-for-setup
 defaultTabs:
@@ -123,10 +122,17 @@ The contract, item by item:
    (property 7):
 
    ```sh
+   set -e
    docker compose down -v --rmi local --remove-orphans
-   ids=$(docker image ls -q --filter "label=com.docker.compose.project=<project>" | sort -u)
-   [ -z "$ids" ] || docker image rm $ids || echo "kept image(s) still in use: $ids"
+   ids=$(docker image ls -q --filter "label=com.docker.compose.project=<project>")
+   ids=$(printf '%s\n' $ids | sort -u)
+   [ -z "$ids" ] || docker image rm $ids || echo "docker kept some of these images:" $ids
    ```
+
+   Run it as one script (the repo's teardown script or make target), never
+   as separate Makefile recipe lines: each line is its own shell, and make
+   eats a single `$`. A failed `down` or image list fails the hook; only
+   docker's refusal to remove an image does not.
 
    - `--remove-orphans` (L122): without it, `--rmi local` keeps the images
      of every service outside the active model, such as a service behind an
@@ -139,13 +145,12 @@ The contract, item by item:
      builds carries the `com.docker.compose.project` label, `image:` key or
      not; a pulled base image (postgres, busybox) carries none, so it stays.
      Never `--force`: docker then refuses an image a container of another
-     project still uses, and that refusal must not fail the hook (the `||
-     echo`), or Orca removes nothing.
+     project still uses (and an image ID with two tags), and that refusal
+     must not fail the hook (the `|| echo`), or Orca removes nothing.
 
    `orca-lane.sh rm` then removes the labeled images of the lane's proved
-   compose project as a backstop, by the same rule (no `--force`, an image
-   in use kept); its header (IMAGES) owns the proof and which images it
-   keeps. A non-Docker repo has none.
+   compose project as a backstop, also by label and never forced; its
+   header (IMAGES) owns the proof and which images it keeps. A non-Docker repo has none.
 3. `setupAgentStartupPolicy: wait-for-setup` whenever `scripts.setup` exists,
    so no worker runs beside an unfinished setup. With no setup it orders
    nothing and is left out.

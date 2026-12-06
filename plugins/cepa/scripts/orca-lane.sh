@@ -221,8 +221,9 @@
 #              `scripts.archive` (H1 below); an unknown shape refuses. List the
 #              ignored files and directories it will delete (the operator's #4
 #              decision: list them, then remove).
-#          5c. L122: refuse when a path under the lane is not owned by the
-#              caller (OWNERSHIP below), or the scan for one does not finish.
+#          5c. L122, before the ignored-file list of 5b: refuse when a
+#              directory under the lane blocks a delete by the caller
+#              (OWNERSHIP below), or the scan for one does not finish.
 #          5d. L121: read which compose projects are this lane's, from its
 #              containers' labels, before the archive hook removes them
 #              (IMAGES below). This reads only; it never refuses.
@@ -234,8 +235,8 @@
 #              7's proof, like a kill. After any other failed rm, the tracked
 #              paths now deleted are reported as Orca's partial removal (L77
 #              item 4), their names stripped to plain characters; when the
-#              lane now holds a path the caller does not own, that is named
-#              first (OWNERSHIP below).
+#              lane now holds a directory that blocks a delete, or the re-scan
+#              fails, that is named first (OWNERSHIP below).
 #           7. Removed only when absent from Orca's list (a complete read)
 #              AND from `git worktree list`. The branch the lane held is
 #              reported deleted or kept; Orca decides that (U1 below).
@@ -261,9 +262,7 @@
 # IMAGES — punch-list L121. The 2026-12-05 disk audit found about 84 GB of
 # images left by removed lanes: an archive hook that runs `compose down -v`
 # without `--rmi local` keeps them. The lane-stack contract (item 2) asks
-# every Docker repo's `scripts.archive` for `down -v --rmi local
-# --remove-orphans` and then the same labeled, never-forced `docker image
-# rm` that step 8 runs (L122); `rm` is the backstop.
+# every Docker repo's `scripts.archive` to remove them; `rm` is the backstop.
 #   - The project is read, never derived from a rule: compose builds a
 #     repo's own lane name (`<repo>-wt-<dir>-<hash>`, lane-stack property 7),
 #     and the hash is each repo's. An image carries only the
@@ -293,22 +292,30 @@
 #     inherits its project label; if no container uses it, it is removed too.
 #
 # OWNERSHIP — punch-list L122. A container that bind-mounts the lane can
-# write root-owned files in it (farmtender, 2026-12-05: `storage/`). Orca's
-# rm moves the lane to its trash and cannot delete them there, so it stops
-# with `runtime_error` after the archive hook has already run.
-#   - Step 5c runs `find <lane> -xdev -mindepth 1 ! -uid <id -u>`, bounded
-#     at 30 s, top-most paths only, and refuses (exit 1) when it lists any:
-#     at most 5 paths, with their owner uid, then a count. A scan that does
-#     not finish or fails refuses too.
-#   - It never chowns. The fix it names is a chown back to the caller,
-#     without sudo, from a throwaway container that mounts only the lane
-#     (`docker run --rm -v <lane>:/w busybox chown -R <uid>:<gid> /w`).
-#     When `$HOME/webapps/orca-lab/scripts/host-ownership-fix.sh` exists on
-#     this host, it is named as the operator's other way (a dry run by
-#     default, `--apply` acts). cepa never runs it and does not need it.
+# write root-owned files in it (farmtender-laravel#273 follow-up, 2026-12-05:
+# `storage/`; Orca's rm stopped with `runtime_error` until they were chowned
+# back — reported by that repo's session, not re-measured here).
+#   - Step 5c, before the ignored files are listed, runs `find <lane> -xdev
+#     -mindepth 1 -type d` for a directory that is not readable, not
+#     searchable, or not writable and not empty, bounded at 30 s, NUL-
+#     separated, top-most only. Deleting an entry needs write access to its
+#     parent, so a root-owned file in a directory the caller owns is not
+#     listed. It refuses (exit 1) when it lists any: the total, the first 5
+#     in byte order with their owner uid, then `and N more` when there are
+#     more. A scan that does not finish or fails refuses too.
+#   - It never chowns. The fix it names: stop the lane's stack, then a chown
+#     and `chmod u+rwX` back to the caller, without sudo, from a throwaway
+#     container that mounts only the lane. When
+#     `$HOME/webapps/orca-lab/scripts/host-ownership-fix.sh` exists on this
+#     host, it is named as the operator's other way (a dry run by default,
+#     `--apply` acts). cepa never runs it and does not need it.
 #   - A failed rm (step 6, any code that is not a no-result code or a hook
-#     failure) scans again: a stack can write such a file until the archive
-#     hook stops it. Paths named there come before the partial-removal text.
+#     failure) scans again while the lane's directory is still there: a
+#     stack can write such a file until the archive hook stops it. Its
+#     paths, or its own failure, come before the partial-removal text.
+#   - Stated limits: `-xdev` does not enter a mount inside the lane. When
+#     Orca has already moved the lane to its trash, the re-scan cannot run,
+#     and the plain failure follows.
 #
 # U1 — measured on Orca 1.4.245 (WSL), 2026-11-01, in this repo, on probe
 # lanes `lane-probe` / `lane-probe2` (all removed; commands in the L55 PR):
@@ -590,27 +597,36 @@ cepa_ln_orca() {
   return 1
 }
 
-# OWNERSHIP (L122). Lists the paths under the lane that the caller does not
-# own, top-most only (a foreign directory is not entered). Sets cepa_ln_own
-# (the reason) and cepa_ln_ownfix (the fix). Returns 0 when there are none,
-# 1 when there are, 2 when the scan did not finish or failed.
+# OWNERSHIP (L122). Lists the directories under the lane that block a
+# recursive delete for the caller, top-most only (one is not entered): not
+# readable, not searchable, or not writable and not empty. Removing an entry
+# needs write access to its PARENT, so a root-owned file in a directory the
+# caller owns is not listed (PR #172 review). Sets cepa_ln_own (the reason)
+# and cepa_ln_ownfix (the fix). Returns 0 when there are none, 1 when there
+# are, 2 when the scan did not finish or failed.
 cepa_ln_own_scan() {
-  local lane=$1 uid gid out rc=0 n list helper
+  local lane=$1 uid gid out rc=0 n list helper ql
   cepa_ln_own= cepa_ln_ownfix=
   uid=$(id -u 2>/dev/null) && gid=$(id -g 2>/dev/null) && [[ $uid =~ ^[0-9]+$ && $gid =~ ^[0-9]+$ ]] \
-    || { cepa_ln_own="id -u or id -g failed, so who owns its files is unknown"; return 2; }
-  out=$(timeout -k 2 30 find "$lane" -xdev -mindepth 1 ! -uid "$uid" -printf '%U\t%P\n' -prune </dev/null 2>/dev/null) || rc=$?
+    || { cepa_ln_own="id -u or id -g failed, so which files it can delete is unknown"; return 2; }
+  # NUL-separated, so a newline in a name cannot split a record (it reads as ?).
+  out=$(timeout -k 2 30 find "$lane" -xdev -mindepth 1 -type d \
+          \( ! -readable -o ! -executable -o \( ! -writable ! -empty \) \) \
+          -printf '%U\t%P\0' -prune </dev/null 2>"$cepa_ln_tmp/finderr" | tr '\n\0' '?\n'
+        exit "${PIPESTATUS[0]}") || rc=$?
   case "$rc" in
     0) ;;
-    124|137) cepa_ln_own="the scan for files it does not own did not finish in 30 s"; return 2 ;;
-    *) [ -n "$out" ] || { cepa_ln_own="the scan for files it does not own failed (find exit $rc)"; return 2; } ;;
+    124|137) cepa_ln_own="the scan for files it cannot delete did not finish in 30 s"; return 2 ;;
+    *) cepa_ln_own="the scan for files it cannot delete failed (find exit $rc: $(head -n 1 "$cepa_ln_tmp/finderr" 2>/dev/null | tr -cd 'A-Za-z0-9._/ ():-' | cut -c1-200))"
+       return 2 ;;
   esac
   [ -n "$out" ] || return 0
-  n=$(grep -c . <<<"$out")
-  list=$(LC_ALL=C sort -t "$(printf '\t')" -k2 <<<"$out" | head -n 5 | awk -F '\t' '{printf "%s%s (uid %s)", (NR > 1 ? ", " : ""), $2, $1}' | tr -cd 'A-Za-z0-9._/ (),:-' | cut -c1-400)
+  n=$(grep -c '' <<<"$out")
+  list=$(LC_ALL=C sort -t "$(printf '\t')" -k2 <<<"$out" | awk -F '\t' 'NR <= 5 {printf "%s%s (uid %s)", (NR > 1 ? ", " : ""), $2, $1}' | tr -cd 'A-Za-z0-9._/ (),:-' | cut -c1-400)
   [ "$n" -le 5 ] || list+=", and $((n - 5)) more"
-  cepa_ln_own="$n path(s) under it are not owned by you (uid $uid): $list. A container most likely wrote them as root, and Orca cannot delete them from its trash, so its rm stops with runtime_error"
-  cepa_ln_ownfix="chown them back to $uid:$gid without sudo, from a throwaway container that mounts only this lane: docker run --rm -v $lane:/w busybox chown -R $uid:$gid /w"
+  cepa_ln_own="$n director(ies) under it block a delete by you (uid $uid; not writable with contents, or not readable): $list. A container most likely wrote them as root, and Orca's rm then stops with runtime_error"
+  printf -v ql '%q' "$lane"
+  cepa_ln_ownfix="stop the lane's stack first (a running container can write more), then give the files back to $uid:$gid without sudo, from a throwaway container that mounts only this lane: docker run --rm -v $ql:/w busybox sh -c 'chown -hR $uid:$gid /w && chmod -R u+rwX /w'"
   helper="$HOME/webapps/orca-lab/scripts/host-ownership-fix.sh"
   [ ! -f "$helper" ] || cepa_ln_ownfix+=" (or the operator's helper $helper: a dry run by default, --apply acts)"
   cepa_ln_ownfix+=", then ask again"
@@ -1678,14 +1694,14 @@ cepa_ln_hook=$(cepa_ln_py hook "$cepa_ln_tmp/repos.json" "$cepa_ln_main" "$cepa_
 [ "$cepa_ln_hook" = ok ] \
   || kept "kept $cepa_ln_lane — Orca's saved hook settings shadow orca.yaml: ${cepa_ln_hook#shadow: }" \
           "in Orca, open Settings > Repositories > this repo > Worktree Hooks > Advanced, set Command source to \"orca.yaml only\", then empty the local archive box, then ask again"
-# L122: a file the caller does not own (a container wrote it as root) stops
-# Orca's rm with runtime_error after the archive hook ran (OWNERSHIP, header).
+# L122: a directory the caller cannot empty (a container wrote it as root)
+# stops Orca's rm with runtime_error after the archive hook ran (OWNERSHIP).
 cepa_ln_orc=0
 cepa_ln_own_scan "$r_path" || cepa_ln_orc=$?
 case "$cepa_ln_orc" in
   0) ;;
   1) kept "kept $cepa_ln_lane — $cepa_ln_own" "$cepa_ln_ownfix" ;;
-  *) kept "kept $cepa_ln_lane — $cepa_ln_own" "check who owns the files under $r_path (find $r_path ! -uid \$(id -u)), then ask again" ;;
+  *) kept "kept $cepa_ln_lane — $cepa_ln_own" "check for directories under $r_path you cannot write or read (find $r_path -type d ! -writable), then ask again" ;;
 esac
 cepa_ln_br=$(git -C "$r_path" symbolic-ref -q --short HEAD 2>/dev/null) || cepa_ln_br=
 cepa_ln_igs=$(git -C "$r_path" status --porcelain --ignored 2>/dev/null) \
@@ -1725,8 +1741,11 @@ case "$cepa_ln_res" in
     if [ -d "$r_path" ]; then
       cepa_ln_orc=0
       cepa_ln_own_scan "$r_path" || cepa_ln_orc=$?
-      [ "$cepa_ln_orc" != 1 ] \
-        || failed "worktree rm failed (${cepa_ln_res%% *}); $cepa_ln_lane may be kept: $cepa_ln_own" "$cepa_ln_ownfix"
+      case "$cepa_ln_orc" in
+        1) failed "worktree rm failed (${cepa_ln_res%% *}); $cepa_ln_lane may be kept: $cepa_ln_own" "$cepa_ln_ownfix" ;;
+        2) failed "worktree rm failed (${cepa_ln_res%% *}); $cepa_ln_lane may be kept, and the re-scan for files it cannot delete failed: $cepa_ln_own" \
+                  "check for directories under $r_path you cannot write or read (find $r_path -type d ! -writable), then check lane $cepa_ln_lane in Orca" ;;
+      esac
     fi
     [ -n "$cepa_ln_gone" ] || failed "worktree rm failed (${cepa_ln_res%% *}); $cepa_ln_lane may be kept" "check lane $cepa_ln_lane in Orca"
     failed "worktree rm failed (${cepa_ln_res%% *}), and Orca's partial removal deleted $(grep -c . <<<"$cepa_ln_gone") tracked path(s) in $cepa_ln_lane ($(head -n 5 <<<"$cepa_ln_gone" | tr -cd 'A-Za-z0-9._/\n-' | tr '\n' ' ' | cut -c1-300)); the lane was clean before rm, so these are not operator changes" \
