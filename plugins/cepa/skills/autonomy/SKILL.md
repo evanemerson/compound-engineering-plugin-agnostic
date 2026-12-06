@@ -2163,7 +2163,9 @@ limits.
        failed teardown can leave a stack or volumes behind; the waiver is
        the operator's own `worktree rm`, never the script's. What a Docker
        repo's `archive:` must remove, images included, is `cepa:lane-stack`
-       contract item 2. After the removal is proved, the script also
+       contract item 2. The script refuses a lane that holds files the
+       caller cannot delete, and names the fix; its header (OWNERSHIP) owns
+       the cause and the test. After the removal is proved, the script also
        removes the images of the lane's proved compose project; its header
        (IMAGES) owns the proof and which images it keeps. The script
        lists the ignored files it deletes (the operator's decision,

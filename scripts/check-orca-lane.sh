@@ -98,6 +98,19 @@
 #            container list are reported; docker not reachable is one line;
 #            no image call is made when the hook fails or the removal is not
 #            proved. The stub refuses a list call without -a or --no-trunc.
+#            L122, directories that block a delete (a 0555 directory with
+#            contents stands in for a root-owned one; `id` and `find` on
+#            PATH are stubs that fail on STUB_ID_UID=fail or STUB_FIND=<rc>,
+#            and STUB_FIND_AFTER_RM delays that to after `worktree rm`): rm
+#            refuses before `worktree rm`, names the top-most directory with
+#            its owner uid (not an empty one, not one inside it), the stop-
+#            the-stack-then-chown fix with the caller's uid:gid, and the
+#            operator's host-ownership-fix.sh only when it exists under
+#            $HOME, never running it; a failed id, a find timeout and a
+#            failed find refuse with their reason; a writable lane is then
+#            removed; a runtime_error rm after which the lane holds such
+#            directories names the first 5 in byte order and a count, and a
+#            failed re-scan is named, instead of a plain failure.
 #   HOOKS  — L76: Orca's saved hookSettings (stubbed per case) against
 #            orca.yaml. create: unset, shared-only, local-only matching, and
 #            run-both with no local script create; local-only differing or
@@ -194,6 +207,14 @@ class World:
         self.dklog = os.path.join(self.d, "docker.log")
         # `sleep` logs and returns; `date +%s` is a clock that moves
         # STUB_DATE_STEP per read, so the poll's 120 s bound runs in no time.
+        # L122: `id` fails on STUB_ID_UID=fail; `find` exits STUB_FIND with a
+        # stderr line and no output (with STUB_FIND_AFTER_RM set, only once
+        # the orca stub has run `worktree rm`); otherwise the real ones.
+        for n, t in (("id", '#!/bin/sh\n[ "$STUB_ID_UID" != fail ] || exit 1\nexec /usr/bin/id "$@"\n'),
+                     ("find", '#!/bin/sh\nif [ -n "$STUB_FIND" ] && { [ -z "$STUB_FIND_AFTER_RM" ] || grep -q \'"worktree", "rm"\' "$STUB_LOG"; }; then\n'
+                              '  echo "find: stub failure" >&2; exit "$STUB_FIND"\nfi\nexec /usr/bin/find "$@"\n')):
+            open(os.path.join(self.bin, n), "w").write(t)
+            os.chmod(os.path.join(self.bin, n), 0o755)
         for n, t in (("sleep", '#!/bin/sh\n[ -z "$STUB_SLEEP_LOG" ] || echo "$1" >>"$STUB_SLEEP_LOG"\n'),
                      ("date", '#!/bin/sh\n[ -n "$STUB_DATE_STEP" ] || exec /usr/bin/env -i PATH=/usr/bin:/bin date "$@"\n'
                               'n=$(cat "$STUB_CLOCK" 2>/dev/null || echo 0)\necho "$n"\necho $((n + STUB_DATE_STEP)) >"$STUB_CLOCK"\n')):
@@ -253,6 +274,8 @@ class World:
                  STUB_DOCKER_LOG=self.dklog)
         e.pop("ORCA_CLI_COMMAND", None)
         e.pop("STUB_DOCKER", None)
+        for k in ("STUB_ID_UID", "STUB_FIND", "STUB_FIND_AFTER_RM"):
+            e.pop(k, None)
         open(self.dklog, "w").close()
         e.update(env or {})
         r = subprocess.run(["bash", script or SCRIPT, *args], input=fields, cwd=cwd or self.main, capture_output=True,
@@ -1240,6 +1263,81 @@ os.remove(os.path.join(p, "f.txt"))
 open(os.path.join(p, "new.txt"), "w").write("x")
 expect("RM a mixed change is not called a partial removal", W.run(F(cli=CLI, action="rm", lane="d3")), rc=1,
        first="ORCA lane: kept d3 — it has changes", lacks=("partial removal",), verbs_lack=[["worktree", "rm"]])
+# L122: directories that block a delete. A 0555 directory with contents is
+# the shape a root-owned one has for the caller; a test cannot chown to root.
+UID_, GID_ = os.getuid(), os.getgid()
+OWN = "ORCA lane: kept %s — "
+
+
+def chmod_ok(path, mode):
+    """A mutant can let rm delete part of the lane; a later chmod must not
+    crash the check, so a path that is gone is skipped."""
+    try:
+        os.chmod(path, mode)
+    except OSError:
+        pass
+
+p = W.lane("own1")
+os.makedirs(os.path.join(p, "node_modules", "logs", "deep"))
+open(os.path.join(p, "node_modules", "logs", "x.log"), "w").write("x")
+open(os.path.join(p, "node_modules", "logs", "deep", "y.log"), "w").write("y")
+os.makedirs(os.path.join(p, "node_modules", "empty"))
+chmod_ok(os.path.join(p, "node_modules", "empty"), 0o555)       # empty: rmdir works
+chmod_ok(os.path.join(p, "node_modules", "logs", "deep"), 0o555)  # inside a blocked one: not listed
+chmod_ok(os.path.join(p, "node_modules", "logs"), 0o555)
+fake_home = os.path.join(W.d, "home-nohelper")
+os.makedirs(fake_home)
+QL = p  # a plain temp path: bash %q leaves it as it is
+FIX = ("stop the lane's stack first (a running container can write more), then give the files back to %d:%d without sudo, "
+       "from a throwaway container that mounts only this lane: docker run --rm -v %s:/w busybox sh -c 'chown -hR %d:%d /w && chmod -R u+rwX /w'"
+       % (UID_, GID_, QL, UID_, GID_))
+got = W.run(F(cli=CLI, action="rm", lane="own1"), env={"HOME": fake_home})
+expect("RM a directory that blocks a delete is refused before rm", got, rc=1,
+       first=OWN % "own1" + "1 director(ies) under it block a delete by you (uid %d; " % UID_,
+       has=("node_modules/logs (uid %d)" % UID_, "Orca's rm then stops with runtime_error",
+            "Ending first line: Needed from you: " + FIX + ", then ask again"),
+       lacks=("node_modules/empty", "node_modules/logs/deep", "host-ownership-fix", "deleting ignored"),
+       verbs_lack=[["worktree", "rm"]])
+(ok if os.path.isdir(p) else miss)("RM a blocking directory keeps the lane")
+helper_home = os.path.join(W.d, "home-helper")
+hp = os.path.join(helper_home, "webapps", "orca-lab", "scripts", "host-ownership-fix.sh")
+os.makedirs(os.path.dirname(hp))
+open(hp, "w").write("#!/bin/sh\necho RAN >>%s\n" % os.path.join(W.d, "helper-ran"))
+os.chmod(hp, 0o755)
+expect("RM a blocking directory names the helper when it exists",
+       W.run(F(cli=CLI, action="rm", lane="own1"), env={"HOME": helper_home}), rc=1,
+       first=OWN % "own1", has=("(or the operator's helper " + hp + ": a dry run by default, --apply acts), then ask again",),
+       verbs_lack=[["worktree", "rm"]])
+(ok if not os.path.exists(os.path.join(W.d, "helper-ran")) else miss)("RM never runs the ownership helper")
+UNK = "check for directories under %s you cannot write or read (find %s -type d ! -writable), then ask again" % (p, p)
+expect("RM an id that fails refuses as unknown",
+       W.run(F(cli=CLI, action="rm", lane="own1"), env={"STUB_ID_UID": "fail"}), rc=1,
+       first=OWN % "own1" + "id -u or id -g failed, so which files it can delete is unknown",
+       has=("Ending first line: Needed from you: " + UNK,), verbs_lack=[["worktree", "rm"]])
+chmod_ok(os.path.join(p, "node_modules", "logs"), 0o755)
+expect("RM a find that times out refuses", W.run(F(cli=CLI, action="rm", lane="own1"), env={"STUB_FIND": "124"}), rc=1,
+       first=OWN % "own1" + "the scan for files it cannot delete did not finish in 30 s", has=(UNK,), verbs_lack=[["worktree", "rm"]])
+expect("RM a find that fails refuses with its reason", W.run(F(cli=CLI, action="rm", lane="own1"), env={"STUB_FIND": "1"}), rc=1,
+       first=OWN % "own1" + "the scan for files it cannot delete failed (find exit 1: find: stub failure)",
+       has=(UNK,), verbs_lack=[["worktree", "rm"]])
+chmod_ok(os.path.join(p, "node_modules", "empty"), 0o755)
+chmod_ok(os.path.join(p, "node_modules", "logs", "deep"), 0o755)
+expect("RM a lane with only a root-like file in a writable directory is removed",
+       W.run(F(cli=CLI, action="rm", lane="own1")), rc=0, first="ORCA lane: deleting ignored")
+p = W.lane("own2")
+got = W.run(F(cli=CLI, action="rm", lane="own2"), mode="rmerror,rmroot", env={"STUB_RM_EXTRA": "7", "HOME": fake_home})
+expect("RM a runtime_error after a blocking directory appears names it", got, rc=3,
+       first="ORCA lane failed: worktree rm failed (runtime_error); own2 may be kept: 7 director(ies) under it block a delete by you",
+       has=(": blk0 (uid %d), blk1 (uid %d), blk2 (uid %d), blk3 (uid %d), blk4 (uid %d), and 2 more." % ((UID_,) * 5),
+            "Ending first line: Needed from you: stop the lane's stack first"), lacks=("partial removal",))
+(ok if any(c[:2] == ["worktree", "rm"] for c in got[2]) else miss)("RM the post-rm scan follows a real rm call")
+W.lane("own3")
+expect("RM a runtime_error with a failed re-scan names the scan",
+       W.run(F(cli=CLI, action="rm", lane="own3"), mode="rmerror", env={"STUB_FIND": "1", "STUB_FIND_AFTER_RM": "1"}), rc=3,
+       first="ORCA lane failed: worktree rm failed (runtime_error); own3 may be kept, and the re-scan for files it cannot delete failed: ",
+       lacks=("partial removal",))
+for i in range(7):
+    chmod_ok(os.path.join(p, "blk%d" % i), 0o755)
 HK = "ORCA lane failed: the archive hook failed (exit "
 p = W.lane("h1")
 move_origin()
