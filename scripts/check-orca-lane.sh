@@ -1267,14 +1267,24 @@ expect("RM a mixed change is not called a partial removal", W.run(F(cli=CLI, act
 # the shape a root-owned one has for the caller; a test cannot chown to root.
 UID_, GID_ = os.getuid(), os.getgid()
 OWN = "ORCA lane: kept %s — "
+
+
+def chmod_ok(path, mode):
+    """A mutant can let rm delete part of the lane; a later chmod must not
+    crash the check, so a path that is gone is skipped."""
+    try:
+        os.chmod(path, mode)
+    except OSError:
+        pass
+
 p = W.lane("own1")
 os.makedirs(os.path.join(p, "node_modules", "logs", "deep"))
 open(os.path.join(p, "node_modules", "logs", "x.log"), "w").write("x")
 open(os.path.join(p, "node_modules", "logs", "deep", "y.log"), "w").write("y")
 os.makedirs(os.path.join(p, "node_modules", "empty"))
-os.chmod(os.path.join(p, "node_modules", "empty"), 0o555)       # empty: rmdir works
-os.chmod(os.path.join(p, "node_modules", "logs", "deep"), 0o555)  # inside a blocked one: not listed
-os.chmod(os.path.join(p, "node_modules", "logs"), 0o555)
+chmod_ok(os.path.join(p, "node_modules", "empty"), 0o555)       # empty: rmdir works
+chmod_ok(os.path.join(p, "node_modules", "logs", "deep"), 0o555)  # inside a blocked one: not listed
+chmod_ok(os.path.join(p, "node_modules", "logs"), 0o555)
 fake_home = os.path.join(W.d, "home-nohelper")
 os.makedirs(fake_home)
 QL = p  # a plain temp path: bash %q leaves it as it is
@@ -1304,14 +1314,14 @@ expect("RM an id that fails refuses as unknown",
        W.run(F(cli=CLI, action="rm", lane="own1"), env={"STUB_ID_UID": "fail"}), rc=1,
        first=OWN % "own1" + "id -u or id -g failed, so which files it can delete is unknown",
        has=("Ending first line: Needed from you: " + UNK,), verbs_lack=[["worktree", "rm"]])
-os.chmod(os.path.join(p, "node_modules", "logs"), 0o755)
+chmod_ok(os.path.join(p, "node_modules", "logs"), 0o755)
 expect("RM a find that times out refuses", W.run(F(cli=CLI, action="rm", lane="own1"), env={"STUB_FIND": "124"}), rc=1,
        first=OWN % "own1" + "the scan for files it cannot delete did not finish in 30 s", has=(UNK,), verbs_lack=[["worktree", "rm"]])
 expect("RM a find that fails refuses with its reason", W.run(F(cli=CLI, action="rm", lane="own1"), env={"STUB_FIND": "1"}), rc=1,
        first=OWN % "own1" + "the scan for files it cannot delete failed (find exit 1: find: stub failure)",
        has=(UNK,), verbs_lack=[["worktree", "rm"]])
-os.chmod(os.path.join(p, "node_modules", "empty"), 0o755)
-os.chmod(os.path.join(p, "node_modules", "logs", "deep"), 0o755)
+chmod_ok(os.path.join(p, "node_modules", "empty"), 0o755)
+chmod_ok(os.path.join(p, "node_modules", "logs", "deep"), 0o755)
 expect("RM a lane with only a root-like file in a writable directory is removed",
        W.run(F(cli=CLI, action="rm", lane="own1")), rc=0, first="ORCA lane: deleting ignored")
 p = W.lane("own2")
@@ -1327,7 +1337,7 @@ expect("RM a runtime_error with a failed re-scan names the scan",
        first="ORCA lane failed: worktree rm failed (runtime_error); own3 may be kept, and the re-scan for files it cannot delete failed: ",
        lacks=("partial removal",))
 for i in range(7):
-    os.chmod(os.path.join(p, "blk%d" % i), 0o755)
+    chmod_ok(os.path.join(p, "blk%d" % i), 0o755)
 HK = "ORCA lane failed: the archive hook failed (exit "
 p = W.lane("h1")
 move_origin()
