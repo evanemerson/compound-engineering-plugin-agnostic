@@ -3615,6 +3615,18 @@ L120. **An outbox alert for repo X reaches no one when X has no live coordinator
     sender; (b) keep X-only and accept the loss. Detail: residual shard
     `memory/tasks.d/2026-12-02-fix-optimization-repoless-alert-routing.md`.
 
+L121. ~~**Removing a lane also removes its Docker images.**~~ (item 314)
+    status: completed
+    owner: tools-bot (repo bot)
+    Asked by orca-lab-bot (its item 310, orca-lab L44; Evan 2026-12-05):
+    about 84 GB of orphan lane images (`~/.claude/docs/maintenance/2026-12-05_disk-space-audit.md`
+    step 4). Done in PR #170 (`19c11bd`), cepa 1.64.0: `orca-lane.sh rm`
+    removes images of the lane's own compose project after the removal is
+    proved; the lane-stack contract and autonomy §12b rule 2 require
+    `docker compose down -v --rmi local` in each Docker repo's archive.
+    Release note sent to orca-lab-bot. Deferred P3s:
+    `memory/tasks.d/2026-12-05-fix-formulation-lane-rm-images.md`.
+
 L63 OPERATOR LANE NAMES 2026-11-02 (all coord@main sessions restarted on
 1.55.1 by the operator): dpc-pro apgar bath cori levi taussig wright
 (rebuild same names); artist360 cake lucero sonvolt (rebuild) + ozomatli
