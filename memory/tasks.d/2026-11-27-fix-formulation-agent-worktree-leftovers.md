@@ -46,6 +46,10 @@ Measured (now recorded in `cepa:autonomy` §11):
   ref`, when a reader checked out an unpushed local ref. To tell them apart,
   read the `agent_worktrees:` / KEPT / UNCLAIMED lines in that run's
   report. That check is for dpc-pro's coord@main (read-only).
+  **2026-12-13 (L123):** the harness half is proven — Claude Code keeps an
+  isolated agent's worktree when the agent detaches to a commit its base
+  lacks (a PR head). Why §11b did not remove it is still open, tracked as U1
+  in `memory/tasks.d/2026-12-13-fix-formulation-agent-worktree-leak-2.md`.
 - [ ] **U2 — other repos.** Whether other repos hold the same leftovers is not
   checked. Each repo's coord@main can check it read-only, with
   `git worktree list` and `git branch --list 'worktree-agent-*'`.

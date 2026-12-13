@@ -386,6 +386,35 @@ block per branch (see Step 6) so acting on it is one paste, and that block
 **re-verifies rather than trusting this run's snapshot** — the operator
 acts later, and a branch can gain commits in between.
 
+### Source 6: agent worktrees (report-only)
+
+Isolated subagents from any session can leave `.claude/worktrees/agent-*`
+worktrees and `worktree-agent-*` branches behind (`cepa:autonomy` §11 says
+when; §11b cleans only a run's own). Enumerate them with the repo-wide net,
+in report mode — like source 5, it consumes no cap slot and changes nothing:
+
+```bash
+CEPA_ROOT=
+for R in "${CEPA_PLUGIN_ROOT:-}/scripts/resolve-plugin-root.sh" \
+         "${CLAUDE_PLUGIN_ROOT:-}/scripts/resolve-plugin-root.sh" \
+         "$HOME"/.claude/plugins/marketplaces/*/plugins/cepa/scripts/resolve-plugin-root.sh \
+         "${CEPA_DEV:+$(git rev-parse --show-toplevel 2>/dev/null)/plugins/cepa/scripts/resolve-plugin-root.sh}"; do
+  [ -f "$R" ] && . "$R" && break     # sets $CEPA_ROOT
+done
+if [ -n "${CEPA_ROOT:-}" ]; then
+  bash "$CEPA_ROOT/scripts/agent-worktrees.sh"
+else
+  echo "agent worktrees: unverifiable (cepa plugin root not resolved; set CEPA_PLUGIN_ROOT)"
+fi
+```
+
+Put every line it prints, the `summary:` line included, in the report under
+`## Agent worktrees`. When it printed a `WOULD-REMOVE` or `WOULD-DELETE`
+line, add the command `bash <CEPA_ROOT>/scripts/agent-worktrees.sh --remove`
+to the report for the operator (coord@main, a repo bot, or a solo session —
+never a worker; the script header says why). An unresolved root is a named
+coverage gap, never a clean pass.
+
 ## Step 3: Prioritize and Cap
 
 **The cap bounds ALL work items** — lfg builds, any approved resolve-pr
