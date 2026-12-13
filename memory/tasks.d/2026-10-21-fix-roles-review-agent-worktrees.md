@@ -15,6 +15,10 @@ took at build; the decision is reviewable in the PR.
    candidate paths from completed Agent results, per the tool's documented
    behavior. Measuring it needs an isolated dispatch in this repo, which the
    brief forbids. A result that names no path removes nothing (`UNCLAIMED`).
+   **2026-12-13 (L123):** the completion notice and the subagent meta file
+   name `worktreePath`/`worktreeBranch` for a kept worktree (autonomy §11);
+   §11b now reads the session's meta files. The Agent tool's return field
+   itself is still unmeasured.
 
 ## 2026-10-21 — found during the run, outside this branch
 

@@ -26,7 +26,9 @@
 #   CLEANUP  — the shipped blocks run, under `bash -e` in a separate process,
 #              against fixture repos with planted agent worktrees, with the
 #              agent ids substituted as an orchestrator would (a planted quote
-#              included). Each fixture asserts the snapshot's output, the
+#              included), and with a fake Claude Code config dir whose
+#              projects/*/<session>/subagents/agent-<id>.meta.json files name
+#              the session's own agents (L123). Each fixture asserts the snapshot's output, the
 #              cleanup's exact output lines AND what is left on disk
 #              (worktree directory, branch, a planted marker file). A stub
 #              `git` on PATH makes `status` or `worktree list` fail.
@@ -46,7 +48,11 @@
 #     is mutated. Nor are the `HEAD unreadable`, `HEAD reflog unreadable`,
 #     gone-path `branch reflog unreadable`, and removed-path `git branch -D
 #     failed` branches: no fixture reaches them once the guards before them
-#     pass. (The gone path's `git branch -D failed` is reached by a stub.)
+#     pass. (The gone path's `git branch -D failed` and `git worktree remove
+#     refused` are reached by stubs.)
+#   - that Claude Code keeps writing the meta files where the block looks, or
+#     sets CLAUDE_CODE_SESSION_ID (both measured on 2.1.346, not documented).
+#     Without them the block falls back to the orchestrator's <ids>.
 #   - an id line equal to the heredoc terminator CEPA_IDS. The orchestrator's
 #     `^[a-z0-9]+$` check rejects it before substitution; the block cannot.
 #   - SITES covers files that declare a dispatch tier (the TIER pattern); a
@@ -263,7 +269,8 @@ for p in declaring:
 def cleanup_leg():
     global TMP
     GIT = shutil.which("git")
-    ENV = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    ENV = {k: v for k, v in os.environ.items()
+           if not k.startswith("GIT_") and k not in ("CLAUDE_CODE_SESSION_ID", "CLAUDE_CONFIG_DIR")}
     ENV.update(GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1",
                GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
                GIT_COMMITTER_EMAIL="t@t", LC_ALL="C")
@@ -277,6 +284,7 @@ case "$STUB" in
   list-fail) [ "$1" = worktree ] && [ "$2" = list ] && exit 128 ;;
   status-fail) [ "$1" = status ] && exit 128 ;;
   branchd-fail) [ "$1" = branch ] && [ "$2" = -D ] && exit 1 ;;
+  remove-fail) [ "$1" = worktree ] && [ "$2" = remove ] && [ "$3" != --force ] && exit 1 ;;
 esac
 exec "$REAL_GIT" "$@"
 """)
@@ -290,13 +298,17 @@ exec "$REAL_GIT" "$@"
         return subprocess.run([GIT, *args], cwd=cwd, env=ENV, check=True, timeout=60,
                               capture_output=True, text=True).stdout.strip()
 
-    def run_block(block, cwd, stub="", **subs):
+    def run_block(block, cwd, stub="", sid=None, cfg=None, **subs):
         script = os.path.join(TMP, "block.sh")
         for k, v in subs.items():
             block = block.replace("<%s>" % k, v)
         with open(script, "w") as f:
             f.write(block)
         env = dict(ENV, REAL_GIT=GIT, STUB=stub)
+        if sid is not None:
+            env["CLAUDE_CODE_SESSION_ID"] = sid
+        if cfg is not None:
+            env["CLAUDE_CONFIG_DIR"] = cfg
         if stub:
             env["PATH"] = stub_dir + os.pathsep + env["PATH"]
         try:
@@ -328,13 +340,16 @@ exec "$REAL_GIT" "$@"
     # snapshot. It returns (cwd, ids, expected lines, {path: exists?},
     # {branch: exists?}). {name} in an expected line is wtp(m, name).
     class Case:
-        def __init__(self, name, setup, mode="remove", run="review", snap=True, stub="", clean_mode=None):
+        def __init__(self, name, setup, mode="remove", run="review", snap=True, stub="", clean_mode=None, sid=None):
             self.name, self.setup, self.mode, self.run, self.snap, self.stub = name, setup, mode, run, snap, stub
+            # sid: CLAUDE_CODE_SESSION_ID for the cleanup (None = unset).
+            self.sid = sid
             # clean_mode: a different <mode> for the cleanup only, so a fixture
             # can pair a valid snapshot with a cleanup whose run/mode block is bad.
             self.clean_mode = mode if clean_mode is None else clean_mode
 
     REMOVED = "REMOVED {agent-a1}; deleted branch worktree-agent-a1"
+    SID = "0b1c2d3e-4f50-6172-8394-a5b6c7d8e9f0"
     def planted(m, c):
         c.before(); w = planted_agent(m)
         return m, "a1", [REMOVED], {w: False}, {"worktree-agent-a1": False}
@@ -432,8 +447,66 @@ exec "$REAL_GIT" "$@"
         return m, "a1", ["KEPT {agent-a1}: no pre-dispatch snapshot"], \
                {w: True, os.path.join(m, "PWNED"): False}, {"worktree-agent-a1": True}
     def locked(m, c):
+        c.before(); w = planted_agent(m); g(m, "worktree", "lock", w, "--reason", "claude agent agent-a1 (pid 1)")
+        return m, "a1", ["KEPT {agent-a1}: locked (an agent still runs, or its session died)"], {w: True}, {"worktree-agent-a1": True}
+    def locked_bare(m, c):
         c.before(); w = planted_agent(m); g(m, "worktree", "lock", w)
+        return m, "a1", ["KEPT {agent-a1}: locked (an agent still runs, or its session died)"], {w: True}, {"worktree-agent-a1": True}
+    def remove_refused(m, c):
+        c.before(); w = planted_agent(m)
         return m, "a1", ["KEPT {agent-a1}: git worktree remove refused"], {w: True}, {"worktree-agent-a1": True}
+    # L123: the session's own agents, read from Claude Code's subagent meta
+    # files, need no <ids> and no snapshot. SID is the fixtures' session id.
+    def meta(c, aid, session=None, project="-p", finished=True):
+        d = os.path.join(c.cfg, "projects", project, session or SID, "subagents")
+        os.makedirs(d, exist_ok=True)
+        open(os.path.join(d, "agent-%s.meta.json" % aid), "w").write('{"spawnedWithWorktree":true%s}\n' % (',"finished":true' if finished else ""))
+    def own(m, c):
+        c.before(); w = planted_agent(m); meta(c, "a1")
+        return m, "", [REMOVED], {w: False}, {"worktree-agent-a1": False}
+    def own_no_snapshot(m, c):
+        w = planted_agent(m); meta(c, "a1")
+        return m, "", [REMOVED], {w: False}, {"worktree-agent-a1": False}
+    def own_pre_existing(m, c):
+        w = planted_agent(m); meta(c, "a1"); c.before()
+        return m, "", [REMOVED], {w: False}, {"worktree-agent-a1": False}
+    def own_locked(m, c):
+        c.before(); w = planted_agent(m); meta(c, "a1"); g(m, "worktree", "lock", w)
+        return m, "", ["KEPT {agent-a1}: locked (an agent still runs, or its session died)"], {w: True}, {"worktree-agent-a1": True}
+    def own_gone(m, c):
+        w = planted_agent(m); meta(c, "a1"); c.before(); g(m, "worktree", "remove", w)
+        return m, "", ["DELETED branch worktree-agent-a1: worktree {agent-a1} is gone"], {w: False}, {"worktree-agent-a1": False}
+    def own_noise(m, c):
+        # A meta file for an agent that never ran isolated prints nothing.
+        c.before(); meta(c, "b9")
+        return m, "", [], {}, {}
+    def own_dup_kept(m, c):
+        # An id in both <ids> and the meta files is handled once.
+        c.before(); w = planted_agent(m); meta(c, "a1"); open(os.path.join(w, "u.txt"), "w").write("x\n")
+        return m, "a1", ["KEPT {agent-a1}: has status lines (?? u.txt)"], {w: True}, {"worktree-agent-a1": True}
+    def own_unfinished(m, c):
+        # The meta file exists from the agent's start; without "finished"
+        # the agent may still run, so its id is not the session's to clean.
+        c.before(); w = planted_agent(m); meta(c, "a1", finished=False)
+        return m, "", ["UNCLAIMED {agent-a1}: new since this run's snapshot, not one of its own dispatches — left alone"], \
+               {w: True}, {"worktree-agent-a1": True}
+    def other_session(m, c):
+        c.before(); w = planted_agent(m); meta(c, "a1", session="other-session")
+        return m, "", ["NOTE: no subagents record for session %s; only the orchestrator's ids are cleaned" % SID,
+                       "UNCLAIMED {agent-a1}: new since this run's snapshot, not one of its own dispatches — left alone"], \
+               {w: True}, {"worktree-agent-a1": True}
+    def own_unset(m, c):
+        # The meta file is there but CLAUDE_CODE_SESSION_ID is not: <ids> only.
+        c.before(); w = planted_agent(m); meta(c, "a1")
+        return m, "", ["UNCLAIMED {agent-a1}: new since this run's snapshot, not one of its own dispatches — left alone"], \
+               {w: True}, {"worktree-agent-a1": True}
+    def bad_sid(m, c):
+        # CLAUDE_CODE_SESSION_ID="../x" would reach projects/x/subagents.
+        c.before(); w = planted_agent(m)
+        os.makedirs(os.path.join(c.cfg, "projects", "x", "subagents"), exist_ok=True)
+        open(os.path.join(c.cfg, "projects", "x", "subagents", "agent-a1.meta.json"), "w").write('{"finished":true}\n')
+        return m, "", ["UNCLAIMED {agent-a1}: new since this run's snapshot, not one of its own dispatches — left alone"], \
+               {w: True}, {"worktree-agent-a1": True}
     def no_branch(m, c):
         c.before(); w = planted_agent(m); g(m, "branch", "-D", "worktree-agent-a1")
         return m, "a1", ["REMOVED {agent-a1}; no branch worktree-agent-a1"], {w: False}, {}
@@ -535,6 +608,14 @@ exec "$REAL_GIT" "$@"
              Case("local-only-head", local_head), Case("reflog-lost", reflog_lost),
              Case("no-snapshot", no_snapshot, snap=False), Case("snapshot-consumed", consumed),
              Case("bad-run-name", bad_run, run="Review!"), Case("locked", locked),
+             Case("locked-no-reason", locked_bare),
+             Case("remove-refused", remove_refused, stub="remove-fail"),
+             Case("own", own, sid=SID), Case("own-no-snapshot", own_no_snapshot, snap=False, sid=SID),
+             Case("own-pre-existing", own_pre_existing, sid=SID), Case("own-locked", own_locked, sid=SID),
+             Case("own-gone", own_gone, sid=SID), Case("own-noise", own_noise, sid=SID),
+             Case("own-dup-kept", own_dup_kept, sid=SID), Case("other-session", other_session, sid=SID),
+             Case("own-unfinished", own_unfinished, sid=SID),
+             Case("bad-sid", bad_sid, sid="../x"), Case("own-unset-sid", own_unset),
              Case("snapshot-stray-line", stray_line, mode="remove\nextra"),
              Case("cleanup-stray-line", stray_line, clean_mode="remove\nextra"),
              Case("quoted-run", quoted_run, run="x'; touch PWNED; : '"),
@@ -568,12 +649,13 @@ exec "$REAL_GIT" "$@"
         pr = out(m, "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "pr-head")
         g(m, "update-ref", "refs/remotes/origin/pr", pr)
         ctx = Ctx(); ctx.snap_block, ctx.clean_block, ctx.snap_out = snap_block, clean_block, None
+        ctx.cfg = os.path.join(TMP, dirname + "-cfg")
         def before(cwd=m):
             if case.snap:
                 ctx.snap_out = (run_block(snap_block, cwd, run=case.run, mode=case.mode),
                                 out(cwd, "rev-parse", "--path-format=absolute", "--git-dir"))
         ctx.before = before
-        return m, ctx, case.setup(m, ctx)
+        return m, ctx, ctx.cfg, case.setup(m, ctx)
 
     def expand(lines, m):
         return [re.sub(r"\{([a-z0-9-]+)\}", lambda mm: wtp(m, mm.group(1)), l) for l in lines]
@@ -583,7 +665,7 @@ exec "$REAL_GIT" "$@"
         bad = []
         for case in cases:
             try:
-                m, ctx, (cwd, ids, want, exists, branches) = build(case, snap_block, clean_block,
+                m, ctx, cfg, (cwd, ids, want, exists, branches) = build(case, snap_block, clean_block,
                                                                    "%s-%s" % (tag, case.name))
             except RuntimeError as e:
                 # A setup step that runs the blocks under test saw them misbehave.
@@ -603,7 +685,8 @@ exec "$REAL_GIT" "$@"
                     continue
             want = expand(want, m)
             got = [re.sub(r"\b[0-9a-f]{40}\b", "<sha>", l)
-                   for l in run_block(clean_block, cwd, stub=case.stub, run=case.run, mode=case.clean_mode, ids=ids)]
+                   for l in run_block(clean_block, cwd, stub=case.stub, sid=case.sid, cfg=cfg,
+                                      run=case.run, mode=case.clean_mode, ids=ids)]
             if got != want:
                 bad.append((case.name, "want %r, got %r" % (want, got)))
                 continue
@@ -633,7 +716,18 @@ exec "$REAL_GIT" "$@"
     # fixture's scope, which "killed by something" does not (a widened check
     # stays red by over-reporting).
     mutants = [
-        ("clean", "no-snapshot-guard", 'if [ -z "$snap" ]; then echo "KEPT $wt: no pre-dispatch snapshot"; continue; fi', ":"),
+        ("clean", "no-snapshot-guard", 'if [ -z "$snap" ] && [ -z "$mine" ]; then echo "KEPT $wt: no pre-dispatch snapshot"; continue; fi', ":"),
+        ("clean", "own-needs-snapshot", 'if [ -z "$snap" ] && [ -z "$mine" ]; then', 'if [ -z "$snap" ]; then', {"own-no-snapshot"}),
+        ("clean", "own-needs-prior-check", '  [ -n "$mine" ] || case "$nl$snap$nl" in *"${nl}worktree $wt$nl"*)', '  case "$nl$snap$nl" in *"${nl}worktree $wt$nl"*)', {"own-pre-existing"}),
+        ("clean", "own-gone-needs-prior-check", '    [ -n "$mine" ] || case "$nl$snap$nl" in *"$nl""worktree $wt$nl"*)', '    case "$nl$snap$nl" in *"$nl""worktree $wt$nl"*)', {"own-gone"}),
+        ("clean", "no-lock-guard", 'echo "KEPT $wt: locked (an agent still runs, or its session died)"; continue', 'true', {"locked", "locked-no-reason", "own-locked"}),
+        ("clean", "lock-needs-reason", '*"${nl}locked$nl"*|', '', {"locked-no-reason", "own-locked"}),
+        ("clean", "no-session-ids", '*) own="$own$f " ;;', '*) ;;', {"own", "own-no-snapshot", "own-pre-existing", "own-gone", "own-locked"}),
+        ("clean", "no-sid-validation", "case \"$sid\" in ''|*[!A-Za-z0-9-]*) sid= ;; esac", ":", {"bad-sid"}),
+        ("clean", "no-noise-skip", '! git rev-parse --verify -q "refs/heads/worktree-agent-$id" >/dev/null 2>&1; then continue; fi', 'false; then continue; fi', {"own-noise"}),
+        ("clean", "own-ignores-finished", "    grep -q '\"finished\":true' \"$f\" 2>/dev/null || continue\n", "", {"own-unfinished"}),
+        ("clean", "no-lookup-note", 'echo "NOTE: no subagents record', 'true "NOTE: no subagents record', {"other-session"}),
+        ("clean", "no-dedupe", '  case "$nl$ids$nl" in *"$nl$f$nl"*) ;; *) ids="$ids$nl$f" ;; esac', '  ids="$ids$nl$f"', {"own-dup-kept"}),
         ("clean", "no-list-guard", 'if [ -z "$now" ]; then echo "KEPT agent-$id: git worktree list failed"; continue; fi', ":"),
         ("clean", "no-id-validation", 'case "$id" in *[!a-z0-9]*) echo "KEPT agent id ${id%%[!a-z0-9]*}…: not [a-z0-9]+"; continue ;; esac', ":"),
         ("clean", "quoted-substitution", HEREDOC, "ids='<ids>'\n"),
@@ -649,7 +743,7 @@ exec "$REAL_GIT" "$@"
         ("clean", "no-reflog-check", 'if [ -n "$lost" ]; then', "if false; then"),
         ("clean", "report-removes", 'if [ "$mode" != remove ]; then', "if false; then"),
         ("clean", "unknown-mode-removes", "remove|report) ;; *) mode=report ;;", "remove|report) ;; *) mode=remove ;;"),
-        ("clean", "force", 'git worktree remove "$wt"', 'git worktree remove --force --force "$wt"'),
+        ("clean", "force", 'git worktree remove "$wt"', 'git worktree remove --force --force "$wt"', {"remove-refused"}),
         ("clean", "no-branch-check", 'if [ -z "$tip" ]; then echo "REMOVED $wt; no branch $br"; continue; fi', ":"),
         ("clean", "no-held-check", 'case "$nl$held$nl" in *"${nl}branch refs/heads/$br$nl"*) echo "REMOVED $wt; kept branch $br: a worktree holds it"; continue ;; esac', ":"),
         ("clean", "no-tip-check", 'if [ -z "$bon" ]; then', "if false; then"),

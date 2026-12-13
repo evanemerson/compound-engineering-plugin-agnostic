@@ -46,6 +46,10 @@ Measured (now recorded in `cepa:autonomy` §11):
   ref`, when a reader checked out an unpushed local ref. To tell them apart,
   read the `agent_worktrees:` / KEPT / UNCLAIMED lines in that run's
   report. That check is for dpc-pro's coord@main (read-only).
+  **2026-12-13 (L123):** the harness half is proven — Claude Code keeps an
+  isolated agent's worktree when the agent detaches to a commit its base
+  lacks (a PR head). Why §11b did not remove it is still open, tracked as U1
+  in `memory/tasks.d/2026-12-13-fix-formulation-agent-worktree-leak-2.md`.
 - [ ] **U2 — other repos.** Whether other repos hold the same leftovers is not
   checked. Each repo's coord@main can check it read-only, with
   `git worktree list` and `git branch --list 'worktree-agent-*'`.
@@ -53,6 +57,9 @@ Measured (now recorded in `cepa:autonomy` §11):
   orchestrator passes the ids of readers that a project rule or a hook
   isolated. §11b's text now says it must, but that is a prompt contract (§11c
   stated limits).
+  **2026-12-13 (L123):** partly mitigated — §11b now also reads the session's
+  own finished agents from Claude Code's meta files, so its own agents no
+  longer rely on copied ids. Ids from other sources still do.
 
 ## 2026-11-27 — /cepa:review PR #147 findings deferred
 
@@ -75,3 +82,6 @@ Numbers are that file's.
 - [ ] **#18 P3** — `plugins/cepa/skills/autonomy/SKILL.md` §11b: the snapshot
   holds worktrees, not branches; a miscopied id can name another session's
   branch during its creation. Option: snapshot `refs/heads/worktree-agent-*`.
+  **2026-12-13 (L123):** advanced — ids read from the session's meta files are
+  not copied, and need `"finished":true`; ids passed only in `<ids>` keep
+  this gap.

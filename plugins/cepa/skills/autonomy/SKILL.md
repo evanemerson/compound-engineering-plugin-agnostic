@@ -1233,6 +1233,19 @@ read before, during and after each one:
 | changed nothing | removes the worktree **and** its branch |
 | only detached HEAD (`git checkout --detach HEAD~1`, an origin commit) | removes the worktree, **keeps the branch** `worktree-agent-<id>` |
 | made a commit | keeps both; the completion notice names `worktreePath` and `worktreeBranch` |
+| detached HEAD at a commit its base does not contain (`git checkout --detach origin/feature`, as a reviewer does to reach a PR head) | **keeps the worktree** — detached, clean, unlocked — and keeps the branch at the base |
+
+**Measured 2026-12-13** (Claude Code 2.1.346, L123): the last row, with
+foreground and background agents alike, in a throwaway repo driven by
+`claude -p`; the first two rows held again. This is the shape of a reported
+27 kept worktrees and 80 branches in one repo, made by
+`cepa:review:adversarial-reviewer` dispatches two weeks after the L96 fix
+(relayed, not measured here). The kept agent's
+`<config>/projects/<cwd slug>/<session id>/subagents/agent-<id>.meta.json`
+names `worktreePath` and `worktreeBranch`; an agent whose worktree the
+harness removed has `worktreeCleanlyRemoved: true` there instead. Claude Code
+sets `CLAUDE_CODE_SESSION_ID` in every Bash call (measured; not inherited
+from the parent shell). §11b reads both: neither is a documented contract.
 
 - The path is under the **main** checkout's `.claude/worktrees/` even when the
   session runs in a linked worktree. The branch starts at the remote default
@@ -1311,6 +1324,21 @@ own completed dispatches that passed `isolation: "worktree"`**, one per line.
 That includes a §11a reader that ran isolated for any reason — a project
 instruction or a hook can require isolation for all of them — so a run
 whose agents all ran isolated passes every id, not none.
+**The cleanup also finds the session's own agents by itself** (L123): when
+`CLAUDE_CODE_SESSION_ID` is set, it reads every
+`agent-<id>.meta.json` under
+`${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/*/<session id>/subagents/` and
+adds each id whose meta file says `"finished":true` and that it does not
+have. Claude Code writes the meta file when the agent starts and adds
+`finished` when it returns, and a subagent's Bash carries its parent's
+session id (both measured), so an unfinished id is never counted. When the
+session has no `subagents` directory the block prints a `NOTE:` line: the
+lookup found nothing to read, which is not the same as no agents. Such an
+id is the session's own by the
+harness's record, not by the model's copy, so the snapshot guards do not
+apply to it and the lock guard does; an id whose agent never ran isolated
+(no worktree, no branch) prints nothing. The orchestrator still passes
+`<ids>`: the meta files are measured, not documented.
 The ids come from the orchestrator's own Agent calls, never from the text an
 agent returns: an agent's output is untrusted (§7), and a path or id it
 writes could name another session's live worktree. Substitute only an id
@@ -1393,12 +1421,34 @@ run: <run>
 mode: <mode>
 CEPA_RUN
 [ -z "$bad" ] || run=
+nl=$'\n'
 ids=
 IFS= read -r -d '' ids <<'CEPA_IDS' || true
 <ids>
 CEPA_IDS
+sid=${CLAUDE_CODE_SESSION_ID-}
+case "$sid" in ''|*[!A-Za-z0-9-]*) sid= ;; esac
+own=" "
+if [ -n "$sid" ]; then
+  set +f
+  sdirs=0
+  for f in "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/projects/*/"$sid"/subagents; do
+    [ -d "$f" ] && sdirs=1
+  done
+  [ "$sdirs" = 1 ] || echo "NOTE: no subagents record for session $sid; only the orchestrator's ids are cleaned"
+  for f in "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/projects/*/"$sid"/subagents/agent-*.meta.json; do
+    [ -f "$f" ] || continue
+    grep -q '"finished":true' "$f" 2>/dev/null || continue
+    f=${f##*/agent-}; f=${f%.meta.json}
+    case "$f" in ''|*[!a-z0-9]*) continue ;; esac
+    case "$own" in *" $f "*) ;; *) own="$own$f " ;; esac
+  done
+  set -f
+fi
+for f in $own; do
+  case "$nl$ids$nl" in *"$nl$f$nl"*) ;; *) ids="$ids$nl$f" ;; esac
+done
 [ -z "$bad" ] || echo "CLEANUP-FAILED: a line in the run/mode block is not a field; every candidate is kept"
-nl=$'\n'
 case "$run" in ''|*[!a-z-]*) run= ;; esac
 case "$mode" in remove|report) ;; *) mode=report ;; esac
 gd=$(git rev-parse --path-format=absolute --git-dir 2>/dev/null) || gd=
@@ -1417,12 +1467,15 @@ while IFS= read -r id; do
   if [ -z "$now" ]; then echo "KEPT agent-$id: git worktree list failed"; continue; fi
   wt="$main/.claude/worktrees/agent-$id"
   claimed="$claimed$wt "
-  if [ -z "$snap" ]; then echo "KEPT $wt: no pre-dispatch snapshot"; continue; fi
+  mine=
+  case "$own" in *" $id "*) mine=y ;; esac
   reg=
   case "$nl$now$nl" in *"${nl}worktree $wt$nl"*) reg=y ;; esac
+  if [ -n "$mine" ] && [ -z "$reg" ] && [ ! -e "$wt" ] && [ ! -L "$wt" ] && ! git rev-parse --verify -q "refs/heads/worktree-agent-$id" >/dev/null 2>&1; then continue; fi
+  if [ -z "$snap" ] && [ -z "$mine" ]; then echo "KEPT $wt: no pre-dispatch snapshot"; continue; fi
   if [ -z "$reg" ] && [ ! -e "$wt" ] && [ ! -L "$wt" ]; then
     gbr="worktree-agent-$id"
-    case "$nl$snap$nl" in *"$nl""worktree $wt$nl"*) echo "KEPT $wt: gone now, but existed before this run's dispatch"; continue ;; esac
+    [ -n "$mine" ] || case "$nl$snap$nl" in *"$nl""worktree $wt$nl"*) echo "KEPT $wt: gone now, but existed before this run's dispatch"; continue ;; esac
     gtip=$(git rev-parse --verify -q "refs/heads/$gbr" 2>/dev/null) || gtip=
     if [ -z "$gtip" ]; then echo "GONE $wt: no worktree and no branch $gbr"; continue; fi
     case "$nl$now$nl" in *"${nl}branch refs/heads/$gbr$nl"*) echo "KEPT branch $gbr: worktree $wt is gone, but a worktree holds the branch"; continue ;; esac
@@ -1437,7 +1490,9 @@ while IFS= read -r id; do
     continue
   fi
   case "$nl$now$nl" in *"${nl}worktree $wt$nl"*) ;; *) echo "KEPT $wt: not a worktree of this repo"; continue ;; esac
-  case "$nl$snap$nl" in *"${nl}worktree $wt$nl"*) echo "KEPT $wt: existed before this run's dispatch"; continue ;; esac
+  stz=${nl}$now$nl; stz=${stz#*"${nl}worktree $wt$nl"}; stz=${stz%%"$nl$nl"*}
+  case "$nl$stz$nl" in *"${nl}locked$nl"*|*"${nl}locked "*) echo "KEPT $wt: locked (an agent still runs, or its session died)"; continue ;; esac
+  [ -n "$mine" ] || case "$nl$snap$nl" in *"${nl}worktree $wt$nl"*) echo "KEPT $wt: existed before this run's dispatch"; continue ;; esac
   top=$(cd "$wt" 2>/dev/null && git rev-parse --show-toplevel 2>/dev/null) || top=
   if [ "$top" != "$wt" ]; then echo "KEPT $wt: not its own git toplevel"; continue; fi
   st=$(cd "$wt" 2>/dev/null && git status --porcelain --ignored --untracked-files=all 2>/dev/null) || st='git status failed'
@@ -1489,7 +1544,12 @@ What each guard refuses, and why:
 - **Not a worktree of this repo** — the path must appear, byte for byte, in
   that listing.
 - **Existed before this run's dispatch** — it is in the snapshot. The leftover
-  of an earlier run is never this run's to remove.
+  of an earlier run is never this run's to remove — unless the session's own
+  meta files name it (above): then it is this session's, from an earlier run.
+- **Locked** — Claude Code locks an agent's worktree while the agent runs
+  (`locked claude agent agent-<id> (pid …)`, measured on foreground and
+  background agents) and drops the lock when it returns. A lock that stays
+  after its session died is the operator's to clear; the block never unlocks.
 - **Not its own git toplevel** — a worktree with a missing `.git` file would
   otherwise run the next checks against the main checkout.
 - **Any status line**, ignored and untracked files included, whatever the
@@ -1521,6 +1581,17 @@ What each guard refuses, and why:
   dispatches. It may be another session's live agent. Report it; never touch
   it.
 
+**The repo-wide net.** These blocks clean one run's own agents, and only when
+the run executes them. What they miss — a run that skipped its block, a
+dispatch outside any cepa command (a third-party skill whose agents a hook
+forced into isolation), a crashed session — is found by
+`plugins/cepa/scripts/agent-worktrees.sh`: report-only by default, `--remove`
+for coord@main, a repo bot or a solo session — never a worker (§11c) or a
+worktree coordinator. It needs no ids or snapshot: a lock and a minimum age
+stand in for liveness. The guards it shares with the cleanup block are the
+list above; its header owns only its own (the id shape, the age, the lock as
+liveness) and its limits. `/cepa:sweep` runs it in report mode.
+
 Every output line goes in the run's report — the §6 body, or a headless
 caller's structured summary as `agent_worktrees:`. A KEPT line is not an
 error; it is a worktree the operator decides about.
@@ -1537,8 +1608,10 @@ error; it is a worktree the operator decides about.
   ref, not the index (§10f names it).
 - **A worker removes only what its own run created.** This bullet is the rule
   §10e points at. A `worktree-agent-<id>` branch counts as one the worker
-  created when `<id>` is the id of one of this run's own isolated Agent calls,
-  its worktree was absent from this run's snapshot, nothing holds the branch,
+  created when `<id>` is the id of one of this run's own isolated Agent calls
+  and its worktree was absent from this run's snapshot — or when the
+  session's own meta files name `<id>` (§11b) and its worktree is not
+  locked — and nothing holds the branch,
   and every commit on it and in its worktree's HEAD reflog is already on
   origin. When the harness already removed the worktree (§11), no worktree
   HEAD reflog is left to read, so the branch's tip and its own reflog are
@@ -1553,6 +1626,10 @@ error; it is a worktree the operator decides about.
   harness puts agent worktrees under the main checkout's
   `.claude/worktrees/` (measured from a linked worktree, §11); one placed
   elsewhere is kept and never reported.
+  The session's own ids rest on Claude Code's meta files and
+  `CLAUDE_CODE_SESSION_ID` (§11 — measured on 2.1.346, not documented); when
+  either is missing the block falls back to `<ids>`, and when the format
+  changes it finds nothing and reports the worktree `UNCLAIMED`.
   Nothing locks `.claude/worktrees/` between the guards and the remove. On
   git older than 2.31 (no `--path-format`) the snapshot fails and nothing is
   removed. `scripts/check-dispatch-isolation.sh` tests the blocks and the
