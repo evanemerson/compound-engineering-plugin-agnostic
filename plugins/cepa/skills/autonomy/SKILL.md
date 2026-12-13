@@ -1328,7 +1328,13 @@ whose agents all ran isolated passes every id, not none.
 `CLAUDE_CODE_SESSION_ID` is set, it reads every
 `agent-<id>.meta.json` under
 `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/*/<session id>/subagents/` and
-adds each id it does not have. Such an id is the session's own by the
+adds each id whose meta file says `"finished":true` and that it does not
+have. Claude Code writes the meta file when the agent starts and adds
+`finished` when it returns, and a subagent's Bash carries its parent's
+session id (both measured), so an unfinished id is never counted. When the
+session has no `subagents` directory the block prints a `NOTE:` line: the
+lookup found nothing to read, which is not the same as no agents. Such an
+id is the session's own by the
 harness's record, not by the model's copy, so the snapshot guards do not
 apply to it and the lock guard does; an id whose agent never ran isolated
 (no worktree, no branch) prints nothing. The orchestrator still passes
@@ -1425,8 +1431,14 @@ case "$sid" in ''|*[!A-Za-z0-9-]*) sid= ;; esac
 own=" "
 if [ -n "$sid" ]; then
   set +f
+  sdirs=0
+  for f in "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/projects/*/"$sid"/subagents; do
+    [ -d "$f" ] && sdirs=1
+  done
+  [ "$sdirs" = 1 ] || echo "NOTE: no subagents record for session $sid; only the orchestrator's ids are cleaned"
   for f in "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/projects/*/"$sid"/subagents/agent-*.meta.json; do
     [ -f "$f" ] || continue
+    grep -q '"finished":true' "$f" 2>/dev/null || continue
     f=${f##*/agent-}; f=${f%.meta.json}
     case "$f" in ''|*[!a-z0-9]*) continue ;; esac
     case "$own" in *" $f "*) ;; *) own="$own$f " ;; esac
@@ -1574,9 +1586,11 @@ the run executes them. What they miss — a run that skipped its block, a
 dispatch outside any cepa command (a third-party skill whose agents a hook
 forced into isolation), a crashed session — is found by
 `plugins/cepa/scripts/agent-worktrees.sh`: report-only by default, `--remove`
-for coord@main, a repo bot or a solo session. It needs no ids or snapshot:
-a lock and a minimum age stand in for liveness. Its header owns its guards
-and limits; `/cepa:sweep` runs it in report mode.
+for coord@main, a repo bot or a solo session — never a worker (§11c) or a
+worktree coordinator. It needs no ids or snapshot: a lock and a minimum age
+stand in for liveness. The guards it shares with the cleanup block are the
+list above; its header owns only its own (the id shape, the age, the lock as
+liveness) and its limits. `/cepa:sweep` runs it in report mode.
 
 Every output line goes in the run's report — the §6 body, or a headless
 caller's structured summary as `agent_worktrees:`. A KEPT line is not an

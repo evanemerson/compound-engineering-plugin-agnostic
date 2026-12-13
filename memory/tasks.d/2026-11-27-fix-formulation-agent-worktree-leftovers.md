@@ -57,6 +57,9 @@ Measured (now recorded in `cepa:autonomy` §11):
   orchestrator passes the ids of readers that a project rule or a hook
   isolated. §11b's text now says it must, but that is a prompt contract (§11c
   stated limits).
+  **2026-12-13 (L123):** partly mitigated — §11b now also reads the session's
+  own finished agents from Claude Code's meta files, so its own agents no
+  longer rely on copied ids. Ids from other sources still do.
 
 ## 2026-11-27 — /cepa:review PR #147 findings deferred
 
@@ -79,3 +82,6 @@ Numbers are that file's.
 - [ ] **#18 P3** — `plugins/cepa/skills/autonomy/SKILL.md` §11b: the snapshot
   holds worktrees, not branches; a miscopied id can name another session's
   branch during its creation. Option: snapshot `refs/heads/worktree-agent-*`.
+  **2026-12-13 (L123):** advanced — ids read from the session's meta files are
+  not copied, and need `"finished":true`; ids passed only in `<ids>` keep
+  this gap.

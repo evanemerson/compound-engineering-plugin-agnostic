@@ -457,10 +457,10 @@ exec "$REAL_GIT" "$@"
         return m, "a1", ["KEPT {agent-a1}: git worktree remove refused"], {w: True}, {"worktree-agent-a1": True}
     # L123: the session's own agents, read from Claude Code's subagent meta
     # files, need no <ids> and no snapshot. SID is the fixtures' session id.
-    def meta(c, aid, session=None, project="-p"):
+    def meta(c, aid, session=None, project="-p", finished=True):
         d = os.path.join(c.cfg, "projects", project, session or SID, "subagents")
         os.makedirs(d, exist_ok=True)
-        open(os.path.join(d, "agent-%s.meta.json" % aid), "w").write('{"spawnedWithWorktree":true}\n')
+        open(os.path.join(d, "agent-%s.meta.json" % aid), "w").write('{"spawnedWithWorktree":true%s}\n' % (',"finished":true' if finished else ""))
     def own(m, c):
         c.before(); w = planted_agent(m); meta(c, "a1")
         return m, "", [REMOVED], {w: False}, {"worktree-agent-a1": False}
@@ -484,9 +484,16 @@ exec "$REAL_GIT" "$@"
         # An id in both <ids> and the meta files is handled once.
         c.before(); w = planted_agent(m); meta(c, "a1"); open(os.path.join(w, "u.txt"), "w").write("x\n")
         return m, "a1", ["KEPT {agent-a1}: has status lines (?? u.txt)"], {w: True}, {"worktree-agent-a1": True}
+    def own_unfinished(m, c):
+        # The meta file exists from the agent's start; without "finished"
+        # the agent may still run, so its id is not the session's to clean.
+        c.before(); w = planted_agent(m); meta(c, "a1", finished=False)
+        return m, "", ["UNCLAIMED {agent-a1}: new since this run's snapshot, not one of its own dispatches — left alone"], \
+               {w: True}, {"worktree-agent-a1": True}
     def other_session(m, c):
         c.before(); w = planted_agent(m); meta(c, "a1", session="other-session")
-        return m, "", ["UNCLAIMED {agent-a1}: new since this run's snapshot, not one of its own dispatches — left alone"], \
+        return m, "", ["NOTE: no subagents record for session %s; only the orchestrator's ids are cleaned" % SID,
+                       "UNCLAIMED {agent-a1}: new since this run's snapshot, not one of its own dispatches — left alone"], \
                {w: True}, {"worktree-agent-a1": True}
     def own_unset(m, c):
         # The meta file is there but CLAUDE_CODE_SESSION_ID is not: <ids> only.
@@ -497,7 +504,7 @@ exec "$REAL_GIT" "$@"
         # CLAUDE_CODE_SESSION_ID="../x" would reach projects/x/subagents.
         c.before(); w = planted_agent(m)
         os.makedirs(os.path.join(c.cfg, "projects", "x", "subagents"), exist_ok=True)
-        open(os.path.join(c.cfg, "projects", "x", "subagents", "agent-a1.meta.json"), "w").write("{}\n")
+        open(os.path.join(c.cfg, "projects", "x", "subagents", "agent-a1.meta.json"), "w").write('{"finished":true}\n')
         return m, "", ["UNCLAIMED {agent-a1}: new since this run's snapshot, not one of its own dispatches — left alone"], \
                {w: True}, {"worktree-agent-a1": True}
     def no_branch(m, c):
@@ -607,6 +614,7 @@ exec "$REAL_GIT" "$@"
              Case("own-pre-existing", own_pre_existing, sid=SID), Case("own-locked", own_locked, sid=SID),
              Case("own-gone", own_gone, sid=SID), Case("own-noise", own_noise, sid=SID),
              Case("own-dup-kept", own_dup_kept, sid=SID), Case("other-session", other_session, sid=SID),
+             Case("own-unfinished", own_unfinished, sid=SID),
              Case("bad-sid", bad_sid, sid="../x"), Case("own-unset-sid", own_unset),
              Case("snapshot-stray-line", stray_line, mode="remove\nextra"),
              Case("cleanup-stray-line", stray_line, clean_mode="remove\nextra"),
@@ -712,11 +720,13 @@ exec "$REAL_GIT" "$@"
         ("clean", "own-needs-snapshot", 'if [ -z "$snap" ] && [ -z "$mine" ]; then', 'if [ -z "$snap" ]; then', {"own-no-snapshot"}),
         ("clean", "own-needs-prior-check", '  [ -n "$mine" ] || case "$nl$snap$nl" in *"${nl}worktree $wt$nl"*)', '  case "$nl$snap$nl" in *"${nl}worktree $wt$nl"*)', {"own-pre-existing"}),
         ("clean", "own-gone-needs-prior-check", '    [ -n "$mine" ] || case "$nl$snap$nl" in *"$nl""worktree $wt$nl"*)', '    case "$nl$snap$nl" in *"$nl""worktree $wt$nl"*)', {"own-gone"}),
-        ("clean", "no-lock-guard", 'echo "KEPT $wt: locked (an agent still runs, or its session died)"; continue', 'true'),
+        ("clean", "no-lock-guard", 'echo "KEPT $wt: locked (an agent still runs, or its session died)"; continue', 'true', {"locked", "locked-no-reason", "own-locked"}),
         ("clean", "lock-needs-reason", '*"${nl}locked$nl"*|', '', {"locked-no-reason", "own-locked"}),
-        ("clean", "no-session-ids", '*) own="$own$f " ;;', '*) ;;'),
+        ("clean", "no-session-ids", '*) own="$own$f " ;;', '*) ;;', {"own", "own-no-snapshot", "own-pre-existing", "own-gone", "own-locked"}),
         ("clean", "no-sid-validation", "case \"$sid\" in ''|*[!A-Za-z0-9-]*) sid= ;; esac", ":", {"bad-sid"}),
         ("clean", "no-noise-skip", '! git rev-parse --verify -q "refs/heads/worktree-agent-$id" >/dev/null 2>&1; then continue; fi', 'false; then continue; fi', {"own-noise"}),
+        ("clean", "own-ignores-finished", "    grep -q '\"finished\":true' \"$f\" 2>/dev/null || continue\n", "", {"own-unfinished"}),
+        ("clean", "no-lookup-note", 'echo "NOTE: no subagents record', 'true "NOTE: no subagents record', {"other-session"}),
         ("clean", "no-dedupe", '  case "$nl$ids$nl" in *"$nl$f$nl"*) ;; *) ids="$ids$nl$f" ;; esac', '  ids="$ids$nl$f"', {"own-dup-kept"}),
         ("clean", "no-list-guard", 'if [ -z "$now" ]; then echo "KEPT agent-$id: git worktree list failed"; continue; fi', ":"),
         ("clean", "no-id-validation", 'case "$id" in *[!a-z0-9]*) echo "KEPT agent id ${id%%[!a-z0-9]*}…: not [a-z0-9]+"; continue ;; esac', ":"),

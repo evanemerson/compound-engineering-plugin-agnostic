@@ -1,5 +1,5 @@
 ---
-description: Scheduled residual sweep — drain cepa's own sinks (deferred findings, memory/tasks.d/ shards + legacy memory/tasks.md, PR residuals, hygiene routes) through the lfg pipeline and close each item in every sink it lives in, and report merged local branches no worktree holds. Use only on explicit user request or a scheduled invocation.
+description: Scheduled residual sweep — drain cepa's own sinks (deferred findings, memory/tasks.d/ shards + legacy memory/tasks.md, PR residuals, hygiene routes) through the lfg pipeline and close each item in every sink it lives in, and report merged local branches no worktree holds and agent worktrees any session left. Use only on explicit user request or a scheduled invocation.
 disable-model-invocation: true
 argument-hint: "[max items] [mode:headless]"
 ---
@@ -401,19 +401,23 @@ for R in "${CEPA_PLUGIN_ROOT:-}/scripts/resolve-plugin-root.sh" \
          "${CEPA_DEV:+$(git rev-parse --show-toplevel 2>/dev/null)/plugins/cepa/scripts/resolve-plugin-root.sh}"; do
   [ -f "$R" ] && . "$R" && break     # sets $CEPA_ROOT
 done
-if [ -n "${CEPA_ROOT:-}" ]; then
-  bash "$CEPA_ROOT/scripts/agent-worktrees.sh"
-else
+if [ -z "${CEPA_ROOT:-}" ]; then
   echo "agent worktrees: unverifiable (cepa plugin root not resolved; set CEPA_PLUGIN_ROOT)"
+elif [ ! -f "$CEPA_ROOT/scripts/agent-worktrees.sh" ]; then
+  echo "agent worktrees: unverifiable (no scripts/agent-worktrees.sh in $CEPA_ROOT — the loaded cepa is older than 1.66.0)"
+else
+  rc=0; bash "$CEPA_ROOT/scripts/agent-worktrees.sh" || rc=$?
+  [ "$rc" -eq 0 ] || echo "agent worktrees: FAILED rc=$rc"
 fi
 ```
 
 Put every line it prints, the `summary:` line included, in the report under
 `## Agent worktrees`. When it printed a `WOULD-REMOVE` or `WOULD-DELETE`
 line, add the command `bash <CEPA_ROOT>/scripts/agent-worktrees.sh --remove`
-to the report for the operator (coord@main, a repo bot, or a solo session —
-never a worker; the script header says why). An unresolved root is a named
-coverage gap, never a clean pass.
+to the report for the operator (who may run it: `cepa:autonomy` §11b, "The
+repo-wide net"). Output with no `summary:` line — an unresolved root, a
+missing script, a `FAILED` line — is a named coverage gap, never a clean
+pass.
 
 ## Step 3: Prioritize and Cap
 
@@ -421,7 +425,7 @@ coverage gap, never a clean pass.
 dispatches, and the compound-refresh run each consume a slot. Default 3;
 the argument overrides.
 
-**Source 5 is not a work item and consumes no slot.** It enumerates and
+**Sources 5 and 6 are not work items and consume no slot.** Each enumerates and
 reports; it builds nothing, dispatches nothing, and mutates nothing.
 Routing it through the cap would starve a real build to spend a slot on a
 list — and at the default cap of 3 that is one third of the run's capacity
@@ -447,7 +451,7 @@ Approved thread items replicate `resolve-pr.md`'s contract the same way.
 
 ## Step 5: Write Back
 
-**Source 5 is exempt from this step**, and the exemption is stated here
+**Sources 5 and 6 are exempt from this step**, and the exemption is stated here
 rather than left inferable from Step 3: its entries are enumerated, never
 consumed from a sink, so there is no canonical finding to close and no
 copy to strike. "Never left half-consumed" binds items that came *out* of
@@ -505,7 +509,8 @@ choice; the human answers it later, not synchronously), ending with a
 write-back — a cron report nobody reads is a no_sink violation in
 spirit; the awaiting-human list in particular must survive the run
 (§5: "a residual that produces no durable artifact and no report line
-is data loss"). **The merged-branch section below is part of that written
+is data loss"). **The merged-branch section below, and the
+`## Agent worktrees` section (source 6), are part of that written
 report**, for the same reason: a scheduled run's list that exists only on
 a dead stdout is the failure this whole command is built against.
 

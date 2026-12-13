@@ -47,10 +47,11 @@ prompt lacked `READ-ONLY:`).
 **Fixed on this branch (1.66.0):**
 - `cepa:autonomy` §11: the new measured row and the meta-file facts.
 - §11b cleanup: a lock guard; the session's own agent ids read from its meta
-  files when `CLAUDE_CODE_SESSION_ID` is set, so the block no longer depends
-  on the model copying ids (those ids skip the snapshot guards; the lock guard
-  applies). `scripts/check-dispatch-isolation.sh`: 13 new fixtures, 10 new
-  mutants with pinned killer sets, hermetic env.
+  files when `CLAUDE_CODE_SESSION_ID` is set, counted only when the meta file
+  says `"finished":true` (it is written at the agent's start), so the block no
+  longer depends on the model copying ids (those ids skip the snapshot guards;
+  the lock guard applies). `scripts/check-dispatch-isolation.sh` gains
+  fixtures and pinned-killer mutants for each new branch, with a hermetic env.
 - `plugins/cepa/scripts/agent-worktrees.sh`: the repo-wide net (report by
   default, `--remove` for coord@main, a repo bot or solo), with
   `scripts/check-agent-worktrees.sh` (fixtures + mutants) gated in
@@ -75,3 +76,28 @@ prompt lacked `READ-ONLY:`).
 - [ ] **U4 — dpc-pro cleanup** belongs to dpc-pro-bot (its L268). Once 1.66.0
   is loaded there: `bash <cepa root>/scripts/agent-worktrees.sh` (report), then
   `--remove`.
+
+## 2026-12-13 — /cepa:review PR #175 findings deferred
+
+Source: `todos/review-2026-12-13-093310-fix-formulation-agent-worktree-leak-2.md`.
+Numbers in brackets are that file's.
+
+- [ ] **R1 [#6] P2** — `agent-worktrees.sh` and the §11b cleanup block
+  implement the shared guards twice; each checker tests one side. Add a parity
+  leg (shared fixtures through both), or make the script the one
+  implementation.
+- [ ] **R2 [#10] P3** — `agent-worktrees.sh`: wrap `git status --ignored` in
+  `timeout` (a worktree with a large ignored tree slows the sweep).
+- [ ] **R3 [#11] P3** — `agent-worktrees.sh`: report a lock whose `(pid N)` is
+  dead as an operator candidate; prunable entries read "not its own git
+  toplevel" and are never pruned.
+- [ ] **R4 [#13] P3** — `agent-worktrees.sh` assumes GNU `stat -c` and git
+  2.31+ (`--path-format`); elsewhere every item is kept as "age unreadable".
+- [ ] **R5 [#14] P3** — §11b cleanup block: `git worktree remove … 2>/dev/null`
+  drops git's reason (the script now keeps it).
+- [ ] **R6 [#20] P3** — §11b own-id loop: a cleanup inside a subagent counts
+  finished siblings as the session's own (shared session id) and can remove a
+  clean, pushed sibling worktree the parent still wants. No data loss.
+  Filter by `spawnDepth`/`toolUseId`.
+- [ ] **R7 [#21] P3** — `agent-worktrees.sh`: parse `git worktree list
+  --porcelain -z`; a newline in a worktree path can forge a stanza.
