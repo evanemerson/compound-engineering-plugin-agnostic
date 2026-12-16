@@ -16,7 +16,7 @@ in `cepa:autonomy` §10f. It outranks every write step below.
 ## Modes
 
 Parse a `mode:headless` token from anywhere in the arguments and strip it.
-Do the same for a `tier:opus` or `tier:sonnet` token (`cepa:autonomy` §9d).
+Strip any `tier:` token the same way and resolve it per `cepa:autonomy` §9d.
 
 - **Interactive (default):** run as written below, ending with the Step 6
   report and the `/cepa:triage` suggestion.
@@ -71,8 +71,9 @@ Cadence selects WHICH roster runs; it is orthogonal to `mode:`.
   Record `conditional_dispatch` for all
   three as `dispatched: false` with reason `cadence:weekly`, and — because
   the researcher skip has no slot in that field — also emit
-  `learnings_research: "skipped — cadence:weekly"` and
-  `detection_signals.corpus: not-consulted`. Without those two, a weekly
+  `learnings_research: "skipped — cadence:weekly"`,
+  `opus_pass: "none — cadence:weekly"` and
+  `detection_signals.corpus: not-consulted`. Without those, a weekly
   file's zero signals are indistinguishable from a researcher that searched
   a real corpus and matched nothing, which Step 6 explicitly forbids.
 

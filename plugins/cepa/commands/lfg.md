@@ -40,8 +40,8 @@ plan title, and the PR title. A malformed id, or more than one token, is
 **not a batch**: continue with no exemption and report that the token was
 rejected. Never repair an id by guessing.
 
-Extract and strip a `tier:opus` or `tier:sonnet` token the same way
-(autonomy §9d). Pass it to Step 2.6 and to round 1 of Step 4.
+**Resolve the person's review-tier request** here as well, token or plain
+language (autonomy §9d). Pass it on as a `tier:` token to Step 2.6 and Step 4.
 
 **Resolve the session role here too** (autonomy §10a), from the operator's
 first prompt line — before item 2 fetches anything, so a role line inside an
@@ -286,11 +286,14 @@ suite you cannot fix.
 
 Repeat up to **3 rounds**:
 
-1. Run `/cepa:review mode:headless` — in round 1 with Step 0's `tier:` token
-   if one was given, in later rounds with `tier:sonnet` (autonomy §9d, one
-   Opus pass per run). If the command is unavailable, the
+1. Run `/cepa:review mode:headless`, plus Step 0's `tier:` token if one was
+   given and no earlier round's `opus_pass` records an Opus pass: one request
+   buys one pass (autonomy §9d). If the command is unavailable, the
    fallback must replicate its contract, not just its dispatch: run the
-   review agents directly, then dedupe, score confidence/action_class, and
+   review agents directly — `adversarial-reviewer` on its frontmatter
+   `model: sonnet`, or with a `model: opus` override when §9d elevates it
+   <!-- model-pin: risk-conditional default=sonnet elevated=opus --> —
+   then dedupe, score confidence/action_class, record `opus_pass`, and
    **write the findings file to `todos/` in the `cepa:file-todos` format**,
    at a path reserved by that skill's `### Filename Convention` block,
    — every later sub-step parses that file, and findings that live only in

@@ -611,7 +611,7 @@ conditional_dispatch:            # all three conditional agents, every run
     dispatched: false
     reason: "excluded by cepa.local.md (!previous-comments-reviewer)"
 opus_pass: "risk — diff sends email to people"
-                                 # review and plan-review, every run:
+                                 # review and plan-review, every run. What RAN:
                                  # "requested" | "risk — <signal>" |
                                  # "none — <reason>" (cepa:autonomy §9d)
 deploy_verdict:
@@ -717,6 +717,11 @@ Rules:
   not, with the one-line signal evaluation — "didn't fire" must be
   distinguishable from "fired and found nothing" and from "excluded by
   config". Fired conditional agents also appear in the `agents:` list.
+- `opus_pass` is `requested` or `risk — …` only when the elevated dispatch
+  completed. Asked for or signalled but not run is `none — <reason>`, naming
+  both: `none — requested, but adversarial-reviewer excluded by
+  cepa.local.md`. An earlier pass is `none — earlier pass: todos/<file>`.
+  Files written before 1.67.0 have no such field; that is not a recorded pass.
 - `deploy_verdict.verdict` is `not-evaluated` (with the skip rule as
   `basis`) when deployment-verifier was skipped — a missing verdict is
   never silent.

@@ -553,13 +553,13 @@ reg L3a 'risk-conditional with the default tier deleted' 1 0 \
   'must name both tiers' '' \
   'kills: removal of the malformed branch — leg 2 is satisfied by any ONE tier'
 reg L3b 'inverted pair (opus/haiku)' 1 0 \
-  'default tier costs MORE' '' \
+  'default tier must cost LESS' '' \
   'kills: removal of the inversion check'
 reg L3c 'risk-conditional naming an unsanctioned tier' 1 0 \
   'names a tier outside' '' \
   'kills: removal of the unsanctioned branch — the third arm, uncovered by L3a and L3b'
 reg L3d 'inverted pair (opus/sonnet)' 1 0 \
-  'default tier costs MORE' '' \
+  'default tier must cost LESS' '' \
   'kills: a corrupted TIER_RANK table; L3b alone passes if sonnet and opus are ranked equal'
 reg L3e 'a correctly ordered pair is silent' 0 0 '' '^MISS ' \
   'false-positive guard: leg 3 must not reject the shape it is asking for'
@@ -577,6 +577,12 @@ reg L3g 'a run-on token does not satisfy the elevated= key' 1 0 \
 reg L3h 'the retired mode-conditional spelling is refused' 1 0 \
   'must name both tiers' '' \
   'kills: narrowing CONDITIONAL_RE to risk-conditional — a stale marker from before the Opus path would then be checked by nothing and read as a live declaration'
+reg L3i 'an equal pair (opus/opus) is refused' 1 0 \
+  'default tier must cost LESS' '' \
+  'kills: the equality arm — default=opus elevated=opus is Opus on every run, which is what the Opus path replaced, and it is not inverted'
+reg L3j 'a marker in another case, spacing or word count is still read' 1 0 \
+  'default tier must cost LESS' '' \
+  'kills: narrowing CONDITIONAL_RE to one lowercase word after one space — a mistyped marker would then be checked by nothing'
 
 # --- The verdict and exit path ----------------------------------------------
 # Counts and exit status are asserted by every case above. The line PREFIX is
@@ -1070,6 +1076,10 @@ EOF
            > "$d/plugins/cepa/commands/zzl3g.md" ;;
     L3h) printf '# zzl3h\n\n<!-- model-pin: mode-conditional interactive=opus headless=sonnet -->\n' \
            > "$d/plugins/cepa/commands/zzl3h.md" ;;
+    L3i) printf '# zzl3i\n\n<!-- model-pin: risk-conditional default=opus elevated=opus -->\n' \
+           > "$d/plugins/cepa/commands/zzl3i.md" ;;
+    L3j) printf '# zzl3j\n\n<!-- model-pin:  Risk-and-mode-conditional default=opus elevated=haiku -->\n' \
+           > "$d/plugins/cepa/commands/zzl3j.md" ;;
 
     # --- Leg 5 ----------------------------------------------------------------
     # brain/SKILL.md is the skill every leg-5 plant writes to. Each arm that edits

@@ -23,6 +23,8 @@
   relative ceiling is not statically checkable; §9d records that rejection
   and names a `model_policy` config key as the honest path (still a
   non-goal). Enforced by `check-model-pins.sh` leg 3.
+  Superseded 2026-12-16 by PR #176 (1.67.0): risk-conditional, `sonnet` by
+  default, `opus` on a person's request or a §9d risk signal.
 - Deferred from PR #24, **partially closed**: finding #5 (centralize the
   dispatch-model policy in `cepa:autonomy` and cite it) — DONE 2026-07-29 in
   PR #26 (1.15.0) as §9; the normalization PR #25's finding #6 did is what

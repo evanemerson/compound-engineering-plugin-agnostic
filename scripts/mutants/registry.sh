@@ -331,9 +331,14 @@ mut l3-marker-boundary "$CHK" \
   'LOOSENING. kills: the left word boundary on the elevated= key, so a run-on token like unelevated=opus satisfies it. Expected killer: L3g.'
 
 mut l3-retired-marker "$CHK" \
-  "CONDITIONAL_RE='model-pin: [a-z]+-conditional'" \
-  "CONDITIONAL_RE='model-pin: risk-conditional'" \
+  "CONDITIONAL_RE='model-pin:[[:space:]]*[A-Za-z-]+-conditional'" \
+  "CONDITIONAL_RE='model-pin:[[:space:]]*[A-Za-z-]*[Rr]isk[A-Za-z-]*-conditional'" \
   'kills: reading every conditional marker — a stale mode-conditional declaration would be checked by nothing and read as live. Expected killer: L3h.'
+
+mut l3-marker-shape "$CHK" \
+  "CONDITIONAL_RE='model-pin:[[:space:]]*[A-Za-z-]+-conditional'" \
+  "CONDITIONAL_RE='model-pin: [a-z]+-conditional'" \
+  'kills: reading a marker in another case, spacing or word count — a mistyped marker would be checked by nothing. Expected killer: L3j.'
 
 mut l3-malformed "$CHK" \
   "    if [ -z \"\$dflt\" ] || [ -z \"\$elev\" ]; then" \
@@ -346,9 +351,14 @@ mut l3-unsanctioned "$CHK" \
   'kills: the unsanctioned arm — the third arm, which L3a and L3b do not reach. Expected killer: L3c.'
 
 mut l3-inverted "$CHK" \
-  "    if [ \"\$rd\" -gt \"\$re\" ]; then" \
-  "    if [ \"\$rd\" -gt 9 ]; then" \
+  "    if [ \"\$rd\" -gt \"\$re\" ] || [ \"\$dflt\" = \"\$elev\" ]; then" \
+  "    if [ \"\$rd\" -gt 9 ] || [ \"\$dflt\" = \"\$elev\" ]; then" \
   'kills: the inversion check — an ordinary run costing more than an elevated one. Expected killers: L3b, L3d.'
+
+mut l3-equal "$CHK" \
+  "    if [ \"\$rd\" -gt \"\$re\" ] || [ \"\$dflt\" = \"\$elev\" ]; then" \
+  "    if [ \"\$rd\" -gt \"\$re\" ]; then" \
+  'kills: the equality arm — default=opus elevated=opus would pass and make every run Opus. Expected killer: L3i.'
 
 mut l3-tab-read "$CHK" \
   "    while IFS=\$'\t' read -r cln ckind cdetail; do" \

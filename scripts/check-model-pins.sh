@@ -9,16 +9,16 @@
 #   Leg 2: dispatch instructions in command and skill bodies carry a pin
 #   nearby, or an explicit prose-suppression marker.
 #   Leg 3: a dispatch declared risk-conditional (autonomy §9d) names both
-#   tiers IN THE MARKER, both are sanctioned, and the default tier never
-#   costs more than the elevated one. Leg 2 is satisfied by any ONE
+#   tiers IN THE MARKER, both are sanctioned, and the default tier costs
+#   less than the elevated one. Leg 2 is satisfied by any ONE
 #   sanctioned tier, so deleting the default half of a pair would
 #   otherwise pass clean — the silent-regression class this repo keeps
 #   shipping.
 #
 #   Leg 3's STATED LIMIT: it checks the pair's shape and direction, never
 #   whether the values match the tier §9c's ladder mandates for that
-#   dispatch. `default=haiku elevated=haiku` passes — both sanctioned,
-#   not inverted — while silently closing the Opus path §9d describes.
+#   dispatch. `default=haiku elevated=opus` passes — both sanctioned,
+#   well ordered — while every ordinary run drops below §9c's sonnet.
 #   Closing that needs a path→expected-tier table in this script, which is
 #   the hardcoded-coupling class CLAUDE.md documents drifting three times.
 #   So it is deliberately a human review obligation, recorded here rather
@@ -165,11 +165,11 @@ SUPPRESS_MARKER='model-pin: prose'
 #
 # Self-contained and single-line on purpose: the declaration cannot drift
 # with prose reflow, and leg 3 can check the identity and direction of the
-# pair. ANY `<word>-conditional` marker is read, so the retired mode-conditional
-# spelling is a MISS instead of a marker nothing checks (control L3h).
-CONDITIONAL_RE='model-pin: [a-z]+-conditional'
-# Cost order, cheapest first. Used ONLY to assert default <= elevated — an
-# ordinary run must never cost more than the one a risk signal elevates.
+# pair. ANY `<words>-conditional` marker is read, whatever its case or spacing, so
+# the retired mode-conditional spelling is a MISS, not unchecked (L3h, L3j).
+CONDITIONAL_RE='model-pin:[[:space:]]*[A-Za-z-]+-conditional'
+# Cost order, cheapest first. Used ONLY to assert default < elevated — an
+# ordinary run must cost less than the one a risk signal elevates.
 # This is the invariant behind the whole risk-conditional idea; without it
 # the pin could be inverted and still pass as "a branch exists".
 TIER_RANK_haiku=1
@@ -386,7 +386,7 @@ scan_conditional() {
       printf '%s\tunsanctioned\tdefault=%s elevated=%s\n' "$ln" "$dflt" "$elev"
       continue
     fi
-    if [ "$rd" -gt "$re" ]; then
+    if [ "$rd" -gt "$re" ] || [ "$dflt" = "$elev" ]; then
       printf '%s\tinverted\tdefault=%s elevated=%s\n' "$ln" "$dflt" "$elev"
       continue
     fi
@@ -444,7 +444,7 @@ for d in "${SCAN_DIRS[@]+"${SCAN_DIRS[@]}"}"; do
         unsanctioned)
           miss "model-pin: ${f}:${cln} — risk-conditional names a tier outside ${ALLOWED_TIERS// /, } (read: ${cdetail}); autonomy §9b" ;;
         inverted)
-          miss "model-pin: ${f}:${cln} — default tier costs MORE than elevated (read: ${cdetail}); an ordinary run must never exceed an elevated one, autonomy §9c-9d" ;;
+          miss "model-pin: ${f}:${cln} — default tier must cost LESS than elevated (read: ${cdetail}); an equal or inverted pair is no Sonnet default, autonomy §9c-9d" ;;
       esac
       misses=$((misses + 1))
     done < <(scan_conditional "$f")

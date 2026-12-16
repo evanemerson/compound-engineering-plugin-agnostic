@@ -4,8 +4,10 @@
 
 - [ ] P3 — plugins/cepa/scripts/check-model-pins.sh leg 3 — cannot verify a
   declared pair matches the tier §9c's ladder mandates:
-  `interactive=haiku headless=haiku` passes (both sanctioned, not inverted)
-  while silently downgrading a panel §9c puts at opus. Closing it needs a
+  `default=haiku elevated=opus` passes (both sanctioned, well ordered) while
+  silently dropping the ordinary run below §9c's sonnet. (Re-measured
+  2026-12-16, PR #176: the marker is now risk-conditional, and an equal pair
+  is a MISS.) Closing it needs a
   path→expected-tier table in the script — the hardcoded-coupling class that
   drifted three times (#6/#7/#8), plausibly worse than the gap. Documented in
   the script header AND §9f's "what the checker does NOT cover" table so a

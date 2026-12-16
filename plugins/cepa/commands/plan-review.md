@@ -23,7 +23,7 @@ in `cepa:autonomy` §10f. It outranks every write step below.
 ## Modes
 
 Parse a `mode:headless` token from anywhere in the arguments and strip it.
-Do the same for a `tier:opus` or `tier:sonnet` token (`cepa:autonomy` §9d).
+Strip any `tier:` token the same way and resolve it per `cepa:autonomy` §9d.
 
 - **Interactive (default):** run as written; end with the Step 6 report
   and the `/cepa:triage` suggestion — triage is the decision surface for
@@ -100,9 +100,8 @@ type), seeded with `references/subagent-template.md` + the persona file +
 the document content + the slots.
 <!-- model-pin: risk-conditional default=sonnet elevated=opus -->
 Pass each one an explicit **`model: sonnet`** override, or **`model: opus`**
-for the whole panel when `cepa:autonomy` §9d elevates the run: the person
-asked for Opus, or what the plan would build carries a §9d risk signal. State
-the tier and its reason in the panel announcement. Personas are
+for the whole panel when `cepa:autonomy` §9d elevates the run. State the tier
+and its reason in the panel announcement. Personas are
 read-only. All dispatch in parallel; a failed persona is a named coverage
 gap in the findings file, never a blocked run. Record non-dispatched conditional personas with the
 reason — a non-dispatch must never be indistinguishable from a clean pass.

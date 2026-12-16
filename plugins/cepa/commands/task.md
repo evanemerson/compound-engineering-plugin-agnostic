@@ -82,7 +82,8 @@ token from the arguments before the remainder is read as the task
 description** — left in, it lands in the branch name, the plan title, and the
 PR title. A malformed id, or more than one token, is **not a batch**:
 continue with no exemption and say the token was rejected. Never repair an id
-by guessing.
+by guessing. Resolve the person's review-tier request in the same pass, token
+or plain language (`cepa:autonomy` §9d), for 3.1b and 4.3.
 
 With a valid id, run the sibling query in `cepa:autonomy` §2b, substituting
 the id. It is the one copy of the anchored match: never write a local copy of
@@ -330,8 +331,8 @@ git commit -m "docs: add implementation plan for <feature>"
 ### 3.1b Plan Review
 
 Run `/cepa:plan-review` on the committed plan — never build from an
-unreviewed plan. *[autonomy-convertible]* When the person asked for a review
-model, pass it here and in 4.3 as a `tier:` token (autonomy §9d).
+unreviewed plan. *[autonomy-convertible]* Add the `tier:` token from 1.1 if
+the person asked for a review model.
 
 - **Gated mode:** run it interactive. P1 `mechanical`/`corroborated`
   findings are fixed in the plan immediately; `judgment`-class P1s —
@@ -465,7 +466,9 @@ into a production deploy proposal.
 
 Run `/cepa:review` if `cepa.local.md` exists in the project, otherwise fall
 back to `/pr-review-toolkit:review-pr`. Invoke it as `/cepa:review
-mode:headless` in BOTH gated and full autonomy — this is a sub-step, so
+mode:headless`, plus the `tier:` token from 1.1 if the person asked for one,
+in BOTH gated and full autonomy (the pr-review-toolkit fallback cannot honor
+that token; say so in the report). This is a sub-step, so
 review returns its structured summary (no interactive `## Next steps` tail
 of its own); the human interaction lives in 4.4 below and the run's single
 final tail in Phase 5.4. (Headless still writes the findings file and
