@@ -1,6 +1,6 @@
 ---
 description: Run parallel review agents on current changes, collect findings with P1/P2/P3 severity, write results to todos/
-argument-hint: "[PR number] [cadence:weekly] [mode:headless]"
+argument-hint: "[PR number] [cadence:weekly] [mode:headless] [tier:opus|tier:sonnet]"
 allowed-tools: Write, Edit, Bash(git diff:*), Bash(git log:*), Bash(git status:*), Bash(git show:*), Bash(git symbolic-ref:*), Bash(git rev-parse:*), Bash(git fetch:*), Bash(git worktree:*), Bash(git add:*), Bash(git commit:*), Bash(git push:*), Bash(gh pr diff:*), Bash(gh pr view:*), Bash(gh repo view:*), Bash(command -v:*), Bash(git check-ignore:*), Bash(timeout -k 5 60 graphify update:*), Bash(timeout -k 5 60 graphify affected:*), Bash(timeout -k 5 60 graphify explain:*), Bash(timeout -k 5 60 graphify query:*), Bash(bash:*), Bash(git branch:*), Bash(git for-each-ref:*), Bash(git rev-list:*), Bash(orca-ide status:*), Bash(orca-ide skills get:*), Bash(orca-ide orchestration send:*), Bash(orca-ide orchestration ask:*), Bash(orca-ide orchestration check:*), Bash(bash "$CEPA_ROOT/scripts/orca-nudge.sh":*), Bash(bash "$CEPA_ROOT/scripts/orca-send.sh":*), Bash(bash "$CEPA_ROOT/scripts/orca-health.sh":*), Bash(bash "$CEPA_ROOT/scripts/orca-rebind.sh":*), Bash(bash "$CEPA_ROOT/scripts/orca-lane.sh":*), Bash(bash "$CEPA_ROOT/scripts/orca-attention.sh":*)
 ---
 
@@ -16,6 +16,7 @@ in `cepa:autonomy` §10f. It outranks every write step below.
 ## Modes
 
 Parse a `mode:headless` token from anywhere in the arguments and strip it.
+Do the same for a `tier:opus` or `tier:sonnet` token (`cepa:autonomy` §9d).
 
 - **Interactive (default):** run as written below, ending with the Step 6
   report and the `/cepa:triage` suggestion.
@@ -351,11 +352,12 @@ Launch agents in parallel. For each active agent listed in `cepa.local.md`, disp
   diff and the instruction to perform its review. Never tell an agent its
   checkout is on the PR branch.
 - **no model override** — every agent in this plugin pins its tier in its
-  own frontmatter (`model: sonnet` across the roster, `model: opus` for
-  `adversarial-reviewer`), and per autonomy §9a a Task-call override beats
-  frontmatter and would stomp that deliberate pin. Companions from other
-  plugins are the exception; they follow §9e's check-then-override rule,
-  restated below only for the dispatch step that applies it.
+  own frontmatter (`model: sonnet`), and per autonomy §9a a Task-call
+  override beats frontmatter and would stomp that deliberate pin. Two
+  exceptions: an `adversarial-reviewer` that §9d elevates takes
+  `model: opus`, and companions from other plugins follow §9e's
+  check-then-override rule, restated below only for the dispatch step that
+  applies it.
 
 **Research agents (run first, feed context to review agents):**
 - `learnings-researcher` — Search `docs/solutions/` and `CLAUDE.md` for relevant past learnings
@@ -450,8 +452,12 @@ project opts out of one by adding `- !agent-name` to its
 `dispatched: false` with reason `cadence:weekly`.
 - `adversarial-reviewer` — dispatch when the diff is large (roughly 300+
   changed lines) OR touches risky paths: payments/billing, auth/session,
-  PHI/PII-flagged fields (per `## Compliance`), or data migrations. Failure-
-  scenario construction on the code most likely to hurt.
+  PHI/PII-flagged fields (per `## Compliance`), or data migrations, OR the
+  `cepa:autonomy` §9d Opus path applies (a risk signal, or the person asked
+  for Opus). Failure-scenario construction on the code most likely to hurt.
+  <!-- model-pin: risk-conditional default=sonnet elevated=opus -->
+  It runs on its frontmatter `model: sonnet`; pass a `model: opus` override
+  only when §9d elevates the run. State the tier and its reason in one line.
 - `reliability-reviewer` — dispatch when the diff touches task-queue code,
   webhooks, scheduled jobs, transaction blocks with side effects, external
   API calls, locks, or cache invalidation.
@@ -534,8 +540,9 @@ reads as false absence of coupling.
 
 Launch ALL active agents in parallel (use multiple Task tool calls in a
 single message), each carrying its tier per autonomy §9: this plugin's
-agents pin `model: sonnet` (or `model: opus`) in frontmatter and take no
-override (§9a); companions take the check-then-override rule (§9e).
+agents pin `model: sonnet` in frontmatter and take no override (§9a), except
+an elevated `adversarial-reviewer` (§9d); companions take the
+check-then-override rule (§9e).
 
 **Integration Dispatch (optional):** when `cepa.local.md` has an
 `## Integrations` section AND the named skill is installed (skip silently
@@ -579,7 +586,7 @@ the findings into the file it printed, in the
 **`cepa:file-todos` skill format — that skill is the single canonical spec**
 (YAML frontmatter with the `summary` block including `applied`/`deferred`
 counters, the Run Metadata fields — `agents_skipped`,
-`conditional_dispatch`, `deploy_verdict`, `detection_signals` (and
+`conditional_dispatch`, `opus_pass`, `deploy_verdict`, `detection_signals` (and
 `learnings_research` on researcher failure), plus the `grounding` block
 whenever `cepa.local.md` configures a `grounding:` key: emit it on EVERY
 such run and every path (fresh, stale, degraded, unavailable) — for

@@ -85,7 +85,7 @@ Conditional tier — dispatched by diff signals, no roster listing needed
 
 | Agent | Purpose |
 |---|---|
-| `adversarial-reviewer` | Failure-scenario construction on large/risky diffs (payments, auth, PHI, migrations) |
+| `adversarial-reviewer` | Failure-scenario construction on large/risky diffs (payments, auth, PHI, migrations, email to people); Sonnet by default, Opus on risk or request |
 | `reliability-reviewer` | Retries, timeouts, idempotency, races on queue/webhook/transaction code |
 | `previous-comments-reviewer` | Verifies prior review findings weren't lost or re-broken |
 

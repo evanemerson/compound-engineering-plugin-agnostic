@@ -166,7 +166,7 @@ mut tier-inherit "$CHK" \
 mut tier-fable "$CHK" \
   "ALLOWED_TIERS='sonnet opus haiku'" \
   "ALLOWED_TIERS='sonnet opus haiku fable'" \
-  'kills: admitting the top tier to automatic dispatch. Expected killer: L1p. L3c plants fable in a mode-conditional marker, where tier_rank rejects it independently, so it cannot reach leg 1.'
+  'kills: admitting the top tier to automatic dispatch. Expected killer: L1p. L3c plants fable in a risk-conditional marker, where tier_rank rejects it independently, so it cannot reach leg 1.'
 
 # ===========================================================================
 # Shared config: the tier cost ladder
@@ -175,7 +175,7 @@ mut tier-fable "$CHK" \
 mut rank-default "$CHK" \
   "    *) printf '0' ;;" \
   "    *) printf '1' ;;" \
-  'kills: the unranked-tier sentinel — an unsanctioned tier in a mode-conditional marker silently acquires a rank. Expected killer: L3c.'
+  'kills: the unranked-tier sentinel — an unsanctioned tier in a risk-conditional marker silently acquires a rank. Expected killer: L3c.'
 
 mut rank-sonnet "$CHK" \
   "TIER_RANK_sonnet=2" \
@@ -313,37 +313,42 @@ mut l2-unreadable-branch "$CHK" \
   'kills: the leg 2 UNREADABLE arm — the sentinel is then warned about as if it were a line number. Expected killer: L2f.'
 
 # ===========================================================================
-# Leg 3: mode-conditional pairs
+# Leg 3: risk-conditional pairs
 # ===========================================================================
 
 mut l3-grep-rc "$CHK" \
-  "  hits=\$(grep -naF \"\$MODECOND_MARKER\" \"\$f\" 2>/dev/null)
+  "  hits=\$(grep -naE \"\$CONDITIONAL_RE\" \"\$f\" 2>/dev/null)
   grc=\$?
   if [ \"\$grc\" -gt 1 ]; then printf 'UNREADABLE\n'; return; fi" \
-  "  hits=\$(grep -naF \"\$MODECOND_MARKER\" \"\$f\" 2>/dev/null)
+  "  hits=\$(grep -naE \"\$CONDITIONAL_RE\" \"\$f\" 2>/dev/null)
   grc=\$?
   if [ \"\$grc\" -gt 9 ]; then printf 'UNREADABLE\n'; return; fi" \
   'kills: leg 3 own read-error check. Leg 3 must not lean on leg 2 catching the same file first — that is loop order, not a guarantee.'
 
 mut l3-marker-boundary "$CHK" \
-  "      sed -n 's/.*[^a-z]interactive=\\([a-z]*\\).*/\\1/p' | tr '[:upper:]' '[:lower:]')" \
-  "      sed -n 's/.*interactive=\\([a-z]*\\).*/\\1/p' | tr '[:upper:]' '[:lower:]')" \
-  'LOOSENING. kills: the left word boundary on the interactive= key, so a run-on token like noninteractive=haiku satisfies the branch. Expected killer: L3g.'
+  "      sed -n 's/.*[^a-z]elevated=\\([a-z]*\\).*/\\1/p' | tr '[:upper:]' '[:lower:]')" \
+  "      sed -n 's/.*elevated=\\([a-z]*\\).*/\\1/p' | tr '[:upper:]' '[:lower:]')" \
+  'LOOSENING. kills: the left word boundary on the elevated= key, so a run-on token like unelevated=opus satisfies it. Expected killer: L3g.'
+
+mut l3-retired-marker "$CHK" \
+  "CONDITIONAL_RE='model-pin: [a-z]+-conditional'" \
+  "CONDITIONAL_RE='model-pin: risk-conditional'" \
+  'kills: reading every conditional marker — a stale mode-conditional declaration would be checked by nothing and read as live. Expected killer: L3h.'
 
 mut l3-malformed "$CHK" \
-  "    if [ -z \"\$inter\" ] || [ -z \"\$head\" ]; then" \
-  "    if [ -z \"\$inter\" ] && [ -z \"\$head\" ]; then" \
-  'kills: the malformed arm for a HALF-declared pair — leg 2 is satisfied by any one tier, so a deleted headless branch would pass clean. Expected killer: L3a.'
+  "    if [ -z \"\$dflt\" ] || [ -z \"\$elev\" ]; then" \
+  "    if [ -z \"\$dflt\" ] && [ -z \"\$elev\" ]; then" \
+  'kills: the malformed arm for a HALF-declared pair — leg 2 is satisfied by any one tier, so a deleted default tier would pass clean. Expected killer: L3a.'
 
 mut l3-unsanctioned "$CHK" \
-  "    if [ \"\$ri\" -eq 0 ] || [ \"\$rh\" -eq 0 ]; then" \
+  "    if [ \"\$rd\" -eq 0 ] || [ \"\$re\" -eq 0 ]; then" \
   "    if false; then" \
   'kills: the unsanctioned arm — the third arm, which L3a and L3b do not reach. Expected killer: L3c.'
 
 mut l3-inverted "$CHK" \
-  "    if [ \"\$rh\" -gt \"\$ri\" ]; then" \
-  "    if [ \"\$rh\" -gt 9 ]; then" \
-  'kills: the inversion check — an unattended run costing more than the attended one it mirrors. Expected killers: L3b, L3d.'
+  "    if [ \"\$rd\" -gt \"\$re\" ]; then" \
+  "    if [ \"\$rd\" -gt 9 ]; then" \
+  'kills: the inversion check — an ordinary run costing more than an elevated one. Expected killers: L3b, L3d.'
 
 mut l3-tab-read "$CHK" \
   "    while IFS=\$'\t' read -r cln ckind cdetail; do" \

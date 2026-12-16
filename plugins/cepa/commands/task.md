@@ -330,7 +330,8 @@ git commit -m "docs: add implementation plan for <feature>"
 ### 3.1b Plan Review
 
 Run `/cepa:plan-review` on the committed plan — never build from an
-unreviewed plan. *[autonomy-convertible]*
+unreviewed plan. *[autonomy-convertible]* When the person asked for a review
+model, pass it here and in 4.3 as a `tier:` token (autonomy §9d).
 
 - **Gated mode:** run it interactive. P1 `mechanical`/`corroborated`
   findings are fixed in the plan immediately; `judgment`-class P1s —

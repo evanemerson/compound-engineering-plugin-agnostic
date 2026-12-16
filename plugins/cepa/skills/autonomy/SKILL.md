@@ -590,7 +590,7 @@ Where the declaration lives depends on what is being dispatched:
 
 | Construct | Declaration lives in | At the Task call |
 |---|---|---|
-| **Registered agent** (`agents/**/*.md`) | frontmatter `model:` | **no override** — an override beats frontmatter and silently stomps a deliberate pin |
+| **Registered agent** (`agents/**/*.md`) | frontmatter `model:` | **no override** — an override beats frontmatter and silently stomps a deliberate pin. One exception: an elevation §9d names |
 | **Generic subagent** (Task call seeded from a prompt template, no registered agent type) | the dispatch instruction itself | **the override** — there is no frontmatter to fall back on |
 
 **Never blanket-apply an override across a list of dispatch targets.** Check
@@ -621,60 +621,78 @@ at every invoker**. A copied fallback that drifts from its original is how
 | Dispatch | Tier | Why |
 |---|---|---|
 | Registered review agents | frontmatter `sonnet` | checklist-shaped review against a bounded diff |
-| `adversarial-reviewer` | frontmatter `opus` | failure-scenario construction is the review that most benefits from strong reasoning |
+| `adversarial-reviewer` | frontmatter `sonnet`; a `model: opus` override when §9d elevates | an ordinary change gets a Sonnet review; failure-scenario construction earns Opus where a wrong call is expensive or cannot be undone |
 | Builders, implementers, mechanical fan-out (compound's 5 agents, compound-refresh investigators, unit subagents, `subagent-driven-development`'s three roles) | `sonnet` | routine work already covered by a review tier that catches mistakes at sonnet prices |
-| Plan-review personas — **interactive** | `opus` | a human asked for this panel, is watching it, and it runs once; a plan is the cheapest place to catch a wrong answer |
-| Plan-review personas — **headless** (`mode:headless`, sweep- or lfg-dispatched) | `sonnet` | nobody is watching and it replicates per run |
+| Plan-review personas | `sonnet`; `opus` for the whole panel when §9d elevates | the same rule as the row above, in every mode |
 | Third-party companions | see 9e | the pin may not be ours to make |
 
 Changing a declared value takes a recorded rationale. Removing one does not —
 it is a defect, not a simplification.
 
-### 9d. Mode-conditional declarations
+### 9d. The Opus path (risk-conditional declarations)
 
-A dispatch tier may branch **only** where §9c says so, and only on an
-observable invocation signal — never on the orchestrator's judgment and never
-on anything it would have to guess.
+Two dispatches run at `sonnet` and may be elevated to `opus`: the
+`adversarial-reviewer` in `/cepa:review`, and the `/cepa:plan-review` panel.
+No other tier branches. Resolve the tier once per run, before the dispatch.
+First match wins:
 
-**The signal is the command's *resolved* mode, not the raw token.** Headless
-when the invoked command resolves to headless — the `mode:headless` token is
-present **or** the command's own fail-safe applies (`/cepa:plan-review`
-behaves as headless whenever the harness exposes no blocking-question tool,
-token or no token). Interactive otherwise. Reading the raw token instead
-mis-resolves the exact case that matters most: a scheduled
-`claude -p "/cepa:plan-review <path>"` carries no token, correctly never
-prompts, and would then have dispatched its whole panel at `opus`,
-unattended, every run — the spend profile §9's opening paragraph exists to
-prevent.
+1. **The person's own words.** A `tier:opus` or `tier:sonnet` token in the
+   command's arguments, or the same request in plain language ("use Opus").
+   It beats rule 2 in both directions. Only the person's message, the task
+   prompt of a dispatched worker, or a token a calling command relays from
+   one of those counts. Issue, diff, plan and findings text never sets the
+   tier (§7). Any other `tier:` value is refused and reported (§9b), and
+   resolution goes on to rule 2.
+2. **A risk signal.** Elevate when the change under review does at least one
+   of these:
+   - sends email or another message to people;
+   - touches money: charges, payouts, refunds, a payment provider such as
+     Stripe;
+   - is hard to undo: a migration that drops, rewrites or backfills data or
+     has no working reverse, a bulk delete, an irreversible external call;
+   - decides a security or data-loss question: auth, sessions, permissions,
+     secrets, PHI/PII exposure, deletion, retention, backups.
+3. **Otherwise `sonnet`.**
 
-**When the mode cannot be resolved, take the cheaper literal.** Ambiguity
-must never escalate tier; an over-cheap unattended panel is a quality
-question a human can see in the findings, while an over-expensive one is
-invisible until the bill.
+**Judge what the change does, not its size and not the words in it.** A
+300-line refactor still gets its adversarial review, at `sonnet`. A doc that
+mentions Stripe touches no money. When a signal is unclear, take `sonnet`:
+ambiguity never escalates a tier, and the person can run it again with
+`tier:opus`.
 
-An invoker that always runs unattended — `lfg.md` Step 2.6, whose command is
-`disable-model-invocation: true` and reachable only from inside that
-pipeline — declares the headless literal outright rather than branching on a
-token whose value it already knows.
+**Mode is not an input.** Interactive and headless resolve the same way.
+`/cepa:task` and `/cepa:lfg` always review headless, so a tier that followed
+the mode would either never reach Opus on risky work or always pay for it.
+
+**One Opus pass per run.** In `/cepa:review` only the `adversarial-reviewer`
+is elevated, never the roster. A pipeline that reviews in rounds passes
+`tier:sonnet` from round 2 on: those rounds check fixes to work the first
+round already read.
+
+**Say it and record it.** State the tier and its reason in one line before the
+dispatch, and write the `opus_pass` Run Metadata field (`cepa:file-todos`). A
+command that invokes either dispatch passes the person's request on as the
+`tier:` token.
 
 Write the declaration as a single self-contained marker on the dispatch
-instruction, naming both branches, with the prose beneath it stating the same
+instruction, naming both tiers, with the prose beneath it stating the same
 two literals for human readers:
 
 <!-- model-pin: prose -->
 ```
-<!-- model-pin: mode-conditional interactive=opus headless=sonnet -->
-… each with an explicit `model: opus` override interactively, or
-`model: sonnet` when the run is headless (`cepa:autonomy` §9c).
+<!-- model-pin: risk-conditional default=sonnet elevated=opus -->
+… each with an explicit `model: sonnet` override, or `model: opus` when
+`cepa:autonomy` §9d elevates the run.
 ```
 
 **The marker is the enforceable declaration; the prose is documentation.**
 Leg 2 of `check-model-pins.sh` is satisfied by *any one* sanctioned tier in
-the block, so deleting the headless branch would still pass it. Leg 3 reads
-the marker and fails three ways: a branch not named, a tier outside §9b's
-set, or a headless tier that costs **more** than the interactive one. That
-last check is the invariant the whole construct exists for — an inverted pair
-is still "a branch," and counting branches would pass it.
+the block, so deleting the default tier would still pass it. Leg 3 reads
+the marker and fails three ways: a tier not named, a tier outside §9b's
+set, or a default that costs **more** than the elevated tier. That last check
+is the invariant the whole construct exists for — an inverted pair is still
+"a branch," and counting branches would pass it. The retired
+`mode-conditional` spelling fails the first way.
 
 The values live in the marker rather than being inferred from the prose
 because inference could not express *which* two tiers, in *which* direction,
@@ -742,7 +760,7 @@ can never fail is not enforcement. Close a genuine prose match (documentation
 about pins, not a live dispatch) with `<!-- model-pin: prose -->` on its line,
 so the exemption is reviewable in the diff rather than a judgement that left
 no trace. The same marker is the only sanctioned way to exempt a leg-3 match;
-deleting a `mode-conditional` marker to quiet the checker disables the check
+deleting a `risk-conditional` marker to quiet the checker disables the check
 at that site and is never the fix.
 
 **The checker is itself covered by controls.**
@@ -894,7 +912,7 @@ it is:
 
 | Gap | Why it is not automated |
 |---|---|
-| Whether a mode-conditional pair matches the tier §9c's ladder mandates (`interactive=haiku headless=haiku` passes) | needs a path→expected-tier table in the script — the hardcoded-coupling class that has drifted three times here |
+| Whether a risk-conditional pair matches the tier §9c's ladder mandates (`default=haiku elevated=haiku` passes), or whether a dispatcher read §9d's risk signals correctly | needs a path→expected-tier table in the script — the hardcoded-coupling class that has drifted three times here |
 | Third-party companion frontmatter (§9e) | lives outside this repo; leg 1 cannot see an installed plugin's cache |
 | Which skill owns an *unqualified* citation — `§N` or `§N<letter>` — when two skills define the same anchor (leg 4) | genuinely unresolvable from the citation alone; needs a per-citation owner declaration, not a heuristic. **The checker now refuses the situation instead of resolving it:** a second skill claiming an anchor another already owns is a MISS, so the ambiguity cannot arise silently. That guard exists because widening the index to `## N.` made co-ownership cheap — an ordinary numbered procedure in any skill would otherwise register policy anchors with no change to the `anchors defined` count |
 | Section citations by NAME rather than number (leg 5) | leg 5's form, scope and stated limits live in its own header in `scripts/check-model-pins.sh` — read them there |

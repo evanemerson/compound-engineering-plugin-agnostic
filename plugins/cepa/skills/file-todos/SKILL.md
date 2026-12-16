@@ -610,6 +610,10 @@ conditional_dispatch:            # all three conditional agents, every run
   - agent: previous-comments-reviewer
     dispatched: false
     reason: "excluded by cepa.local.md (!previous-comments-reviewer)"
+opus_pass: "risk — diff sends email to people"
+                                 # review and plan-review, every run:
+                                 # "requested" | "risk — <signal>" |
+                                 # "none — <reason>" (cepa:autonomy §9d)
 deploy_verdict:
   verdict: GO            # GO | NO-GO | GO WITH CONDITIONS | not-evaluated
   basis: "no P1s; two P2s are post-deploy hygiene"

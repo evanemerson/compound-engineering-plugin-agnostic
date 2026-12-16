@@ -1,6 +1,6 @@
 ---
 description: Review a plan document with a persona panel before build — findings to todos/, eligible fixes applied to the plan, judgment items made durable
-argument-hint: "[plan path] [mode:headless]"
+argument-hint: "[plan path] [mode:headless] [tier:opus|tier:sonnet]"
 allowed-tools: Write, Edit, Bash(git log:*), Bash(git diff:*), Bash(git status:*), Bash(git add:*), Bash(git commit:*), Bash(git check-ignore:*), Bash(git hash-object:*), Bash(gh issue view:*), Bash(git branch:*), Bash(git for-each-ref:*), Bash(git rev-parse:*), Bash(git worktree:*), Bash(git rev-list:*), Bash(bash:*), Bash(orca-ide status:*), Bash(orca-ide skills get:*), Bash(orca-ide orchestration send:*), Bash(orca-ide orchestration ask:*), Bash(orca-ide orchestration check:*), Bash(bash "$CEPA_ROOT/scripts/orca-nudge.sh":*), Bash(bash "$CEPA_ROOT/scripts/orca-send.sh":*), Bash(bash "$CEPA_ROOT/scripts/orca-health.sh":*), Bash(bash "$CEPA_ROOT/scripts/orca-rebind.sh":*), Bash(bash "$CEPA_ROOT/scripts/orca-lane.sh":*), Bash(bash "$CEPA_ROOT/scripts/orca-attention.sh":*)
 ---
 
@@ -23,6 +23,7 @@ in `cepa:autonomy` §10f. It outranks every write step below.
 ## Modes
 
 Parse a `mode:headless` token from anywhere in the arguments and strip it.
+Do the same for a `tier:opus` or `tier:sonnet` token (`cepa:autonomy` §9d).
 
 - **Interactive (default):** run as written; end with the Step 6 report
   and the `/cepa:triage` suggestion — triage is the decision surface for
@@ -97,12 +98,11 @@ panel with a one-line justification per conditional persona.
 Dispatch each persona as a **generic subagent** (no registered agent
 type), seeded with `references/subagent-template.md` + the persona file +
 the document content + the slots.
-<!-- model-pin: mode-conditional interactive=opus headless=sonnet -->
-The tier follows the mode resolved above — including this command's own
-fail-safe, which resolves to headless even with no token
-(`cepa:autonomy` §9c-9d, and the `cepa:plan-review` skill):
-**`model: opus` on an interactive
-run, `model: sonnet` on a headless one.** Personas are
+<!-- model-pin: risk-conditional default=sonnet elevated=opus -->
+Pass each one an explicit **`model: sonnet`** override, or **`model: opus`**
+for the whole panel when `cepa:autonomy` §9d elevates the run: the person
+asked for Opus, or what the plan would build carries a §9d risk signal. State
+the tier and its reason in the panel announcement. Personas are
 read-only. All dispatch in parallel; a failed persona is a named coverage
 gap in the findings file, never a blocked run. Record non-dispatched conditional personas with the
 reason — a non-dispatch must never be indistinguishable from a clean pass.
@@ -129,7 +129,7 @@ always `judgment`.
    `agent:` = the persona name, `category:` = the persona's review domain
    (per the skill's mapping table), Run Metadata (`agents:` lists the
    personas; `conditional_dispatch` records all four conditional personas
-   fired-or-not; `agents_failed` for any persona that errored mid-panel,
+   fired-or-not; `opus_pass`; `agents_failed` for any persona that errored mid-panel,
    with reasons; `detection_signals`; `learnings_research`;
    `dropped_below_anchor` and per-persona `validation_drops` counts — a
    persona whose entire output fails validation is a FAILED persona in

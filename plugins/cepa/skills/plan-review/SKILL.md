@@ -72,17 +72,12 @@ orchestrator dispatches generic subagents seeded with
 readers (`cepa:autonomy` §11a): no `isolation`, and the template opens with
 §11a's READ-ONLY line; every invoker runs §11b's snapshot and cleanup around
 the panel.
-<!-- model-pin: mode-conditional interactive=opus headless=sonnet -->
-The dispatch tier is mode-conditional per `cepa:autonomy` §9c-9d — **an
-explicit `model: opus` override on an interactive run, `model: sonnet` when
-the run resolves to headless** (the `mode:headless` token, this command's
-no-blocking-tool fail-safe, or an lfg-dispatched run).
-Interactively a human asked for this panel and is watching it run once, and a
-plan is the cheapest place to catch a wrong answer; headless it replicates per
-run with nobody watching, so the routine tier applies. Never omit the
-override: a generic subagent has no frontmatter to fall back on (§9a).
-Every invoker of this skill carries the same conditional — see §9d for why
-this is two literals and a marker rather than a session-relative ceiling.
+<!-- model-pin: risk-conditional default=sonnet elevated=opus -->
+The dispatch tier is risk-conditional per `cepa:autonomy` §9c-9d — **an
+explicit `model: sonnet` override, or `model: opus` for the whole panel when
+§9d elevates the run**. Never omit the override: a generic subagent has no
+frontmatter to fall back on (§9a). Every invoker of this skill carries the
+same conditional.
 A failed persona degrades to a noted coverage gap, never a blocked run.
 
 ## Confidence Anchors
