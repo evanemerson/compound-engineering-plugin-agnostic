@@ -177,6 +177,16 @@
 #              the parked lane holds — Orca's fetch can be newer than step
 #              0's, and a resume skipped 1b. The setup has already run, so a
 #              shadow or unknown shape here is a failure (exit 3).
+#   SIDEBAR NAME (L270): Orca 1.4.291 shows a lane as `<lane> (<repo>)` when
+#           another repo has a lane of the same name (measured 2026-12-17:
+#           `beacon (artist360-www)` beside a plain `beacon` in another repo).
+#           The lists are already scoped by repo id, so the repo is known; the
+#           suffix is read off the name, once, and only when it is this repo's
+#           own Orca display name (`repo list`, the row picked by path).
+#           Every name rule below (create's step 5 and its taken-name test,
+#           name, rm's step 1) compares the name without that suffix. Any
+#           other suffix, a doubled one or a prefix reads as `?`: the lane is
+#           kept, never removed on a guess.
 #   name    For each non-main worktree of this repo whose displayNameMode is
 #           not `fixed`: `worktree set --display-name <basename>` by id. A
 #           basename that is not a <wt> name is skipped. Then re-list: each
@@ -796,6 +806,18 @@ def linux(p, distro):
 def safe(s, pat=r"[A-Za-z0-9._/@ -]{1,100}"):
     return s if isinstance(s, str) and re.fullmatch(pat, s) else "?"
 
+def lane_name(w, rname):
+    # Orca 1.4.291 shows `<name> (<repo>)` when another repo has a lane of the
+    # same name (measured 2026-12-17: `beacon (artist360-www)` beside a plain
+    # `beacon` in ecosystem-tracking; punch-list L270). Only the own
+    # display name of this repo, given as rname by the caller after it picked the repo by
+    # path, is removed, and once: any other suffix reads as "?" (the safe()
+    # pattern has no parentheses), so the lane still fails closed.
+    n = w.get("displayName")
+    if isinstance(n, str) and rname and len(n) > len(rname) + 3 and n.endswith(" (" + rname + ")"):
+        n = n[:-(len(rname) + 3)]
+    return safe(n)
+
 def complete(r, key, strict=False):
     rows = r.get(key)
     hs = r.get("hostScope") or {}
@@ -850,6 +872,17 @@ if mode == "repo":
         sys.exit(1)
     pol = ((hit[0].get("hookSettings") or {}).get("setupRunPolicy"))
     print(rid, pol if isinstance(pol, str) and re.fullmatch(r"[a-z-]{1,40}", pol) else "unknown")
+elif mode == "reponame":
+    # The own display name of the repo, the suffix Orca adds to a lane name that
+    # another repo also uses. Empty (no suffix is stripped) when it is not a
+    # plain name.
+    if not isinstance(r, dict) or not isinstance(r.get("repos"), list):
+        sys.exit(1)
+    hit = [x for x in r["repos"] if isinstance(x, dict) and x.get("id") == args[0]]
+    if len(hit) != 1:
+        sys.exit(1)
+    n = hit[0].get("displayName")
+    print(n if isinstance(n, str) and re.fullmatch(r"[A-Za-z0-9._@ -]{1,100}", n) else "")
 elif mode == "hook":
     # L76: does Orca run the orca.yaml scripts.<which>, or a saved local one?
     # the Orca 1.4.246 resolver (header, H1) is mirrored here. Any shape it
@@ -957,7 +990,7 @@ elif mode == "hook":
     else:
         print("ok")
 elif mode == "rows":
-    rid, distro, main = args
+    rid, distro, main, rname = args
     if not isinstance(r, dict):
         sys.exit(1)
     rows = complete(r, "worktrees")
@@ -977,12 +1010,12 @@ elif mode == "rows":
         br = w.get("branch") or ""
         br = br[len("refs/heads/"):] if isinstance(br, str) and br.startswith("refs/heads/") else ""
         out.append("\t".join([wid, p, p.rsplit("/", 1)[-1], safe(w.get("displayNameMode"), r"[a-z]{1,20}"),
-                              safe(w.get("displayName")), "1" if ismain else "0", safe(br) if br else "-"]))
+                              lane_name(w, rname), "1" if ismain else "0", safe(br) if br else "-"]))
     if mains != 1:
         sys.exit(1)
     print("\n".join(out))
 elif mode == "created":
-    rid, distro = args
+    rid, distro, rname = args
     w = r.get("worktree") if isinstance(r, dict) else None
     if not isinstance(w, dict) or w.get("repoId") != rid:
         sys.exit(1)
@@ -990,12 +1023,12 @@ elif mode == "created":
     wid = w.get("id")
     if p is None or not isinstance(wid, str) or wid != rid + "::" + w["path"]:
         sys.exit(1)
-    print("\t".join([wid, p, safe(w.get("displayName")), safe(w.get("displayNameMode"), r"[a-z]{1,20}")]))
+    print("\t".join([wid, p, lane_name(w, rname), safe(w.get("displayNameMode"), r"[a-z]{1,20}")]))
 elif mode == "shown":
     w = r.get("worktree") if isinstance(r, dict) else None
     if not isinstance(w, dict) or w.get("id") != args[0]:
         sys.exit(1)
-    print(safe(w.get("displayName")), safe(w.get("displayNameMode"), r"[a-z]{1,20}"))
+    print(lane_name(w, args[1]), safe(w.get("displayNameMode"), r"[a-z]{1,20}"))
 elif mode == "agents":
     if not isinstance(r, dict):
         sys.exit(1)
@@ -1185,11 +1218,14 @@ fi
 [ "$cepa_ln_rc" = 0 ] || kept "${cepa_ln_lane:-lanes} unchanged — repo list returned a shape this reader does not know, or two repos at $cepa_ln_main" \
   "check Orca's repo list for $cepa_ln_main"
 read -r cepa_ln_rid cepa_ln_policy <<<"$cepa_ln_repo"
+# The repo's own display name, so a sidebar name `<lane> (<repo>)` reads as
+# <lane> (L270). An unreadable name strips nothing: such a lane fails closed.
+cepa_ln_rname=$(cepa_ln_py reponame "$cepa_ln_tmp/repos.json" "$cepa_ln_rid") || cepa_ln_rname=
 
 # This repo's worktrees, as TSV rows: id, path, basename, mode, name, main, branch.
 cepa_ln_rows() {
   cepa_ln_orca "$cepa_ln_tmp/list.json" 1 15 worktree list --repo "id:$cepa_ln_rid" --limit 500 --json || return 1
-  cepa_ln_py rows "$cepa_ln_tmp/list.json" "$cepa_ln_rid" "$cepa_ln_distro" "$cepa_ln_main"
+  cepa_ln_py rows "$cepa_ln_tmp/list.json" "$cepa_ln_rid" "$cepa_ln_distro" "$cepa_ln_main" "$cepa_ln_rname"
 }
 
 # ---------------------------------------------------------------- name
@@ -1355,7 +1391,7 @@ if [ "$cepa_ln_action" = create ]; then
     cepa_ln_orca "$cepa_ln_tmp/create.json" 0 180 worktree create --repo "id:$cepa_ln_rid" --name "$cepa_ln_lane" \
         --branch "$cepa_ln_park" --base-branch "origin/$cepa_ln_base" --no-parent --setup inherit --json \
       || cepa_ln_crc=1
-    [ "$cepa_ln_crc" != 0 ] || cepa_ln_new=$(cepa_ln_py created "$cepa_ln_tmp/create.json" "$cepa_ln_rid" "$cepa_ln_distro") || cepa_ln_new=
+    [ "$cepa_ln_crc" != 0 ] || cepa_ln_new=$(cepa_ln_py created "$cepa_ln_tmp/create.json" "$cepa_ln_rid" "$cepa_ln_distro" "$cepa_ln_rname") || cepa_ln_new=
     if [ -n "$cepa_ln_new" ]; then
       IFS=$'\t' read -r c_id c_path c_name c_mode <<<"$cepa_ln_new"
     else
@@ -1416,7 +1452,7 @@ if [ "$cepa_ln_action" = create ]; then
   cepa_ln_orca "$cepa_ln_tmp/show.json" 1 15 worktree show --worktree "id:$c_id" --json \
     || failed "the lane is created and parked at $c_path, but worktree show failed, so its name is not proved" \
               "check that lane $cepa_ln_lane shows its name in Orca's sidebar"
-  cepa_ln_shown=$(cepa_ln_py shown "$cepa_ln_tmp/show.json" "$c_id") || cepa_ln_shown=
+  cepa_ln_shown=$(cepa_ln_py shown "$cepa_ln_tmp/show.json" "$c_id" "$cepa_ln_rname") || cepa_ln_shown=
   [ "$cepa_ln_shown" = "$cepa_ln_lane fixed" ] \
     || failed "the lane is created and parked at $c_path, but worktree show reports '${cepa_ln_shown:-an unknown shape}', not '$cepa_ln_lane fixed'" \
               "check that lane $cepa_ln_lane shows its name in Orca's sidebar"

@@ -11,7 +11,7 @@
 # re-reading.
 #
 # Every leg of the check (FIELDS, SCOPE, READS, CREATE, NAME, RM, HOOKS, BLOCK, WSLHOST, HOSTLANE,
-# HOSTREPO) has
+# HOSTREPO, SUFFIX) has
 # at least one mutant here that only its own cases kill; the last control
 # asserts that, so a new leg that also kills an old leg's only mutant shows.
 # It reads each mutant's calibrated MISS set, not its run: every shard proves
@@ -197,6 +197,23 @@ MUTANTS = [
      {"RM a runtime_error after a blocking directory appears names it"}),
     ('own-no-sort', 'LC_ALL=C sort -t "$(printf \'\\t\')" -k2 <<<"$out" |', 'cat <<<"$out" |',
      {"RM a runtime_error after a blocking directory appears names it"}),
+    # SUFFIX (L270)
+    ("suffix-not-stripped", "        n = n[:-(len(rname) + 3)]", "        pass",
+     {"SUFFIX NAME skips a name another lane shows with the suffix", "SUFFIX another lane shows the name with the suffix",
+      "SUFFIX create reads a suffixed name as the lane's name", "SUFFIX rm of a lane the sidebar shows as '<lane> (<repo>)'",
+      "SUFFIX rm takes this repo's lane only", "SUFFIX the other repo's lane of that name stays"}),
+    ("suffix-any-repo", 'if isinstance(n, str) and rname and len(n) > len(rname) + 3 and n.endswith(" (" + rname + ")"):\n        n = n[:-(len(rname) + 3)]',
+     'if isinstance(n, str) and re.search(r" \\([^()]*\\)$", n):\n        n = re.sub(r" \\([^()]*\\)$", "", n)',
+     {"SUFFIX another repo's name as suffix is refused"}),
+    ("suffix-stripped-twice", "    if isinstance(n, str) and rname and len(n) > len(rname) + 3", "    while isinstance(n, str) and rname and len(n) > len(rname) + 3",
+     {"SUFFIX a doubled suffix is refused"}),
+    ("suffix-created-no-repo", '"$cepa_ln_rid" "$cepa_ln_distro" "$cepa_ln_rname")', '"$cepa_ln_rid" "$cepa_ln_distro" "")',
+     {"SUFFIX create again finds the suffixed lane taken", "SUFFIX create reads a suffixed name as the lane's name"}),
+    ("suffix-shown-no-repo", '"$c_id" "$cepa_ln_rname")', '"$c_id" "")', {"SUFFIX create reads a suffixed name as the lane's name"}),
+    ("suffix-rows-no-repo", '"$cepa_ln_main" "$cepa_ln_rname"', '"$cepa_ln_main" ""',
+     {"SUFFIX NAME skips a name another lane shows with the suffix", "SUFFIX another lane shows the name with the suffix",
+      "SUFFIX rm of a lane the sidebar shows as '<lane> (<repo>)'", "SUFFIX rm takes this repo's lane only",
+      "SUFFIX the other repo's lane of that name stays"}),
     # RM
     ("rm-dirty-ok", '[ -z "$cepa_ln_st" ] || kept', 'true || kept', None),
     ("rm-reflog-ok", '    1) kept "kept $cepa_ln_lane — HEAD reflog holds a commit that is on no origin ref and not landed',
@@ -320,7 +337,7 @@ HELPER_MUTANTS = [
     ("helper-no-default-patch", 'if patch_in "refs/remotes/origin/$t" "$s"; then ok[$s]=5', 'if false; then ok[$s]=5', None),
     ("helper-gh-failure-ok", '    || { echo "unknown — gh pr list failed for branch $b"; exit 3; }', '    || true', None),
 ]
-LEGS = ["FIELDS", "SCOPE", "READS", "CREATE", "NAME", "RM", "HOOKS", "BLOCK", "WSLHOST", "HOSTLANE", "HOSTREPO"]
+LEGS = ["FIELDS", "SCOPE", "READS", "CREATE", "NAME", "RM", "HOOKS", "BLOCK", "WSLHOST", "HOSTLANE", "HOSTREPO", "SUFFIX"]
 
 # Calibrated sets for the mutants written None above (kept apart so each
 # mutant line stays readable). Measured by running this file, then read.
@@ -345,14 +362,15 @@ EXPECT = {
     "park-exists-ok": {"CREATE park branch exists"},
     "show-unchecked": {"CREATE stale show"},
     "name-renames-main": {"NAME renames automatic non-main lanes only", "NAME set by full id only",
-                          "NAME second run is a no-op", "BLOCK runs name", "SCOPE name never renames another repo's lane"},
+                          "NAME second run is a no-op", "BLOCK runs name", "SCOPE name never renames another repo's lane",
+                          "SUFFIX NAME skips a name another lane shows with the suffix"},
     "name-unverified": {"NAME set that does not stick"},
     "rm-dirty-ok": {"RM a mixed change is not called a partial removal", "RM tracked change", "RM untracked file"},
     "rm-agent-ok": {"RM done agent names its terminal", "RM done agent with no terminal",
                     "RM done agents, one with no terminal", "RM live agent",
                     "RM live agent keeps the plain advice", "RM orphaned terminal is named",
                     "RM terminal list by full id, no --full", "RM terminal read fails"},
-    "rm-force": {"RM exact rm argv (no --force, no waiver)"},
+    "rm-force": {"RM exact rm argv (no --force, no waiver)", "SUFFIX rm takes this repo's lane only"},
     "rm-unproved": {"RM a removal in progress is not a partial removal", "RM a timeout is not a partial removal",
                     "RM reply says removed but lane stays"},
     "rm-hook-ignored": {"RM archive hook fails", "RM hook exit 1 behind the tip stays plain",
@@ -368,7 +386,7 @@ EXPECT = {
     "confirm-unchecked": {"FIELDS rm confirm differs"},
     "rm-confirm-optional": {"FIELDS rm without confirm"},
     "name-skip-exit0": {"NAME a skip ends with an Ending line", "NAME renames automatic non-main lanes only",
-                        "NAME second run is a no-op", "NAME skips a name another lane shows"},
+                        "NAME second run is a no-op", "NAME skips a name another lane shows", "SUFFIX NAME skips a name another lane shows with the suffix"},
     "resume-any-branch": {"CREATE does not resume a lane on another branch", "CREATE refused resume deletes nothing"},
     # The refusal then names another reason, so the on-another-branch case
     # reads red too.
@@ -397,10 +415,11 @@ EXPECT = {
     "helper-gh-failure-ok": {"RM gh fails"},
     "rm-git-proof-skipped": {"RM Orca drops the row but git keeps the worktree"},
     "rm-not-in-git-ok": {"RM row not in git worktree list"},
-    "rm-sidebar-ok": {"RM fixed sidebar name differs"},
-    "rm-other-shows-ok": {"RM another lane shows the name"},
+    "rm-sidebar-ok": {"RM fixed sidebar name differs", "SUFFIX a doubled suffix is refused", "SUFFIX a prefix is refused",
+                      "SUFFIX another repo's name as suffix is refused"},
+    "rm-other-shows-ok": {"RM another lane shows the name", "SUFFIX another lane shows the name with the suffix"},
     "rm-no-fetch": {"RM stale origin ref does not vouch"},
-    "name-dup-ok": {"NAME skips a name another lane shows"},
+    "name-dup-ok": {"NAME skips a name another lane shows", "SUFFIX NAME skips a name another lane shows with the suffix"},
     "create-displayname-ok": {"CREATE name taken as a display name only"},
     "hook-output-relayed": {"RM archive hook fails", "RM hook exit 1 behind the tip stays plain",
                             "RM hook exit 2 at the tip stays plain",

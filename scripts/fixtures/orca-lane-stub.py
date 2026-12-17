@@ -68,8 +68,15 @@ def row(w):
         up = unc(p).replace(DISTRO, "Debian", 1)
     else:
         up = unc(p)
+    # L270 (Orca 1.4.291, measured 2026-12-17): when another repo has a lane
+    # of the same name, Orca shows `<name> (<repo display name>)`. `reposuffix`
+    # does that to every non-main row of every repo; a state row may also
+    # carry the suffix in its own name.
+    name = w["name"]
+    if "reposuffix" in MODE and not w["main"]:
+        name += " (" + os.path.basename([r for r in st["repos"] if r["id"] == w["repoId"]][0]["path"]) + ")"
     return {"id": w["repoId"] + "::" + up, "repoId": w["repoId"], "path": up, "branch": branch(p),
-            "displayName": w["name"], "displayNameMode": w["mode"], "isMainWorktree": w["main"]}
+            "displayName": name, "displayNameMode": w["mode"], "isMainWorktree": w["main"]}
 
 
 def find(sel):
