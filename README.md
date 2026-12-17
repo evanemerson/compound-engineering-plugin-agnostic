@@ -229,10 +229,10 @@ hand-written.
 | Command | What It Does |
 |---|---|
 | `/cepa:task` | Full loop orchestrator, all 5 phases end to end, gated or autonomous via the `autonomy:` config |
-| `/cepa:lfg` | **BETA** — the loop hands-off: build, review and fix until clean, PR, watch CI to green, compound, one report |
-| `/cepa:review` | Review agents in parallel (8 roster + 3 conditional + 5 pr-review-toolkit), P1/P2/P3 severity with confidence scores. Loads Detection sections from matching solution docs. Supports `mode:headless` and `cadence:weekly` |
+| `/cepa:lfg` | **BETA** — the loop hands-off: build, review and fix until clean, PR, watch CI to green, compound, one report. Supports `tier:opus\|sonnet` |
+| `/cepa:review` | Review agents in parallel (8 roster + 3 conditional + 5 pr-review-toolkit), P1/P2/P3 severity with confidence scores. Loads Detection sections from matching solution docs. Supports `mode:headless`, `cadence:weekly` and `tier:opus\|sonnet` |
 | `/cepa:triage` | Triage findings. Batch mode auto-applies safe verified fixes and tables the rest. Pass `interactive` to go one at a time |
-| `/cepa:plan-review` | Persona-panel review of a plan before build, with conditional activation and confidence anchors. Supports `mode:headless` |
+| `/cepa:plan-review` | Persona-panel review of a plan before build, with conditional activation and confidence anchors. Supports `mode:headless` and `tier:opus\|sonnet` |
 | `/cepa:compound` | Document a solved problem with 5 parallel sub-agents. Seeds the CONCEPTS.md vocabulary map. Supports `mode:headless` |
 | `/cepa:compound-refresh` | Refresh `docs/solutions/` against the current code: update drifted learnings, consolidate overlap, prune dead docs, reconcile CONCEPTS.md. Supports `mode:headless` |
 | `/cepa:sweep` | Scheduled residual sweep. Drains deferred findings, residual shards, and hygiene through full lfg runs, then closes each item in every sink. Reports merged local branches no worktree holds. Supports `mode:headless` |
@@ -264,7 +264,7 @@ with `- !agent-name` in `cepa.local.md`.
 
 | Agent | Dispatch signal | What It Does |
 |---|---|---|
-| `adversarial-reviewer` | Large diff (~300+ lines) or risky paths: payments, auth, PHI, data migrations | Builds concrete failure scenarios (hostile sequencing, partial failure, TOCTOU) and traces the code through them |
+| `adversarial-reviewer` | Large diff (~300+ lines), risky paths (payments, auth, PHI, data migrations), a `cepa:autonomy` §9d risk signal, or a request for Opus | Builds concrete failure scenarios (hostile sequencing, partial failure, TOCTOU) and traces the code through them |
 | `reliability-reviewer` | Task queues, webhooks, scheduled jobs, transactions with side effects, external calls, locks, cache invalidation | Retries, timeouts, idempotency, dispatch-in-atomic, read-then-write races |
 | `previous-comments-reviewer` | Any prior `todos/review-*.md`, residual-sink entries touching the diff, or human PR threads | Verifies prior findings weren't lost, silently reverted, or re-broken |
 

@@ -151,7 +151,7 @@ trigger set was widened.
 **The policy itself lives in `cepa:autonomy` §9** (1.15.0) — the two
 constructs and where each declares its tier (§9a), the sanctioned tiers and
 why `fable`/`inherit` are excluded (§9b), the tier ladder (§9c),
-mode-conditional declarations (§9d), third-party companions (§9e),
+the risk-conditional Opus path (§9d), third-party companions (§9e),
 enforcement and its stated gaps (§9f). Cite it; do not restate it here or
 anywhere else. Restating is what produced this rule's own history: seven
 longhand copies with two divergent rationales, one of which asserted a
@@ -160,7 +160,7 @@ restated §9a and §9f *in this very section*, one commit after declaring the
 rule. Citing is harder than it looks; check the diff, not the intent.
 
 Enforcement mechanics — the zero-MISS/zero-WARN gate, the `prose` and
-`mode-conditional` markers, the no-blanket-override rule, the
+`risk-conditional` markers, the no-blanket-override rule, the
 verify-by-reading rule, and what the checker deliberately does **not**
 cover — are **§9f and §9a**. Read them there. The only thing this repo adds:
 

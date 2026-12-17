@@ -8,17 +8,17 @@
 #   so an unrecognized tier is a MISS even though a key exists.
 #   Leg 2: dispatch instructions in command and skill bodies carry a pin
 #   nearby, or an explicit prose-suppression marker.
-#   Leg 3: a dispatch declared mode-conditional (autonomy §9d) names both
-#   branch tiers IN THE MARKER, both are sanctioned, and the headless tier
-#   never costs more than the interactive one. Leg 2 is satisfied by any ONE
-#   sanctioned tier, so deleting the headless branch of a pair would
+#   Leg 3: a dispatch declared risk-conditional (autonomy §9d) names both
+#   tiers IN THE MARKER, both are sanctioned, and the default tier costs
+#   less than the elevated one. Leg 2 is satisfied by any ONE
+#   sanctioned tier, so deleting the default half of a pair would
 #   otherwise pass clean — the silent-regression class this repo keeps
 #   shipping.
 #
 #   Leg 3's STATED LIMIT: it checks the pair's shape and direction, never
 #   whether the values match the tier §9c's ladder mandates for that
-#   dispatch. `interactive=haiku headless=haiku` passes — both sanctioned,
-#   not inverted — while silently downgrading a panel §9c puts at opus.
+#   dispatch. `default=haiku elevated=opus` passes — both sanctioned,
+#   well ordered — while every ordinary run drops below §9c's sonnet.
 #   Closing that needs a path→expected-tier table in this script, which is
 #   the hardcoded-coupling class CLAUDE.md documents drifting three times.
 #   So it is deliberately a human review obligation, recorded here rather
@@ -30,7 +30,7 @@
 #   a blank-line-separated list MISSed (block scoping spans one boundary, not
 #   two) and its cheapest remedy was DELETING the marker — turning leg 3 off
 #   at that site; `haiku`+`sonnet` passed as happily as `opus`+`sonnet`,
-#   so a silent downgrade of the interactive branch was green; and a tier
+#   so a silent downgrade of the elevated tier was green; and a tier
 #   belonging to an unrelated neighbouring block counted toward the pair.
 #   Counting tokens in prose cannot express "these two, in this direction."
 #
@@ -141,7 +141,7 @@ ALLOWED_TIERS='sonnet opus haiku'
 # file-selection site. Round 2 widened three of four sites with `*.markdown`
 # and left legs 2-3 on `*.md`, which made a `.markdown` file readable by leg 4
 # and invisible to the legs that check dispatch pins: an inverted
-# mode-conditional pair in one shipped as `0 MISS, 0 WARN`. That is the
+# conditional pair in one shipped as `0 MISS, 0 WARN`. That is the
 # construct-vs-instance class CLAUDE.md documents, and this script had already
 # been bitten once by an unscanned-file hole (see the leg 2-3 scan roots
 # comment). Declare it here so a future widening cannot land at three sites
@@ -159,18 +159,18 @@ for _e in $MD_EXTS; do
   find_name_args+=(-name "*.${_e}")
 done
 SUPPRESS_MARKER='model-pin: prose'
-# A dispatch whose tier branches on invocation mode (autonomy §9d) declares
-# both literals IN the marker:
+# A dispatch that autonomy §9d may elevate declares both tiers IN the marker:
 #
-#     <!-- model-pin: mode-conditional interactive=opus headless=sonnet -->
+#     <!-- model-pin: risk-conditional default=sonnet elevated=opus -->
 #
 # Self-contained and single-line on purpose: the declaration cannot drift
 # with prose reflow, and leg 3 can check the identity and direction of the
-# pair rather than merely counting tier words near it.
-MODECOND_MARKER='model-pin: mode-conditional'
-# Cost order, cheapest first. Used ONLY to assert headless <= interactive —
-# an unattended run must never cost more than the attended one it mirrors.
-# This is the invariant behind the whole mode-conditional idea; without it
+# pair. ANY `<words>-conditional` marker is read, whatever its case or spacing, so
+# the retired mode-conditional spelling is a MISS, not unchecked (L3h, L3j).
+CONDITIONAL_RE='model-pin:[[:space:]]*[A-Za-z-]+-conditional'
+# Cost order, cheapest first. Used ONLY to assert default < elevated — an
+# ordinary run must cost less than the one a risk signal elevates.
+# This is the invariant behind the whole risk-conditional idea; without it
 # the pin could be inverted and still pass as "a branch exists".
 TIER_RANK_haiku=1
 TIER_RANK_sonnet=2
@@ -345,16 +345,16 @@ scan_body() {
   done <<< "$hits"
 }
 
-# --- Leg 3: mode-conditional dispatches declare both branches --------------
+# --- Leg 3: risk-conditional dispatches declare both tiers -----------------
 # Every rejection carries what it actually read, so a failure is actionable
 # without reopening the diff.
 scan_conditional() {
-  local f="$1" ln hits grc line marker inter head ri rh range scope
+  local f="$1" ln hits grc line marker dflt elev rd re range scope
 
   # Same grep discipline as leg 2: exit 1 is "no markers", anything higher is
   # an error. Leg 3 must not lean on leg 2's readability probe catching the
   # same file first — that is an accident of loop order, not a guarantee.
-  hits=$(grep -naF "$MODECOND_MARKER" "$f" 2>/dev/null)
+  hits=$(grep -naE "$CONDITIONAL_RE" "$f" 2>/dev/null)
   grc=$?
   if [ "$grc" -gt 1 ]; then printf 'UNREADABLE\n'; return; fi
   [ -n "$hits" ] || return 0
@@ -370,24 +370,24 @@ scan_conditional() {
     scope=$(sed -n "${range% *},${range#* }p" "$f")
     grep -qF "$SUPPRESS_MARKER" <<<"$scope" && continue
 
-    inter=$(printf '%s' "$marker" |
-      sed -n 's/.*[^a-z]interactive=\([a-z]*\).*/\1/p' | tr '[:upper:]' '[:lower:]')
-    head=$(printf '%s' "$marker" |
-      sed -n 's/.*[^a-z]headless=\([a-z]*\).*/\1/p' | tr '[:upper:]' '[:lower:]')
+    dflt=$(printf '%s' "$marker" |
+      sed -n 's/.*[^a-z]default=\([a-z]*\).*/\1/p' | tr '[:upper:]' '[:lower:]')
+    elev=$(printf '%s' "$marker" |
+      sed -n 's/.*[^a-z]elevated=\([a-z]*\).*/\1/p' | tr '[:upper:]' '[:lower:]')
 
-    if [ -z "$inter" ] || [ -z "$head" ]; then
-      printf '%s\tmalformed\tinteractive=%s headless=%s\n' \
-        "$ln" "${inter:-MISSING}" "${head:-MISSING}"
+    if [ -z "$dflt" ] || [ -z "$elev" ]; then
+      printf '%s\tmalformed\tdefault=%s elevated=%s\n' \
+        "$ln" "${dflt:-MISSING}" "${elev:-MISSING}"
       continue
     fi
 
-    ri=$(tier_rank "$inter"); rh=$(tier_rank "$head")
-    if [ "$ri" -eq 0 ] || [ "$rh" -eq 0 ]; then
-      printf '%s\tunsanctioned\tinteractive=%s headless=%s\n' "$ln" "$inter" "$head"
+    rd=$(tier_rank "$dflt"); re=$(tier_rank "$elev")
+    if [ "$rd" -eq 0 ] || [ "$re" -eq 0 ]; then
+      printf '%s\tunsanctioned\tdefault=%s elevated=%s\n' "$ln" "$dflt" "$elev"
       continue
     fi
-    if [ "$rh" -gt "$ri" ]; then
-      printf '%s\tinverted\tinteractive=%s headless=%s\n' "$ln" "$inter" "$head"
+    if [ "$rd" -gt "$re" ] || [ "$dflt" = "$elev" ]; then
+      printf '%s\tinverted\tdefault=%s elevated=%s\n' "$ln" "$dflt" "$elev"
       continue
     fi
   done <<< "$hits"
@@ -396,7 +396,7 @@ scan_conditional() {
 # Scanned tree. Leg 1's directories are DISCOVERED so a plugin split shows
 # up as a changed count; legs 2-3 hardcoded `commands` + `skills`, which left
 # `agents/**`, `references/**`, and the repo's own READMEs unscanned. A
-# mode-conditional marker placed in an unscanned file was checked by nothing
+# conditional marker placed in an unscanned file was checked by nothing
 # and read as full compliance — verified by dropping one into
 # agents/review/adversarial-reviewer.md and getting 0 MISS, 0 WARN. Scan all
 # markdown under every plugin instead, for leg 1's stated reason.
@@ -440,11 +440,11 @@ for d in "${SCAN_DIRS[@]+"${SCAN_DIRS[@]}"}"; do
       fi
       case "$ckind" in
         malformed)
-          miss "model-pin: ${f}:${cln} — ${MODECOND_MARKER} must name both branches in the marker as interactive=<tier> headless=<tier> (read: ${cdetail}); autonomy §9d" ;;
+          miss "model-pin: ${f}:${cln} — a conditional marker must name both tiers as risk-conditional default=<tier> elevated=<tier> (read: ${cdetail}); autonomy §9d" ;;
         unsanctioned)
-          miss "model-pin: ${f}:${cln} — mode-conditional names a tier outside ${ALLOWED_TIERS// /, } (read: ${cdetail}); autonomy §9b" ;;
+          miss "model-pin: ${f}:${cln} — risk-conditional names a tier outside ${ALLOWED_TIERS// /, } (read: ${cdetail}); autonomy §9b" ;;
         inverted)
-          miss "model-pin: ${f}:${cln} — headless tier costs MORE than interactive (read: ${cdetail}); an unattended run must never exceed the attended one, autonomy §9c-9d" ;;
+          miss "model-pin: ${f}:${cln} — default tier must cost LESS than elevated (read: ${cdetail}); an equal or inverted pair is no Sonnet default, autonomy §9c-9d" ;;
       esac
       misses=$((misses + 1))
     done < <(scan_conditional "$f")

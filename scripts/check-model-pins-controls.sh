@@ -508,7 +508,7 @@ reg L1n 'a truncated tier is not a tier' 1 0 \
   'kills: grep -qx -> grep -q (LOOSENING), which makes the value a substring PATTERN so `son` validates against sonnet'
 reg L1p 'the top tier is not sanctioned for automatic dispatch' 1 0 \
   'model: fable is not a sanctioned tier' '' \
-  'kills: admitting fable to ALLOWED_TIERS. L3c plants fable in a mode-conditional marker, where tier_rank rejects it independently — so leg 1 had no fable plant behind it'
+  'kills: admitting fable to ALLOWED_TIERS. L3c plants fable in a risk-conditional marker, where tier_rank rejects it independently — so leg 1 had no fable plant behind it'
 
 # --- Leg 2: dispatch instructions in prose ---------------------------------
 reg L2 'dispatch instruction with no pin in its block' 0 1 \
@@ -548,18 +548,18 @@ reg L2j 'an UNREADABLE file under a scanned plugin is refused by leg 2' 3 0 \
   'unreadable during leg 2 scan' '' \
   'covers leg 2 readability probe, which no mutant sabotages — NOT a kill for the grep read-error arm, which is a declared survivor. L3f is the sibling that does kill a live mutant, because leg 3 has no probe'
 
-# --- Leg 3: mode-conditional pairs -----------------------------------------
-reg L3a 'mode-conditional with the headless branch deleted' 1 0 \
-  'must name both branches' '' \
+# --- Leg 3: risk-conditional pairs -----------------------------------------
+reg L3a 'risk-conditional with the default tier deleted' 1 0 \
+  'must name both tiers' '' \
   'kills: removal of the malformed branch — leg 2 is satisfied by any ONE tier'
-reg L3b 'inverted pair (haiku/opus)' 1 0 \
-  'headless tier costs MORE' '' \
+reg L3b 'inverted pair (opus/haiku)' 1 0 \
+  'default tier must cost LESS' '' \
   'kills: removal of the inversion check'
-reg L3c 'mode-conditional naming an unsanctioned tier' 1 0 \
+reg L3c 'risk-conditional naming an unsanctioned tier' 1 0 \
   'names a tier outside' '' \
   'kills: removal of the unsanctioned branch — the third arm, uncovered by L3a and L3b'
-reg L3d 'inverted pair (sonnet/opus)' 1 0 \
-  'headless tier costs MORE' '' \
+reg L3d 'inverted pair (opus/sonnet)' 1 0 \
+  'default tier must cost LESS' '' \
   'kills: a corrupted TIER_RANK table; L3b alone passes if sonnet and opus are ranked equal'
 reg L3e 'a correctly ordered pair is silent' 0 0 '' '^MISS ' \
   'false-positive guard: leg 3 must not reject the shape it is asking for'
@@ -571,9 +571,18 @@ reg L3e 'a correctly ordered pair is silent' 0 0 '' '^MISS ' \
 reg L3f 'the same unreadable file is refused by leg 3 on its own' 3 0 \
   'unreadable during leg 3 scan' '' \
   'kills: leg 3 own read-error arm — with it gone, leg 3 is silent on a file it could not read whenever leg 2 happens to be silent too'
-reg L3g 'a run-on token does not satisfy the interactive= branch' 1 0 \
-  'must name both branches' '' \
-  'kills: the left word boundary on interactive= (LOOSENING). `noninteractive=opus headless=sonnet` would otherwise declare the attended branch and pass as a well-ordered pair'
+reg L3g 'a run-on token does not satisfy the elevated= key' 1 0 \
+  'must name both tiers' '' \
+  'kills: the left word boundary on elevated= (LOOSENING). `default=sonnet unelevated=opus` would otherwise declare the elevated tier and pass as a well-ordered pair'
+reg L3h 'the retired mode-conditional spelling is refused' 1 0 \
+  'must name both tiers' '' \
+  'kills: narrowing CONDITIONAL_RE to risk-conditional — a stale marker from before the Opus path would then be checked by nothing and read as a live declaration'
+reg L3i 'an equal pair (opus/opus) is refused' 1 0 \
+  'default tier must cost LESS' '' \
+  'kills: the equality arm — default=opus elevated=opus is Opus on every run, which is what the Opus path replaced, and it is not inverted'
+reg L3j 'a marker in another case, spacing or word count is still read' 1 0 \
+  'default tier must cost LESS' '' \
+  'kills: narrowing CONDITIONAL_RE to one lowercase word after one space — a mistyped marker would then be checked by nothing'
 
 # --- The verdict and exit path ----------------------------------------------
 # Counts and exit status are asserted by every case above. The line PREFIX is
@@ -612,7 +621,7 @@ norm_case24() {
 }
 
 # A command file carrying, at once: an unpinned dispatch instruction (leg 2),
-# an INVERTED mode-conditional marker (leg 3), and an unresolvable citation
+# an INVERTED risk-conditional marker (leg 3), and an unresolvable citation
 # (leg 4). Case 24 writes it under two different extensions.
 write_zzcontrol() {
   local dir="$1" ext="$2"
@@ -621,7 +630,7 @@ write_zzcontrol() {
 
 Dispatch each persona as a generic subagent.
 
-<!-- model-pin: mode-conditional interactive=haiku headless=opus -->
+<!-- model-pin: risk-conditional default=opus elevated=haiku -->
 
 The rule is recorded in autonomy ${SS}9zz.
 EOF
@@ -1029,15 +1038,15 @@ Dispatch each reviewer as a generic subagent with `model: sonnet`.
 EOF
         ;;
 
-    L3a) printf '# zzl3a\n\n<!-- model-pin: mode-conditional interactive=opus -->\n' \
+    L3a) printf '# zzl3a\n\n<!-- model-pin: risk-conditional elevated=opus -->\n' \
            > "$d/plugins/cepa/commands/zzl3a.md" ;;
-    L3b) printf '# zzl3b\n\n<!-- model-pin: mode-conditional interactive=haiku headless=opus -->\n' \
+    L3b) printf '# zzl3b\n\n<!-- model-pin: risk-conditional default=opus elevated=haiku -->\n' \
            > "$d/plugins/cepa/commands/zzl3b.md" ;;
-    L3c) printf '# zzl3c\n\n<!-- model-pin: mode-conditional interactive=fable headless=fable -->\n' \
+    L3c) printf '# zzl3c\n\n<!-- model-pin: risk-conditional default=fable elevated=fable -->\n' \
            > "$d/plugins/cepa/commands/zzl3c.md" ;;
-    L3d) printf '# zzl3d\n\n<!-- model-pin: mode-conditional interactive=sonnet headless=opus -->\n' \
+    L3d) printf '# zzl3d\n\n<!-- model-pin: risk-conditional default=opus elevated=sonnet -->\n' \
            > "$d/plugins/cepa/commands/zzl3d.md" ;;
-    L3e) printf '# zzl3e\n\n<!-- model-pin: mode-conditional interactive=opus headless=sonnet -->\n' \
+    L3e) printf '# zzl3e\n\n<!-- model-pin: risk-conditional default=sonnet elevated=opus -->\n' \
            > "$d/plugins/cepa/commands/zzl3e.md" ;;
 
     # L2j and L3f plant the SAME shape under two names on purpose: legs 2 and 3
@@ -1060,11 +1069,17 @@ EOF
         chmod 000 "$d/plugins/cepa/commands/zzl3f.md"
         [ -r "$d/plugins/cepa/commands/zzl3f.md" ] && return 1
         : ;;
-    # `noninteractive=` runs straight into the key leg 3 looks for. With the
-    # left word boundary gone it reads as a well-ordered opus/sonnet pair and
-    # the whole marker passes; with it, the interactive branch is MISSING.
-    L3g) printf '# zzl3g\n\n<!-- model-pin: mode-conditional noninteractive=opus headless=sonnet -->\n' \
+    # `unelevated=` runs straight into the key leg 3 looks for. With the left
+    # word boundary gone it reads as a well-ordered sonnet/opus pair and the
+    # whole marker passes; with it, the elevated tier is MISSING.
+    L3g) printf '# zzl3g\n\n<!-- model-pin: risk-conditional default=sonnet unelevated=opus -->\n' \
            > "$d/plugins/cepa/commands/zzl3g.md" ;;
+    L3h) printf '# zzl3h\n\n<!-- model-pin: mode-conditional interactive=opus headless=sonnet -->\n' \
+           > "$d/plugins/cepa/commands/zzl3h.md" ;;
+    L3i) printf '# zzl3i\n\n<!-- model-pin: risk-conditional default=opus elevated=opus -->\n' \
+           > "$d/plugins/cepa/commands/zzl3i.md" ;;
+    L3j) printf '# zzl3j\n\n<!-- model-pin:  Risk-and-mode-conditional default=opus elevated=haiku -->\n' \
+           > "$d/plugins/cepa/commands/zzl3j.md" ;;
 
     # --- Leg 5 ----------------------------------------------------------------
     # brain/SKILL.md is the skill every leg-5 plant writes to. Each arm that edits

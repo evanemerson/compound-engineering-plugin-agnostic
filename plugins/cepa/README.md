@@ -49,14 +49,14 @@ Plan → Work → Review → Compound
 | Command | Purpose |
 |---|---|
 | `/cepa:task` | Full compound engineering loop orchestrator (Plan → Work → Review → Compound), gated or autonomous |
-| `/cepa:plan-review` | Persona-panel review of a plan before build; findings in the standard todos/ format (supports `mode:headless`) |
+| `/cepa:plan-review` | Persona-panel review of a plan before build; findings in the standard todos/ format (supports `mode:headless`, `tier:opus\|sonnet`) |
 | `/cepa:sweep` | Scheduled residual sweep — drains the sinks through lfg runs, closes items everywhere they're filed, and reports merged local branches no worktree holds (supports `mode:headless`) |
 | `/cepa:resolve-pr` | Judge and resolve human PR review feedback per the autonomy rubric (supports `mode:headless`) |
-| `/cepa:review` | Run all active review agents in parallel, collect findings in `todos/` (supports `mode:headless`) |
+| `/cepa:review` | Run all active review agents in parallel, collect findings in `todos/` (supports `mode:headless`, `tier:opus\|sonnet`) |
 | `/cepa:triage` | Triage findings — batch auto-apply by default, `interactive` for one-at-a-time |
 | `/cepa:compound` | Document a solved problem with 5 parallel sub-agents; seeds CONCEPTS.md (supports `mode:headless`) |
 | `/cepa:compound-refresh` | Refresh `docs/solutions/` — update drifted learnings, consolidate overlap, prune dead docs, reconcile CONCEPTS.md (supports `mode:headless`) |
-| `/cepa:lfg` | **BETA** — hands-off pipeline: build all, review-fix until clean, PR, CI-green loop, compound, one report |
+| `/cepa:lfg` | **BETA** — hands-off pipeline: build all, review-fix until clean, PR, CI-green loop, compound, one report (supports `tier:opus\|sonnet`) |
 | `/cepa:setup` | Project health check + scaffold/CI bootstrap (`fix` to apply) |
 | `/cepa:handoff` | Wrap up a session — judge whether the change is timely (`GO`/`WAIT`/`GO WITH CARE`), inventory work in flight, file residuals, resolve the next session's branch, save a handoff doc, emit a paste-ready next-session prompt (supports `mode:headless`) |
 
@@ -85,7 +85,7 @@ Conditional tier — dispatched by diff signals, no roster listing needed
 
 | Agent | Purpose |
 |---|---|
-| `adversarial-reviewer` | Failure-scenario construction on large/risky diffs (payments, auth, PHI, migrations) |
+| `adversarial-reviewer` | Failure-scenario construction on large/risky diffs (payments, auth, PHI, migrations, or a `cepa:autonomy` §9d risk signal); Sonnet by default, Opus on risk or request |
 | `reliability-reviewer` | Retries, timeouts, idempotency, races on queue/webhook/transaction code |
 | `previous-comments-reviewer` | Verifies prior review findings weren't lost or re-broken |
 
