@@ -63,6 +63,15 @@
 #            by id; a second run renames none; a skip exits 1 with an Ending
 #            line (#30); a failed set and a set that does not stick are
 #            failures.
+#   SUFFIX — punch-list L270: a sidebar name `<lane> (<this repo's display
+#            name>)` (Orca shows it, always when another repo has a lane of
+#            that name) reads as <lane> in rm, name and create; the same name in another
+#            repo is never touched. Another repo's name as suffix, a doubled
+#            suffix and a prefix read as `?` and keep the lane, and so does
+#            every suffix when this repo's own name is not a plain name;
+#            another lane of this repo showing the name, with the suffix,
+#            still keeps it. A rename that Orca shows with the suffix is
+#            proved by `name`.
 #   RM     — happy rm of a parked lane (ignored files listed, exact rm argv,
 #            absent from both lists) and of a lane on a branch; refusals on
 #            an untracked file, a tracked change, a HEAD on no origin ref, a
@@ -749,6 +758,86 @@ expect("NAME set that does not stick", W.run(F(cli=CLI, action="name"), mode="se
        has=("ORCA lane failed: after worktree set, beta reads 'automatic beta'",))
 expect("NAME re-list fails", W.run(F(cli=CLI, action="name"), mode="listfail2"), rc=3,
        has=("ORCA lane failed: renamed 1 lane(s), but the re-list was not complete",))
+W.done()
+
+# ---- SUFFIX (punch-list L270; Orca 1.4.291, measured 2026-12-17): when another
+# repo has a lane of the same name, the sidebar and `worktree list` show
+# `<name> (<repo display name>)`. The stub's repos are named by their path's
+# basename: this one is `repo`, the other `other`.
+W = World("suffix")
+
+
+def rename(name):
+    W.load(); W.st["wts"][-1]["name"] = name; W.save()
+
+
+# Two repos, one lane name, one with the suffix: rm takes this repo's lane
+# and leaves the other repo's lane of the same name alone.
+pb = W.lane("beacon")
+rename("beacon (repo)")
+pb2 = W.lane("beacon-x", repo=RID2)
+rename("beacon")
+got = W.run(F(cli=CLI, action="rm", lane="beacon"))
+rc_, out, calls = got
+expect("SUFFIX rm of a lane the sidebar shows as '<lane> (<repo>)'", got, rc=0,
+       has=("ORCA lane: removed beacon (" + pb + ")",))
+rms = [c for c in calls if c[:2] == ["worktree", "rm"]]
+want = [["worktree", "rm", "--worktree", "id:" + W.wid(pb), "--run-hooks", "--json"]]
+(ok if rms == want else miss)("SUFFIX rm takes this repo's lane only" + ("" if rms == want else ": %r" % rms))
+(ok if os.path.isdir(pb2) and not os.path.exists(pb) else miss)("SUFFIX the other repo's lane of that name stays")
+# A suffix that is not this repo's name is not stripped, so it stays a name
+# the operator did not give: kept, shown as '?'.
+W.lane("gamma")
+rename("gamma (other)")
+expect("SUFFIX another repo's name as suffix is refused", W.run(F(cli=CLI, action="rm", lane="gamma")), rc=1,
+       first="ORCA lane: kept gamma — the sidebar shows it as '?'", verbs_lack=[["worktree", "rm"]])
+# The suffix comes off once, and only at the end.
+W.lane("kappa")
+rename("kappa (repo) (repo)")
+expect("SUFFIX a doubled suffix is refused", W.run(F(cli=CLI, action="rm", lane="kappa")), rc=1,
+       first="ORCA lane: kept kappa — the sidebar shows it as '?'", verbs_lack=[["worktree", "rm"]])
+W.lane("lambda")
+rename("(repo) lambda")
+expect("SUFFIX a prefix is refused", W.run(F(cli=CLI, action="rm", lane="lambda")), rc=1,
+       first="ORCA lane: kept lambda — the sidebar shows it as '?'", verbs_lack=[["worktree", "rm"]])
+# Another lane of this repo showing the same name, with or without the suffix.
+W.lane("mu")
+pm2 = W.lane("mu-2")
+rename("mu (repo)")
+expect("SUFFIX another lane shows the name with the suffix", W.run(F(cli=CLI, action="rm", lane="mu")), rc=1,
+       first="ORCA lane: kept mu — another lane (" + pm2 + ") also shows the name mu", verbs_lack=[["worktree", "rm"]])
+# NAME: a lane that shows `eps (repo)` holds the name eps.
+W.lane("eps", mode="automatic")
+W.lane("eps-2")
+rename("eps (repo)")
+expect("SUFFIX NAME skips a name another lane shows with the suffix", W.run(F(cli=CLI, action="name")), rc=1,
+       has=("another lane already shows the name eps",), lacks=("ORCA lane: named eps",), verbs_lack=[["worktree", "set"]])
+W.done()
+# NAME where Orca shows the suffix after the set: the re-list must read the
+# lane as `fixed <lane>`, and a second run renames nothing.
+W = World("suffixname")
+W.lane("sigma", mode="automatic")
+expect("SUFFIX NAME proves a rename Orca shows with the suffix", W.run(F(cli=CLI, action="name"), mode="reposuffix"), rc=0,
+       has=("ORCA lane: named sigma", "named 1 lane(s); 0 already fixed; 0 skipped"))
+expect("SUFFIX NAME second run with the suffix is a no-op", W.run(F(cli=CLI, action="name"), mode="reposuffix"), rc=0,
+       has=("named 0 lane(s); 1 already fixed; 0 skipped",), verbs_lack=[["worktree", "set"]])
+W.done()
+# A repo name that is not a plain name strips nothing: the lane is kept, and
+# create fails on the unreadable name before it parks anything.
+W = World("suffixbad")
+pt = W.lane("tau")
+expect("SUFFIX an unreadable repo name keeps the lane", W.run(F(cli=CLI, action="rm", lane="tau"), mode="reposuffix,reponamebad"), rc=1,
+       first="ORCA lane: kept tau — the sidebar shows it as '?'", verbs_lack=[["worktree", "rm"]])
+expect("SUFFIX an unreadable repo name fails create", W.run(F(cli=CLI, action="create", lane="ups", base="main"),
+       mode="reposuffix,reponamebad"), rc=3, has=("the new lane's display name is '?' (fixed), not ups",))
+W.done()
+W = World("suffixcreate")
+got = W.run(F(cli=CLI, action="create", lane="nu", base="main"), mode="reposuffix")
+pn = os.path.join(W.ws, "repo", "nu")
+expect("SUFFIX create reads a suffixed name as the lane's name", got, rc=0, first="ORCA lane: created nu at " + pn,
+       has=("named nu (fixed)",))
+expect("SUFFIX create again finds the suffixed lane taken", W.run(F(cli=CLI, action="create", lane="nu", base="main"), mode="reposuffix"),
+       rc=1, first="ORCA lane: not created — Orca already lists a worktree named nu", verbs_lack=[["worktree", "create"]])
 W.done()
 
 # ---- RM
