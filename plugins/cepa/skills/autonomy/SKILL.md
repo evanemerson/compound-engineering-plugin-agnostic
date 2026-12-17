@@ -2280,9 +2280,8 @@ limits.
        (§10a); `create` stops when Orca's path does not end in `<wt>`.
        Existing lanes under `.claude/worktrees/` are not moved; `name`
        gives them a fixed sidebar name.
-       When another repo has a lane of the same name, Orca shows
-       `<wt> (<repo>)`; the script reads that as `<wt>` (its header,
-       SIDEBAR NAME, owns the rule).
+       Orca may show a lane as `<wt> (<repo>)`; the script reads that as
+       `<wt>` (its header, SIDEBAR NAME, owns the rule).
      - **Orca absent** (§12a does not print `ORCA: present`): `git worktree
        add .claude/worktrees/<wt> --detach origin/<base>`, run the repo's
        setup by hand, and file a residual to run `name` once Orca is back.

@@ -64,11 +64,14 @@
 #            line (#30); a failed set and a set that does not stick are
 #            failures.
 #   SUFFIX — punch-list L270: a sidebar name `<lane> (<this repo's display
-#            name>)` (Orca adds it when another repo has a lane of that name)
-#            reads as <lane> in rm, name and create; the same name in another
+#            name>)` (Orca shows it, always when another repo has a lane of
+#            that name) reads as <lane> in rm, name and create; the same name in another
 #            repo is never touched. Another repo's name as suffix, a doubled
-#            suffix and a prefix read as `?` and keep the lane; another lane
-#            of this repo showing the name, with the suffix, still keeps it.
+#            suffix and a prefix read as `?` and keep the lane, and so does
+#            every suffix when this repo's own name is not a plain name;
+#            another lane of this repo showing the name, with the suffix,
+#            still keeps it. A rename that Orca shows with the suffix is
+#            proved by `name`.
 #   RM     — happy rm of a parked lane (ignored files listed, exact rm argv,
 #            absent from both lists) and of a lane on a branch; refusals on
 #            an untracked file, a tracked change, a HEAD on no origin ref, a
@@ -809,6 +812,24 @@ W.lane("eps-2")
 rename("eps (repo)")
 expect("SUFFIX NAME skips a name another lane shows with the suffix", W.run(F(cli=CLI, action="name")), rc=1,
        has=("another lane already shows the name eps",), lacks=("ORCA lane: named eps",), verbs_lack=[["worktree", "set"]])
+W.done()
+# NAME where Orca shows the suffix after the set: the re-list must read the
+# lane as `fixed <lane>`, and a second run renames nothing.
+W = World("suffixname")
+W.lane("sigma", mode="automatic")
+expect("SUFFIX NAME proves a rename Orca shows with the suffix", W.run(F(cli=CLI, action="name"), mode="reposuffix"), rc=0,
+       has=("ORCA lane: named sigma", "named 1 lane(s); 0 already fixed; 0 skipped"))
+expect("SUFFIX NAME second run with the suffix is a no-op", W.run(F(cli=CLI, action="name"), mode="reposuffix"), rc=0,
+       has=("named 0 lane(s); 1 already fixed; 0 skipped",), verbs_lack=[["worktree", "set"]])
+W.done()
+# A repo name that is not a plain name strips nothing: the lane is kept, and
+# create fails on the unreadable name before it parks anything.
+W = World("suffixbad")
+pt = W.lane("tau")
+expect("SUFFIX an unreadable repo name keeps the lane", W.run(F(cli=CLI, action="rm", lane="tau"), mode="reposuffix,reponamebad"), rc=1,
+       first="ORCA lane: kept tau — the sidebar shows it as '?'", verbs_lack=[["worktree", "rm"]])
+expect("SUFFIX an unreadable repo name fails create", W.run(F(cli=CLI, action="create", lane="ups", base="main"),
+       mode="reposuffix,reponamebad"), rc=3, has=("the new lane's display name is '?' (fixed), not ups",))
 W.done()
 W = World("suffixcreate")
 got = W.run(F(cli=CLI, action="create", lane="nu", base="main"), mode="reposuffix")

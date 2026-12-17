@@ -62,19 +62,26 @@ def branch(p):
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
+def repo_name(r):
+    # What `repo list` reports as displayName: the path's basename, or with
+    # `reponamebad` a name outside the plain-name pattern (L270).
+    return "bad (name)" if "reponamebad" in MODE and r is st["repos"][0] else os.path.basename(r["path"])
+
+
 def row(w):
     p = w["path"]
     if "otherdistro" in MODE and not w["main"]:
         up = unc(p).replace(DISTRO, "Debian", 1)
     else:
         up = unc(p)
-    # L270 (Orca 1.4.291, measured 2026-12-17): when another repo has a lane
-    # of the same name, Orca shows `<name> (<repo display name>)`. `reposuffix`
-    # does that to every non-main row of every repo; a state row may also
-    # carry the suffix in its own name.
+    # L270 (Orca 1.4.291, measured 2026-12-17): Orca shows a lane as
+    # `<name> (<repo display name>)`, always when another repo has a lane of
+    # that name, and on other lanes too. `reposuffix` does that to every
+    # non-main row of every repo; a state row may also carry the suffix in its
+    # own name.
     name = w["name"]
     if "reposuffix" in MODE and not w["main"]:
-        name += " (" + os.path.basename([r for r in st["repos"] if r["id"] == w["repoId"]][0]["path"]) + ")"
+        name += " (" + repo_name([r for r in st["repos"] if r["id"] == w["repoId"]][0]) + ")"
     return {"id": w["repoId"] + "::" + up, "repoId": w["repoId"], "path": up, "branch": branch(p),
             "displayName": name, "displayNameMode": w["mode"], "isMainWorktree": w["main"]}
 
@@ -142,7 +149,7 @@ if argv[:2] == ["repo", "list"]:
     if "repofail" in MODE:
         sys.exit(1)
     out({"id": "x", "ok": True, "result": {"repos": [
-        {"id": r["id"], "path": unc(r["path"]), "displayName": os.path.basename(r["path"]),
+        {"id": r["id"], "path": unc(r["path"]), "displayName": repo_name(r),
          "hookSettings": r.get("hook", HOOK)}
         for r in st["repos"] if "nolocalrepo" not in MODE]}})
 if verb == ["worktree", "list"]:

@@ -177,9 +177,11 @@
 #              the parked lane holds — Orca's fetch can be newer than step
 #              0's, and a resume skipped 1b. The setup has already run, so a
 #              shadow or unknown shape here is a failure (exit 3).
-#   SIDEBAR NAME (L270): Orca 1.4.291 shows a lane as `<lane> (<repo>)` when
-#           another repo has a lane of the same name (measured 2026-12-17:
-#           `beacon (artist360-www)` beside a plain `beacon` in another repo).
+#   SIDEBAR NAME (L270): Orca 1.4.291 shows a lane as `<lane> (<repo>)`: when
+#           another repo has a lane of the same name, and on other lanes too
+#           (measured 2026-12-17 with `worktree list --json`: `beacon
+#           (artist360-www)` beside a plain `beacon` in another repo, and
+#           `matrix (cepa)` with no such twin).
 #           The lists are already scoped by repo id, so the repo is known; the
 #           suffix is read off the name, once, and only when it is this repo's
 #           own Orca display name (`repo list`, the row picked by path).
@@ -807,9 +809,9 @@ def safe(s, pat=r"[A-Za-z0-9._/@ -]{1,100}"):
     return s if isinstance(s, str) and re.fullmatch(pat, s) else "?"
 
 def lane_name(w, rname):
-    # Orca 1.4.291 shows `<name> (<repo>)` when another repo has a lane of the
-    # same name (measured 2026-12-17: `beacon (artist360-www)` beside a plain
-    # `beacon` in ecosystem-tracking; punch-list L270). Only the own
+    # Orca 1.4.291 shows `<name> (<repo>)` (measured 2026-12-17: `beacon
+    # (artist360-www)` beside a plain `beacon` in ecosystem-tracking, and
+    # `matrix (cepa)` with no twin; punch-list L270). Only the own
     # display name of this repo, given as rname by the caller after it picked the repo by
     # path, is removed, and once: any other suffix reads as "?" (the safe()
     # pattern has no parentheses), so the lane still fails closed.
