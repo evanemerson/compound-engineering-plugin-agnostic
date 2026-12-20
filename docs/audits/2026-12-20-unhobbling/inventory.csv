@@ -1,233 +1,233 @@
 owner,file,line,loads,est_tokens,type_heuristic,signals,has_why,label
-claude-config,~/.claude/CLAUDE.md,4,start: every session,34,booster,booster(1),n,- NEVER add `Co-Authored-By` lines to git commit messages. No co-author tags of any kind.
-claude-config,~/.claude/CLAUDE.md,8,start: every session,90,context/fact,,n,"Evan runs many Claude Code tabs, across many repos and worktrees, at the same time. Every tab has a role. **Yo"
-claude-config,~/.claude/CLAUDE.md,13,start: every session,51,boundary,,y,"Why: on 2026-10-04 four sessions each offered to merge PR #649, which none of them owned (`~/.claude/docs/glob"
-claude-config,~/.claude/CLAUDE.md,18,start: every session,45,context/fact,,n,- A name is `<session>@<worktree>`. Evan gives it in the first line of the prompt: `You are tab1@merch-builder
-claude-config,~/.claude/CLAUDE.md,20,start: every session,37,context/fact,,n,- `<worktree>` is the basename of `git rev-parse --show-toplevel`. The main checkout is `main`.
-claude-config,~/.claude/CLAUDE.md,22,start: every session,152,context/fact,,n,"- **Under Orca, the name goes on the tab, not on the dashboard.** The tab title is `<repo> · <name>` (cepa `au"
-claude-config,~/.claude/CLAUDE.md,28,start: every session,55,context/fact,,n,"- **Keep `tabN`.** Orca routes by handle, but `tabN` is what tells two workers of one worktree apart in the pu"
-claude-config,~/.claude/CLAUDE.md,30,start: every session,235,boundary,,n,- **No name given:** - In a linked worktree (`git rev-parse --git-dir` ≠ `git rev-parse --git-common-dir`): yo
-claude-config,~/.claude/CLAUDE.md,43,start: every session,11,context/fact,,n,| Role | Does | Never does |
-claude-config,~/.claude/CLAUDE.md,45,start: every session,89,boundary,,n,"| **worker** `tabN@<wt>` | ONE item. One branch, one PR, `/cepa:review` on that PR. Ends with the Handoff bloc"
-claude-config,~/.claude/CLAUDE.md,46,start: every session,95,boundary,,n,| **coord@\<wt\>** | Writes worker prompts for its own worktree. Checks each worker's claims. Merges its own w
-claude-config,~/.claude/CLAUDE.md,47,start: every session,91,boundary,,n,"| **coord@main** | One per repo, in the main checkout. Only writer of the punch list. Gives each item an owner"
-claude-config,~/.claude/CLAUDE.md,48,start: every session,138,boundary,,n,| **repo bot** `<repo>-bot` | An Orca bot that has taken over the repo's main workspace and its lanes. Has eve
-claude-config,~/.claude/CLAUDE.md,49,start: every session,114,boundary,,n,"| **fleet** | An Orca bot with no workspace. Audits every repo bot's items against evidence, finds untracked w"
-claude-config,~/.claude/CLAUDE.md,53,start: every session,56,context/fact,,n,"- **Your PR** is the one whose `headRefName` is the branch you created. Every session is the same GitHub user,"
-claude-config,~/.claude/CLAUDE.md,55,start: every session,50,context/fact,,n,- **coord@\<wt\>** owns the PRs whose head branch contains `/<wt>/`. Open PRs with no `/<wt>/` segment belong 
-claude-config,~/.claude/CLAUDE.md,57,start: every session,166,boundary,,y,"- **artist360 exception (Evan, 2026-11-04): no coord@\<wt\> sessions.** Never launch one in that repo. coord@m"
-claude-config,~/.claude/CLAUDE.md,63,start: every session,121,context/fact,,n,"- **A PR you do not own is not a blocker, not an option, and not a next step.** Do not mention it. Refusing it"
-claude-config,~/.claude/CLAUDE.md,68,start: every session,111,context/fact,,n,- **Never advise across worktrees.** Never propose a command for another worktree's directory. Name its owner 
-claude-config,~/.claude/CLAUDE.md,75,start: every session,38,context/fact,,n,"- **One live worker per checkout.** `tabN` numbers workers one after another, never two at once."
-claude-config,~/.claude/CLAUDE.md,77,start: every session,252,context/fact,,n,- **Lanes** (coord@main steps; full text in `~/.claude/docs/global-rules/lanes.md`): `orca-lane.sh create` mak
-claude-config,~/.claude/CLAUDE.md,86,start: every session,119,fixed-process,fixed-process,n,- **Branch FIRST:** `<type>/<wt>/<desc>` off the remote base — `git checkout -b fix/merch-builder-v2/swatch-cr
-claude-config,~/.claude/CLAUDE.md,91,start: every session,46,boundary,,n,"- **Work:** `/cepa:task` for the item. Push, open the PR, run `/cepa:review` on your own PR, apply its critica"
-claude-config,~/.claude/CLAUDE.md,93,start: every session,48,boundary,fixed-process,n,"- **In `/cepa:task` Phase 1.1, never present ""Merge PR #N first"".** A real overlap is `blocked: overlaps #N`, "
-claude-config,~/.claude/CLAUDE.md,95,start: every session,562,boundary,fixed-process,n,"- **End EVERY reply with ONE Handoff block, never repeated in that reply.** It replaces `## Next steps`, inclu"
-claude-config,~/.claude/CLAUDE.md,122,start: every session,24,context/fact,,n,"- **When your task is done, stop.** Do not look for more work."
-claude-config,~/.claude/CLAUDE.md,123,start: every session,53,context/fact,,n,"- **When context ends mid-task, run `/cepa:handoff`.** Line 1 of the prompt it emits is your name, so the next"
-claude-config,~/.claude/CLAUDE.md,128,start: every session,396,boundary,fixed-process,n,"- **Merge only after three checks, in this order:** 1. The worker's Handoff block says `done`. 2. `gh pr view "
-claude-config,~/.claude/CLAUDE.md,144,start: every session,48,boundary,,n,"- **Then run the post-merge block** below, and tell Evan `merged #N` so coord@main can deploy. coord@\<wt\> ne"
-claude-config,~/.claude/CLAUDE.md,146,start: every session,99,context/fact,,n,"- **Never edit tracked files while your worker's branch is checked out** — that is, until the worktree is park"
-claude-config,~/.claude/CLAUDE.md,149,start: every session,43,context/fact,,n,- A PR that needs more work after its worker ended gets a NEW worker on the same branch. Ask Evan to start it.
-claude-config,~/.claude/CLAUDE.md,154,start: every session,44,context/fact,,n,"- **One per repo.** It lives in the main checkout and hosts no workers, so it may edit the punch list at any t"
-claude-config,~/.claude/CLAUDE.md,156,start: every session,100,boundary,,n,"- **It merges PRs with no `/<wt>/` segment** (its own punch-list PRs included), by the same three checks. In t"
-claude-config,~/.claude/CLAUDE.md,160,start: every session,25,boundary,,n,"- **It deploys.** When no coord@main is live, merged work waits."
-claude-config,~/.claude/CLAUDE.md,161,start: every session,41,context/fact,,n,- **It keeps the punch list** (below) and is its only writer. Workers report; they do not edit the list.
-claude-config,~/.claude/CLAUDE.md,166,start: every session,101,context/fact,,n,"- **A repo bot is that repo's coord@main.** Every coord@main rule applies to it, with these changes. A repo ha"
-claude-config,~/.claude/CLAUDE.md,169,start: every session,87,context/fact,,n,- **One item per task.** The bot's item is the truth for status; the punch list stays the history (stable `L<n
-claude-config,~/.claude/CLAUDE.md,171,start: every session,75,context/fact,,n,"- **Lanes:** the bot takes over each lane with `worktree set --worktree <lane> --parent-worktree current`, onl"
-claude-config,~/.claude/CLAUDE.md,173,start: every session,52,context/fact,,n,- **Workers are unchanged.** `worker-start --worktree 'id:<id>' --item <n>`; the Handoff block goes as `worker
-claude-config,~/.claude/CLAUDE.md,175,start: every session,77,context/fact,,n,- **Asks:** a repo bot asks Evan only with an item card (`bot item set --status needs-you --ask --option --rec
-claude-config,~/.claude/CLAUDE.md,177,start: every session,50,context/fact,,n,- **Mail:** answer a `handoff` or `question` with one `orchestration reply --id <msg>`. Reach another bot with
-claude-config,~/.claude/CLAUDE.md,179,start: every session,135,boundary,,n,"- **Permissions:** the same Claude Code rules as coord@main today (auto mode, the user-level allow list). A ru"
-claude-config,~/.claude/CLAUDE.md,182,start: every session,46,context/fact,,n,"- **Who is ""coord@main"" in a hand-off:** `bot:<repo>-bot` when `orca bot list` shows it, else the terminal coo"
-claude-config,~/.claude/CLAUDE.md,195,start: every session,51,context/fact,,n,"Never `git checkout main` inside a worktree: it fails when another checkout holds `main`, or it holds `main` h"
-claude-config,~/.claude/CLAUDE.md,198,start: every session,87,boundary,,n,"**Plugin repo (cepa) only** — also refresh the loaded copy after the merge, or the fix does not run: `~/.claud"
-claude-config,~/.claude/CLAUDE.md,204,start: every session,126,context/fact,,n,"Three parts, every time: **which session**, by name (""here"", ""in the `tab2@merch-builder-v2` tab"", ""in a NEW s"
-claude-config,~/.claude/CLAUDE.md,210,start: every session,232,boundary,,n,"**Every paste-ready prompt goes in a fenced code block, never a `>` block quote** (worker prompts, hand-offs t"
-claude-config,~/.claude/CLAUDE.md,219,start: every session,76,boundary,,n,"Put shell commands for the CURRENT session in the body, above the list. They are instructions, not choices. A "
-claude-config,~/.claude/CLAUDE.md,225,start: every session,65,context/fact,,y,"When Orca is available, the session delivers the prompt itself (Evan, 2026-10-30). Evan does not paste it. Ful"
-claude-config,~/.claude/CLAUDE.md,229,start: every session,84,context/fact,,n,- **The executable is `$ORCA_CLI_COMMAND`** (`orca-ide` on this WSL box). Never run bare `orca`: on Linux it i
-claude-config,~/.claude/CLAUDE.md,232,start: every session,110,mis-calibrated-subagent,mis-calibrated-subagent,n,- **A new worker:** dispatch it with `worker-start` on a Run by default (cepa `autonomy` §12b rule 2). Check `
-claude-config,~/.claude/CLAUDE.md,236,start: every session,172,context/fact,,n,- **A session that is already running:** send with cepa's `plugins/cepa/scripts/orca-send.sh` (cepa `autonomy`
-claude-config,~/.claude/CLAUDE.md,242,start: every session,107,context/fact,,n,"- **While you await a reply, peek every turn** (cepa `autonomy` §12b rule 8): `orca-ide orchestration check --"
-claude-config,~/.claude/CLAUDE.md,246,start: every session,61,context/fact,,n,"- **Keep the record.** Put the sent prompt in the reply too, in a fenced `markdown` block whose first line is "
-claude-config,~/.claude/CLAUDE.md,249,start: every session,36,context/fact,,n,"- **A closed terminal is proven by its absence from `terminal list`**, not by `""ok"": true`."
-claude-config,~/.claude/CLAUDE.md,251,start: every session,72,boundary,,y,"- **Never use `.worktreeinclude`.** Evan, 2026-10-31: do not create one, and never list `.env`, `.env.local` o"
-claude-config,~/.claude/CLAUDE.md,254,start: every session,45,context/fact,,y,"- **No Orca** (`ORCA_CLI_COMMAND` unset, or the CLI errors): fall back to the paste-ready block above, and say"
-claude-config,~/.claude/CLAUDE.md,256,start: every session,63,boundary,,n,- **The cross-repo rule still applies.** A message to another repo's session is a hand-off and is allowed. Lau
-claude-config,~/.claude/CLAUDE.md,262,start: every session,90,boundary,,n,"A worker's Handoff block is a claim. Check it: `gh pr view <n> --json state,mergedAt,headRefOid`, `git log --o"
-claude-config,~/.claude/CLAUDE.md,269,start: every session,50,context/fact,,n,- One list per repo. coord@main is its only writer. File it under `memory/tasks.d/` (or the repo's residual si
-claude-config,~/.claude/CLAUDE.md,271,start: every session,56,context/fact,,n,"- **Items are `L1`, `L2`, … (L for list — never `P`, which reads as a severity); reply options are `1`, `2`, `"
-claude-config,~/.claude/CLAUDE.md,274,start: every session,42,context/fact,,n,"- **Item numbers are stable forever.** A closed item keeps its slot and is struck through, never renumbered."
-claude-config,~/.claude/CLAUDE.md,276,start: every session,26,context/fact,,n,"- Each open item names its owner worktree, or says it is unassigned."
-claude-config,~/.claude/CLAUDE.md,277,start: every session,58,boundary,,n,"- Repeat the whole list back, closed items struck through, whenever Evan asks ""where am I"", a coordinator repo"
-claude-config,~/.claude/CLAUDE.md,282,start: every session,82,boundary,,n,"Before any merge, deploy, or claim about repo state, run `git fetch` and measure again. A SHA, a count or a st"
-claude-config,~/.claude/CLAUDE.md,287,start: every session,20,context/fact,,n,Always follow this workflow for any non-trivial work:
-claude-config,~/.claude/CLAUDE.md,289,start: every session,112,fixed-process,fixed-process,n,"1. **Branch Creation** — Use descriptive prefixes: `feat/`, `fix/`, `refactor/`, `chore/`. Create from the rem"
-claude-config,~/.claude/CLAUDE.md,290,start: every session,55,fixed-process,fixed-process,n,2. **Plan First** — Save design/implementation plan to `docs/plans/YYYY-MM-DD-<description>.md`. Commit the pl
-claude-config,~/.claude/CLAUDE.md,291,start: every session,34,fixed-process,fixed-process,n,3. **Implement** — Work through the plan systematically. Commit logical chunks as you go.
-claude-config,~/.claude/CLAUDE.md,292,start: every session,130,boundary,fixed-process,n,4. **PR + Review** — Push branch and open PR via `gh pr create`. Run `/cepa:review` automatically after PR is 
-claude-config,~/.claude/CLAUDE.md,293,start: every session,83,fixed-process,fixed-process,n,5. **After Review** — List remaining items. Save undone items to the repo's residual sink (`memory/tasks.d/` w
-claude-config,~/.claude/CLAUDE.md,294,start: every session,606,boundary,fixed-process;booster(1),n,6. **Delete the local branch once its PR is MERGED** — `git branch -D <branch>`. **coord@\<wt\> or solo only**
-claude-config,~/.claude/CLAUDE.md,321,start: every session,217,fixed-process,fixed-process,n,Ask Evan to run it whenever a session is ending for context reasons — the model cannot invoke it (`disable-mod
-claude-config,~/.claude/CLAUDE.md,333,start: every session,210,boundary,,y,This is the outermost rule and it outranks every convenience below. **Do not execute commands with another rep
-claude-config,~/.claude/CLAUDE.md,341,start: every session,118,context/fact,,n,"**""But it's read-only"" is not an exemption, and it is the exact rationalisation to distrust.** Whether a read "
-claude-config,~/.claude/CLAUDE.md,346,start: every session,108,context/fact,,n,"**""But I used a worktree"" is not an exemption either.** `git worktree add` writes to the shared `.git` directo"
-claude-config,~/.claude/CLAUDE.md,351,start: every session,53,boundary,,n,"Testing that genuinely requires another repo has an explicit path: **""The one gated exception""** below. Use it"
-claude-config,~/.claude/CLAUDE.md,354,start: every session,159,boundary,,y,"**When another repo genuinely must be touched, hand it off. Do not do it.** Write the exact prompt or command "
-claude-config,~/.claude/CLAUDE.md,361,start: every session,125,boundary,,n,"**The one carve-out, and it is narrow:** a *program this repo owns and ships* may read paths in other repos wh"
-claude-config,~/.claude/CLAUDE.md,367,start: every session,87,boundary,,n,"**Everything from here down applies WITHIN the repo you were invoked in.** For any other repo, the rule above "
-claude-config,~/.claude/CLAUDE.md,373,start: every session,41,context/fact,,n,Some work legitimately needs a second repo. The violation is never the *goal*; it is going ahead silently.
-claude-config,~/.claude/CLAUDE.md,376,start: every session,116,context/fact,,y,"**Ask first, every time. Never proceed on your own judgment that it is safe.** State five things before any co"
-claude-config,~/.claude/CLAUDE.md,381,start: every session,145,verification-ritual,verification-ritual,n,"**If permission is given, check the repo is idle before touching it** (reads via `git -C <path>` only): `workt"
-claude-config,~/.claude/CLAUDE.md,387,start: every session,108,context/fact,,n,**Never switch a branch anyone else is standing on.** Moving a HEAD silently redirects where that session's ne
-claude-config,~/.claude/CLAUDE.md,393,start: every session,23,boundary,,n,If a fix is needed in another repo while working in this one:
-claude-config,~/.claude/CLAUDE.md,394,start: every session,32,fixed-process,fixed-process,n,"1. **Preferred** — make it in a git worktree of that repo, never its main checkout."
-claude-config,~/.claude/CLAUDE.md,395,start: every session,30,fixed-process,fixed-process,n,2. **Or** hand it off: report the finding (and a patch) to that repo's session.
-claude-config,~/.claude/CLAUDE.md,396,start: every session,145,boundary,verification-ritual;fixed-process,n,"3. **Or** let it wait. This constrains WHERE work lands, never WHETHER a legitimately found bug gets fixed. Fi"
-claude-config,~/.claude/CLAUDE.md,406,start: every session,112,context/fact,,n,"Git allows a given **local** branch in only one worktree at a time, so a worktree parked ON `dev` holds `dev` "
-claude-config,~/.claude/CLAUDE.md,418,start: every session,68,context/fact,,n,"**Detached is for PARKING, not for WORKING** — commits on a detached HEAD belong to no branch and are reachabl"
-claude-config,~/.claude/CLAUDE.md,423,start: every session,28,boundary,,n,**Coordinators and solo sessions only.** A worker never merges or ships.
-claude-config,~/.claude/CLAUDE.md,425,start: every session,201,boundary,verification-ritual,n,"Both halves of the ship path have a server-side form that touches no working tree, so a merge and a deploy can"
-claude-config,~/.claude/CLAUDE.md,434,start: every session,105,context/fact,,y,"Never infer your location from a `cd`-prefixed command's output. It reports the directory you `cd`'d to, not y"
-claude-config,~/.claude/CLAUDE.md,440,start: every session,46,context/fact,,n,A branch switch you forget about produces the same silent misplacement in your OWN checkout — no second sessio
-claude-config,~/.claude/CLAUDE.md,443,start: every session,35,verification-ritual,verification-ritual,n,"- Before any commit: `git branch --show-current`, and confirm it is the branch you intend."
-claude-config,~/.claude/CLAUDE.md,445,start: every session,108,boundary,verification-ritual,n,- After any push: confirm it actually moved a ref. **`git push` reports success when there is nothing to push*
-claude-config,~/.claude/CLAUDE.md,449,start: every session,26,boundary,,n,"- Never tell the user work is ""pushed"" without one of those checks."
-claude-config,~/.claude/CLAUDE.md,450,start: every session,87,verification-ritual,verification-ritual,y,"- After a cherry-pick or any branch surgery, re-verify the **PR's** head (`gh pr view <n> --json headRefOid`),"
-claude-config,~/.claude/CLAUDE.md,455,start: every session,90,context/fact,,n,"`??` in `git status` means **not tracked by git** — nothing about age, authorship, or value. Gitignored workin"
-claude-config,~/.claude/CLAUDE.md,459,start: every session,87,context/fact,,y,"Before deleting anything you believe is your own leftover, list it: `find <path> -type f | head` and `du -sh <"
-claude-config,~/.claude/CLAUDE.md,463,start: every session,56,context/fact,,n,A plausible story about your own recent mistake is not evidence of authorship. It makes a wrong attribution *m
-claude-config,~/.claude/CLAUDE.md,468,start: every session,134,context/fact,,n,"**Any artifact you publish must have its source committed to the repo in the SAME session, and every reference"
-claude-config,~/.claude/CLAUDE.md,474,start: every session,82,fixed-process,fixed-process,n,"In a handoff, plan, or commit message, name the file first, then `(also published as an artifact: <url> — non-"
-claude-config,~/.claude/CLAUDE.md,478,start: every session,192,context/fact,,y,"**A claude.ai artifact URL is unreadable by every tool you have, including a real browser** (403). **Do not re"
-claude-config,~/.claude/CLAUDE.md,487,start: every session,51,context/fact,,n,"- Present options as a numbered list when decisions are needed (outside Orca; under Orca, one AskUserQuestion "
-claude-config,~/.claude/CLAUDE.md,489,start: every session,21,context/fact,,n,- User responds with just the number — that's the answer
-claude-config,~/.claude/CLAUDE.md,490,start: every session,20,context/fact,,n,"- Don't over-explain, just execute the chosen option"
-claude-config,~/.claude/CLAUDE.md,491,start: every session,29,boundary,,n,"- User is decisive — ""go ahead"", ""1"", ""push it up"" means execute immediately"
-claude-config,~/.claude/CLAUDE.md,494,start: every session,85,boundary,,n,"When Evan asks for an email to anyone, make it a draft in the mail account that the project uses (Gmail or Out"
-claude-config,~/.claude/CLAUDE.md,497,start: every session,253,boundary,,y,"- **Gmail: write and revise drafts with `orca gmail draft`, never the Gmail MCP connector.** The connector's `"
-claude-config,~/.claude/CLAUDE.md,504,start: every session,88,context/fact,,n,- **Gmail: read it back before you hand it over.** `orca gmail read gmail:msg:<id>`; `google.com/url` must not
-claude-config,~/.claude/CLAUDE.md,506,start: every session,60,context/fact,,n,"- **Outlook:** use the Microsoft 365 connector's draft tools (`outlook_create_draft`, `outlook_update_draft`)."
-claude-config,~/.claude/CLAUDE.md,508,start: every session,48,context/fact,,n,"- Link each draft as `[open draft](<link>)`, with the link exactly as the tool returned it. Never build one fr"
-claude-config,~/.claude/CLAUDE.md,510,start: every session,28,context/fact,,n,"- Several drafts: one numbered line each, with the subject and its link."
-claude-config,~/.claude/CLAUDE.md,511,start: every session,320,boundary,,y,"- **No hard line breaks inside a paragraph (Evan, 2026-12-18).** Write each paragraph as ONE long line in the "
-claude-config,~/.claude/CLAUDE.md,519,start: every session,105,context/fact,,n,"- The turn's first line names it. Gmail: `Needed from you: open the draft to <name>: [open draft](<link>), tur"
-claude-config,~/.claude/CLAUDE.md,522,start: every session,170,context/fact,,y,"- No way to make a draft: say so, and give the text in a fenced block. Which account sends: the bot's SOUL.md "
-claude-config,~/.claude/CLAUDE.md,531,start: every session,107,context/fact,,y,The default model is Sonnet 5.5 at high effort (set in settings.json). Do not ask Evan which model to use: pic
-claude-config,~/.claude/CLAUDE.md,535,start: every session,10,context/fact,,n,| Job | Model and effort |
-claude-config,~/.claude/CLAUDE.md,537,start: every session,39,context/fact,,n,"| Build, fix, docs, research, plans, routine bot turns | Sonnet 5.5 high (the default; pass nothing) |"
-claude-config,~/.claude/CLAUDE.md,538,start: every session,45,context/fact,,n,"| Review of an ordinary PR, plan or design (`/cepa:review`, `/cepa:plan-review`, a review worker) | Sonnet 5.5"
-claude-config,~/.claude/CLAUDE.md,539,start: every session,98,boundary,,n,"| Work or review of: a change that sends email to people or touches money (payouts, refunds, Stripe); a migrat"
-claude-config,~/.claude/CLAUDE.md,540,start: every session,42,context/fact,,n,"| Status checks, lookups, item updates, short mail answers | Sonnet 5.5 medium, if the tool lets you choose |"
-claude-config,~/.claude/CLAUDE.md,542,start: every session,94,context/fact,,n,- **Workers:** a bot or coordinator passes the model when it starts the worker. An ordinary review worker gets
-claude-config,~/.claude/CLAUDE.md,545,start: every session,98,redundant-review,redundant-review;mis-calibrated-subagent,n,"- **Subagents:** an ordinary reviewer subagent gets `model: ""sonnet""`; use `model: ""opus""` only for the Opus c"
-claude-config,~/.claude/CLAUDE.md,548,start: every session,33,context/fact,,n,- **One Opus pass per review.** A second Opus pass on the same work needs Evan's yes.
-claude-config,~/.claude/CLAUDE.md,549,start: every session,130,boundary,,y,"- Say the model you chose in one line when you start the work, so Evan can stop it. Why (Evan, 2026-12-13, nar"
-claude-config,~/.claude/CLAUDE.md,556,start: every session,84,context/fact,,n,- Evan is in **US Central Time**. Interpret and report all times in Central unless a timestamp is explicitly U
-claude-config,~/.claude/CLAUDE.md,561,start: every session,43,boundary,,n,**coord@main or a solo session only.** coord@\<wt\> and workers never deploy; they report `merged #N` and stop
-claude-config,~/.claude/CLAUDE.md,564,start: every session,54,context/fact,,n,"- **Evan is the only user of these apps.** There is no other operator to coordinate with, no change window, no"
-claude-config,~/.claude/CLAUDE.md,566,start: every session,74,boundary,,n,"- **Never gate a deploy on time of day, ""end of a long session"", or advice to ""deploy deliberately tomorrow.""*"
-claude-config,~/.claude/CLAUDE.md,569,start: every session,88,boundary,,n,- Report what shipped and what verified. Do not editorialize about risk appetite or sequencing — if a deploy c
-claude-config,~/.claude/CLAUDE.md,574,start: every session,58,boundary,,n,"- Bias hard toward finishing the task at hand. Extra agents, extra verification passes, and extra prose cost t"
-claude-config,~/.claude/CLAUDE.md,576,start: every session,38,context/fact,,n,- Verify what the change actually touches; don't re-audit adjacent things that were already green.
-claude-config,~/.claude/CLAUDE.md,578,start: every session,116,context/fact,,n,"- If a `## Next steps` list is mostly variations of ""wait"" or ""review it yourself"", the work isn't done — fini"
-claude-config,~/.claude/CLAUDE.md,585,start: every session,87,boundary,,n,"Report in ASD-STE100 Simplified Technical English. That means approved plain words, active voice, and one inst"
-claude-config,~/.claude/CLAUDE.md,589,start: every session,3,context/fact,,n,Tell me:
-claude-config,~/.claude/CLAUDE.md,590,start: every session,6,fixed-process,fixed-process,n,1. What you did.
-claude-config,~/.claude/CLAUDE.md,591,start: every session,6,fixed-process,fixed-process,n,2. If it worked.
-claude-config,~/.claude/CLAUDE.md,592,start: every session,109,fixed-process,fixed-process,n,"3. What I do now. Under Orca, item 3 moves to the first line: `Needed from you: nothing` or `Needed from you: "
-claude-config,~/.claude/CLAUDE.md,602,start: every session,142,context/fact,,n,"**Outside Orca only.** When `ORCA_CLI_COMMAND` is set, cepa `autonomy` §12b rule 7 governs how a turn ends and"
-claude-config,~/.claude/CLAUDE.md,608,start: every session,41,context/fact,,n,**Coordinators and solo sessions.** A worker ends with the Handoff block instead (see Sessions and roles).
-claude-config,~/.claude/CLAUDE.md,611,start: every session,40,context/fact,,n,End every substantive response with a `## Next steps` section. It is the only place a decision may live.
-claude-config,~/.claude/CLAUDE.md,613,start: every session,17,context/fact,,n,- Use a numbered list. **Always start at 1.**
-claude-config,~/.claude/CLAUDE.md,614,start: every session,52,context/fact,,n,- Give as many items as the situation actually has. Do not pad the list to reach a number. Do not drop a real 
-claude-config,~/.claude/CLAUDE.md,616,start: every session,65,context/fact,,y,"- Write each item as a **bold action**, then one line that says why it matters or what happens next. The line "
-claude-config,~/.claude/CLAUDE.md,619,start: every session,47,context/fact,,n,"- Make the last item an explicit do-nothing option (""**Stop here** — …"") so the loop can be closed with a sing"
-claude-config,~/.claude/CLAUDE.md,621,start: every session,79,context/fact,,n,- End the list with one recommendation line that names the number: `My read: N — <clause>`. Say so plainly whe
-claude-config,~/.claude/CLAUDE.md,624,start: every session,105,boundary,,y,"- Keep operational instructions out of the list. An instruction is not a choice. Put commands like ""merge with"
-claude-config,~/.claude/CLAUDE.md,628,start: every session,39,context/fact,,n,- The user answers with just the number. Execute that option immediately. Do not re-explain it first.
-claude-config,~/.claude/CLAUDE.md,630,start: every session,107,context/fact,,n,"- **Every item that starts work names the session it runs in** (""here"", ""in the <name> tab"", ""in a NEW session"
-claude-config,~/.claude/CLAUDE.md,636,start: every session,31,context/fact,,n,"- The response is a direct answer to a factual question, and no work is pending."
-claude-config,~/.claude/CLAUDE.md,638,start: every session,52,context/fact,,n,- The user asked to stop. Nothing that matters may exist only in mid-response narration. If it needs a decisio
-claude-config,~/.claude/CLAUDE.md,644,start: every session,81,context/fact,,n,- `grep` is a shell function (ugrep) in interactive shells; scripts get GNU grep 3.11. Run shell-behavior expe
-claude-config,~/.claude/CLAUDE.md,647,start: every session,181,boundary,,y,"- **Write a memory file in a call of its own.** Use Write/Edit, or ONE `echo ""…"" >> <memory>/MEMORY.md` / `sed"
-claude-config,~/.claude/CLAUDE.md,656,start: every session,34,context/fact,,n,- Execute `docker compose exec/run` commands immediately without asking for confirmation
-claude-config,~/.claude/CLAUDE.md,657,start: every session,26,context/fact,,n,"- This includes manage.py commands, migrations, celery commands, etc."
-claude-config,~/.claude/CLAUDE.md,658,start: every session,21,context/fact,,n,- These are routine dev commands — safe and reversible
-claude-config,~/.claude/CLAUDE.md,659,start: every session,341,boundary,,y,"- **Never bind-mount a path under `/tmp/claude-*` (or `$TMPDIR`, or your scratchpad) into a container.** No `-"
-claude-config,~/.claude/CLAUDE.md,675,start: every session,39,context/fact,,n,- Use the `/browse` skill from gstack for all web browsing. Never use `mcp__claude-in-chrome__*` tools.
-claude-config,~/.claude/CLAUDE.md,676,start: every session,64,context/fact,,n,"- `/review` is gstack's quick pre-PR structural scan. For deep compound review after a PR is open, always use "
-claude-config,~/.claude/docs/global-rules/artifacts.md,3,on demand (linked),47,context/fact,,y,"Moved verbatim from `~/.claude/CLAUDE.md` § ""Artifacts are publications, never deliverables"" (setup-audit G1, "
-claude-config,~/.claude/docs/global-rules/artifacts.md,7,on demand (linked),249,context/fact,,y,"**A claude.ai artifact URL is unreadable by every tool you have, including a real browser.** The content endpo"
-claude-config,~/.claude/docs/global-rules/artifacts.md,17,on demand (linked),110,boundary,,n,"**The SPA renders ""Page not found"" for that 403**, so a live artifact whose session has ended looks deleted. *"
-claude-config,~/.claude/docs/global-rules/artifacts.md,22,on demand (linked),195,context/fact,,n,"**Recovering one is not a scraping problem — find the source file.** Grep the repo for the artifact id, then f"
-claude-config,~/.claude/docs/global-rules/cepa-plugin-refresh.md,3,on demand (linked),62,boundary,,y,"Moved verbatim from `~/.claude/CLAUDE.md` § ""The post-merge block"" (setup-audit G1, 2026-12-17). Run it in the"
-claude-config,~/.claude/docs/global-rules/cepa-plugin-refresh.md,5,on demand (linked),35,boundary,,n,"**Plugin repo (cepa) only** — also refresh the loaded copy, or the merged fix does not run:"
-claude-config,~/.claude/docs/global-rules/cepa-plugin-refresh.md,14,on demand (linked),56,boundary,,y,"Without the two hops the loaded copy stays behind, and a merged fix does not run (2026-10-03). The freshness c"
-claude-config,~/.claude/docs/global-rules/cross-repo-testing.md,3,on demand (linked),61,context/fact,,y,"Moved verbatim from `~/.claude/CLAUDE.md` § ""The one gated exception"" (setup-audit G1, 2026-11-24). The gate i"
-claude-config,~/.claude/docs/global-rules/cross-repo-testing.md,7,on demand (linked),115,fixed-process,fixed-process,n,A repo directory is not just files — it is a **live workspace with a HEAD some session may be standing on**. `
-claude-config,~/.claude/docs/global-rules/cross-repo-testing.md,14,on demand (linked),58,context/fact,,n,"**If permission is given, check the repo is idle before touching it** — reads via `git -C <path>` from your ow"
-claude-config,~/.claude/docs/global-rules/cross-repo-testing.md,17,on demand (linked),29,context/fact,,n,"- `git -C <path> worktree list` — what exists, and which branch each holds."
-claude-config,~/.claude/docs/global-rules/cross-repo-testing.md,18,on demand (linked),56,context/fact,,n,- `git -C <path> status --porcelain` in the primary checkout — **uncommitted work means a live session; stop a
-claude-config,~/.claude/docs/global-rules/cross-repo-testing.md,20,on demand (linked),38,context/fact,,n,"- `git -C <path> branch --show-current` — record it, and confirm at the end that it is unchanged."
-claude-config,~/.claude/docs/global-rules/cross-repo-testing.md,25,on demand (linked),24,context/fact,,n,"The ask states, in plain language and before any command runs:"
-claude-config,~/.claude/docs/global-rules/cross-repo-testing.md,27,on demand (linked),16,fixed-process,fixed-process,n,"1. **Which repo and which path**, exactly."
-claude-config,~/.claude/docs/global-rules/cross-repo-testing.md,28,on demand (linked),27,fixed-process,fixed-process,y,"2. **Why this repo cannot answer it** — if it can, do it here instead."
-claude-config,~/.claude/docs/global-rules/cross-repo-testing.md,29,on demand (linked),59,boundary,fixed-process,n,"3. **Every write the test will perform**, named: worktree creation, fetch, branch, commit, push, PR, cleanup. "
-claude-config,~/.claude/docs/global-rules/cross-repo-testing.md,31,on demand (linked),60,fixed-process,fixed-process,n,4. **What could go wrong for a session already working there** — including that `git worktree add` writes to t
-claude-config,~/.claude/docs/global-rules/cross-repo-testing.md,33,on demand (linked),77,fixed-process,fixed-process,n,"5. **How it gets cleaned up**, and what is left behind if it fails partway. Then stop and wait. Evan may prefe"
-claude-config,~/.claude/docs/global-rules/incidents.md,3,on demand (linked),52,context/fact,,y,"Moved verbatim from `~/.claude/CLAUDE.md` (setup-audit G1, 2026-11-24). Each rule there keeps a one-line reaso"
-claude-config,~/.claude/docs/global-rules/incidents.md,7,on demand (linked),149,boundary,,y,On 2026-10-04 four sessions each offered to merge PR #649. None of them owned it. Git kept every branch apart.
-claude-config,~/.claude/docs/global-rules/incidents.md,16,on demand (linked),49,context/fact,,y,"On 2026-10-31 three artist360 workers printed `Status: done` and stopped, and their coordinators stalled (cepa"
-claude-config,~/.claude/docs/global-rules/incidents.md,21,on demand (linked),46,boundary,,y,"On 2026-10-05 a worker wrote `blocked: CI running`, and its coordinator had to overrule the `done` check to me"
-claude-config,~/.claude/docs/global-rules/incidents.md,26,on demand (linked),74,context/fact,,y,"On 2026-08-19 a session ran `cd /path/to/main && git branch --show-current`, read `dev`, and wrote up ""this is"
-claude-config,~/.claude/docs/global-rules/incidents.md,33,on demand (linked),145,context/fact,,y,"On 2026-08-18 a session recorded `artist360/.claude/` in a plan as ""the stray dir I created"" — it was 624 MB c"
-claude-config,~/.claude/docs/global-rules/incidents.md,42,on demand (linked),92,boundary,,y,On 2026-10-03 a coordinator omitted the two hops. The worker measured the result: `WARN LOADED copy is BEHIND 
-claude-config,~/.claude/docs/global-rules/incidents.md,49,on demand (linked),78,context/fact,,y,"Evan, 2026-10-30: ""i want you to use orca to send these handoff messages and worker messages to the other sess"
-claude-config,~/.claude/docs/global-rules/incidents.md,55,on demand (linked),92,context/fact,,y,"On 2026-10-30, dpc-pro's coord@main had cepa's L15 request unread in its inbox while cepa waited; on 2026-10-3"
-claude-config,~/.claude/docs/global-rules/incidents.md,62,on demand (linked),55,boundary,,y,Every merged PR leaves its local branch behind. That is how 71 accumulated by 2026-08-24 — and 88 by 2026-09-0
-claude-config,~/.claude/docs/global-rules/incidents.md,67,on demand (linked),104,boundary,,y,"On 2026-08-31 a session recommended `worktree-clean` + `git worktree remove` in the same breath as ""start a fr"
-claude-config,~/.claude/docs/global-rules/incidents.md,74,on demand (linked),143,boundary,,y,"Some work legitimately needs a second repo — validating a cross-repo tool, proving a command behaves correctly"
-claude-config,~/.claude/docs/global-rules/incidents.md,81,on demand (linked),211,boundary,time-signal,y,**Why this is a rule.** On 2026-08-18 a session working in `dpc-pro` branched in `artist360`'s main checkout a
-claude-config,~/.claude/docs/global-rules/incidents.md,91,on demand (linked),277,context/fact,,y,**Why this is a rule.** On 2026-08-30 a chat was gone and only an artifact URL remained — a tenancy design the
-claude-config,~/.claude/docs/global-rules/incidents.md,104,on demand (linked),39,context/fact,,y,"Moved verbatim from `~/.claude/CLAUDE.md` (setup-audit G1, 2026-12-17). The rule stays in `CLAUDE.md`."
-claude-config,~/.claude/docs/global-rules/incidents.md,106,on demand (linked),121,context/fact,,y,"**Why, in Evan's words: ""it's held us up… now it's been days since I've been able to get back to this session."
-claude-config,~/.claude/docs/global-rules/incidents.md,111,on demand (linked),227,context/fact,,y,"**""But it's read-only"" is not an exemption, and it is the exact rationalisation to distrust.** On 2026-08-27 a"
-claude-config,~/.claude/docs/global-rules/incidents.md,120,on demand (linked),275,boundary,,y,"**""But I used a worktree"" is not an exemption either — it is the second rationalisation to distrust, and it do"
-claude-config,~/.claude/docs/global-rules/incidents.md,131,on demand (linked),99,context/fact,,n,The goal there — testing a new command on a repo shape this one cannot produce — was legitimate. Going ahead w
-claude-config,~/.claude/docs/global-rules/incidents.md,138,on demand (linked),53,boundary,,y,"Why: the merge rule was the only reason for the extra session, and it cost Evan permission prompts and questio"
-claude-config,~/.claude/docs/global-rules/lanes.md,3,on demand (linked),105,context/fact,,y,"Moved verbatim from `~/.claude/CLAUDE.md` § ""Worker"", bullets ""New lane"", ""Removing a lane"" and ""Existing lane"
-claude-config,~/.claude/docs/global-rules/lanes.md,5,on demand (linked),607,time-signal,time-signal,y,"- **New lane:** coord@main creates it through Orca, from the main checkout, with cepa's `orca-lane.sh create` "
-claude-config,~/.claude/docs/global-rules/lanes.md,24,on demand (linked),113,context/fact,,y,- **Removing a lane:** only when Evan asks (keep warm lanes). coord@main runs cepa's `orca-lane.sh rm` (cepa `
-claude-config,~/.claude/docs/global-rules/lanes.md,28,on demand (linked),44,context/fact,,n,- **Existing lanes with no sidebar name:** each repo's coord@main runs `orca-lane.sh name` once in its own rep
-claude-config,~/.claude/docs/global-rules/orca-coordination.md,3,on demand (linked),108,context/fact,,y,"Moved verbatim from `~/.claude/CLAUDE.md` § ""Deliver prompts and handoffs through Orca"" (setup-audit G1, 2026-"
-claude-config,~/.claude/docs/global-rules/orca-coordination.md,5,on demand (linked),41,context/fact,,y,"When Orca is available, the session delivers the prompt itself (Evan, 2026-10-30). Evan does not paste it."
-claude-config,~/.claude/docs/global-rules/orca-coordination.md,8,on demand (linked),84,context/fact,,n,- **The executable is `$ORCA_CLI_COMMAND`** (`orca-ide` on this WSL box). Never run bare `orca`: on Linux it i
-claude-config,~/.claude/docs/global-rules/orca-coordination.md,11,on demand (linked),208,mis-calibrated-subagent,mis-calibrated-subagent,n,"- **A new worker:** dispatch it with `worker-start` on a Run by default (cepa `autonomy` §12b rule 2), so its "
-claude-config,~/.claude/docs/global-rules/orca-coordination.md,19,on demand (linked),273,verification-ritual,verification-ritual,y,- **A session that is already running:** send with cepa's `plugins/cepa/scripts/orca-send.sh` (cepa `autonomy`
-claude-config,~/.claude/docs/global-rules/orca-coordination.md,29,on demand (linked),177,context/fact,,n,"- **A coordinator runs the health check beside each peek** (cepa `autonomy` §12b rule 8, punch-list L34): rule"
-claude-config,~/.claude/docs/global-rules/orca-coordination.md,36,on demand (linked),175,context/fact,,n,"- **While you await a reply, peek every turn** (cepa `autonomy` §12b rule 8): `orca-ide orchestration check --"
-claude-config,~/.claude/docs/global-rules/orca-coordination.md,42,on demand (linked),102,context/fact,,n,"- **Keep the record.** Put the sent prompt in the reply too, in its fenced `markdown` block whose first line i"
-claude-config,~/.claude/docs/global-rules/orca-coordination.md,46,on demand (linked),81,context/fact,,y,"- **A closed terminal is proven by its absence from `terminal list`.** `terminal close` returns `""ok"": true` e"
-claude-config,~/.claude/docs/global-rules/orca-coordination.md,49,on demand (linked),185,boundary,,y,"- **Never use `.worktreeinclude`.** Evan, 2026-10-31: do not create one, and never list `.env`, `.env.local` o"
-claude-config,~/.claude/docs/global-rules/orca-coordination.md,56,on demand (linked),45,context/fact,,y,"- **No Orca** (`ORCA_CLI_COMMAND` unset, or the CLI errors): fall back to the paste-ready block above, and say"
-claude-config,~/.claude/docs/global-rules/orca-coordination.md,58,on demand (linked),82,boundary,,n,"- **The cross-repo rule still applies.** Sending a message to another repo's session is a hand-off, and that i"
-claude-config,~/.claude/docs/global-rules/orca-delivery.md,3,on demand (linked),77,context/fact,,y,"Moved verbatim from `~/.claude/CLAUDE.md` § ""Deliver prompts and handoffs through Orca"", bullet ""A new worker"""
-claude-config,~/.claude/docs/global-rules/orca-delivery.md,5,on demand (linked),173,context/fact,,n,"Only when you must use `orca-ide agent launch --agent claude --worktree 'id:<repoId>::<path>' --prompt ""$(cat "
-claude-config,~/.local/share/orca/claude-profiles/f4178e67-7d25-4e17-aba5-e5612e81f989/home/projects/-home-evan-webapps-compound-engineering/memory/MEMORY.md,2,start: cepa sessions (auto-memory),52,mis-calibrated-subagent,mis-calibrated-subagent,y,(private text) section 1
-claude-config,~/.local/share/orca/claude-profiles/f4178e67-7d25-4e17-aba5-e5612e81f989/home/projects/-home-evan-webapps-compound-engineering/memory/MEMORY.md,3,start: cepa sessions (auto-memory),54,context/fact,,y,(private text) section 1
-claude-config,~/.local/share/orca/claude-profiles/f4178e67-7d25-4e17-aba5-e5612e81f989/home/projects/-home-evan-webapps-compound-engineering/memory/MEMORY.md,5,start: cepa sessions (auto-memory),51,context/fact,,n,(private text) section 1
-claude-config,~/.local/share/orca/claude-profiles/f4178e67-7d25-4e17-aba5-e5612e81f989/home/projects/-home-evan-webapps-compound-engineering/memory/MEMORY.md,6,start: cepa sessions (auto-memory),53,context/fact,,y,(private text) section 1
-claude-config,~/.local/share/orca/claude-profiles/f4178e67-7d25-4e17-aba5-e5612e81f989/home/projects/-home-evan-webapps-compound-engineering/memory/MEMORY.md,7,start: cepa sessions (auto-memory),73,context/fact,,y,(private text) section 1
-claude-config,~/.local/share/orca/claude-profiles/f4178e67-7d25-4e17-aba5-e5612e81f989/home/projects/-home-evan-webapps-compound-engineering/memory/MEMORY.md,8,start: cepa sessions (auto-memory),62,context/fact,,y,(private text) section 1
-claude-config,~/.local/share/orca/claude-profiles/f4178e67-7d25-4e17-aba5-e5612e81f989/home/projects/-home-evan-webapps-compound-engineering/memory/MEMORY.md,9,start: cepa sessions (auto-memory),78,boundary,,y,(private text) section 1
-claude-config,~/.local/share/orca/claude-profiles/f4178e67-7d25-4e17-aba5-e5612e81f989/home/projects/-home-evan-webapps-compound-engineering/memory/MEMORY.md,10,start: cepa sessions (auto-memory),58,context/fact,,y,(private text) section 1
-claude-config,~/.local/share/orca/claude-profiles/f4178e67-7d25-4e17-aba5-e5612e81f989/home/projects/-home-evan-webapps-compound-engineering/memory/MEMORY.md,11,start: cepa sessions (auto-memory),59,boundary,mis-calibrated-subagent,y,(private text) section 1
-claude-config,~/.local/share/orca/claude-profiles/f4178e67-7d25-4e17-aba5-e5612e81f989/home/projects/-home-evan-webapps-compound-engineering/memory/MEMORY.md,12,start: cepa sessions (auto-memory),73,boundary,,y,(private text) section 1
-claude-config,~/.local/share/orca/claude-profiles/f4178e67-7d25-4e17-aba5-e5612e81f989/home/projects/-home-evan-webapps-compound-engineering/memory/MEMORY.md,13,start: cepa sessions (auto-memory),73,boundary,,y,(private text) section 1
+claude-config,~/.claude/CLAUDE.md,4,start: every session,34,booster,booster(1),n,(private text) section 1
+claude-config,~/.claude/CLAUDE.md,8,start: every session,90,context/fact,,n,(private text) section 2
+claude-config,~/.claude/CLAUDE.md,13,start: every session,51,boundary,,y,(private text) section 2
+claude-config,~/.claude/CLAUDE.md,18,start: every session,45,context/fact,,n,(private text) section 3
+claude-config,~/.claude/CLAUDE.md,20,start: every session,37,context/fact,,n,(private text) section 3
+claude-config,~/.claude/CLAUDE.md,22,start: every session,152,context/fact,,n,(private text) section 3
+claude-config,~/.claude/CLAUDE.md,28,start: every session,55,context/fact,,n,(private text) section 3
+claude-config,~/.claude/CLAUDE.md,30,start: every session,235,boundary,,n,(private text) section 3
+claude-config,~/.claude/CLAUDE.md,43,start: every session,11,context/fact,,n,(private text) section 4
+claude-config,~/.claude/CLAUDE.md,45,start: every session,89,boundary,,n,(private text) section 4
+claude-config,~/.claude/CLAUDE.md,46,start: every session,95,boundary,,n,(private text) section 4
+claude-config,~/.claude/CLAUDE.md,47,start: every session,91,boundary,,n,(private text) section 4
+claude-config,~/.claude/CLAUDE.md,48,start: every session,138,boundary,,n,(private text) section 4
+claude-config,~/.claude/CLAUDE.md,49,start: every session,114,boundary,,n,(private text) section 4
+claude-config,~/.claude/CLAUDE.md,53,start: every session,56,context/fact,,n,(private text) section 5
+claude-config,~/.claude/CLAUDE.md,55,start: every session,50,context/fact,,n,(private text) section 5
+claude-config,~/.claude/CLAUDE.md,57,start: every session,166,boundary,,y,(private text) section 5
+claude-config,~/.claude/CLAUDE.md,63,start: every session,121,context/fact,,n,(private text) section 5
+claude-config,~/.claude/CLAUDE.md,68,start: every session,111,context/fact,,n,(private text) section 5
+claude-config,~/.claude/CLAUDE.md,75,start: every session,38,context/fact,,n,(private text) section 6
+claude-config,~/.claude/CLAUDE.md,77,start: every session,252,context/fact,,n,(private text) section 6
+claude-config,~/.claude/CLAUDE.md,86,start: every session,119,fixed-process,fixed-process,n,(private text) section 6
+claude-config,~/.claude/CLAUDE.md,91,start: every session,46,boundary,,n,(private text) section 6
+claude-config,~/.claude/CLAUDE.md,93,start: every session,48,boundary,fixed-process,n,(private text) section 6
+claude-config,~/.claude/CLAUDE.md,95,start: every session,562,boundary,fixed-process,n,(private text) section 6
+claude-config,~/.claude/CLAUDE.md,122,start: every session,24,context/fact,,n,(private text) section 6
+claude-config,~/.claude/CLAUDE.md,123,start: every session,53,context/fact,,n,(private text) section 6
+claude-config,~/.claude/CLAUDE.md,128,start: every session,396,boundary,fixed-process,n,(private text) section 7
+claude-config,~/.claude/CLAUDE.md,144,start: every session,48,boundary,,n,(private text) section 7
+claude-config,~/.claude/CLAUDE.md,146,start: every session,99,context/fact,,n,(private text) section 7
+claude-config,~/.claude/CLAUDE.md,149,start: every session,43,context/fact,,n,(private text) section 7
+claude-config,~/.claude/CLAUDE.md,154,start: every session,44,context/fact,,n,(private text) section 8
+claude-config,~/.claude/CLAUDE.md,156,start: every session,100,boundary,,n,(private text) section 8
+claude-config,~/.claude/CLAUDE.md,160,start: every session,25,boundary,,n,(private text) section 8
+claude-config,~/.claude/CLAUDE.md,161,start: every session,41,context/fact,,n,(private text) section 8
+claude-config,~/.claude/CLAUDE.md,166,start: every session,101,context/fact,,n,(private text) section 9
+claude-config,~/.claude/CLAUDE.md,169,start: every session,87,context/fact,,n,(private text) section 9
+claude-config,~/.claude/CLAUDE.md,171,start: every session,75,context/fact,,n,(private text) section 9
+claude-config,~/.claude/CLAUDE.md,173,start: every session,52,context/fact,,n,(private text) section 9
+claude-config,~/.claude/CLAUDE.md,175,start: every session,77,context/fact,,n,(private text) section 9
+claude-config,~/.claude/CLAUDE.md,177,start: every session,50,context/fact,,n,(private text) section 9
+claude-config,~/.claude/CLAUDE.md,179,start: every session,135,boundary,,n,(private text) section 9
+claude-config,~/.claude/CLAUDE.md,182,start: every session,46,context/fact,,n,(private text) section 9
+claude-config,~/.claude/CLAUDE.md,195,start: every session,51,context/fact,,n,(private text) section 10
+claude-config,~/.claude/CLAUDE.md,198,start: every session,87,boundary,,n,(private text) section 10
+claude-config,~/.claude/CLAUDE.md,204,start: every session,126,context/fact,,n,(private text) section 11
+claude-config,~/.claude/CLAUDE.md,210,start: every session,232,boundary,,n,(private text) section 11
+claude-config,~/.claude/CLAUDE.md,219,start: every session,76,boundary,,n,(private text) section 11
+claude-config,~/.claude/CLAUDE.md,225,start: every session,65,context/fact,,y,(private text) section 12
+claude-config,~/.claude/CLAUDE.md,229,start: every session,84,context/fact,,n,(private text) section 12
+claude-config,~/.claude/CLAUDE.md,232,start: every session,110,mis-calibrated-subagent,mis-calibrated-subagent,n,(private text) section 12
+claude-config,~/.claude/CLAUDE.md,236,start: every session,172,context/fact,,n,(private text) section 12
+claude-config,~/.claude/CLAUDE.md,242,start: every session,107,context/fact,,n,(private text) section 12
+claude-config,~/.claude/CLAUDE.md,246,start: every session,61,context/fact,,n,(private text) section 12
+claude-config,~/.claude/CLAUDE.md,249,start: every session,36,context/fact,,n,(private text) section 12
+claude-config,~/.claude/CLAUDE.md,251,start: every session,72,boundary,,y,(private text) section 12
+claude-config,~/.claude/CLAUDE.md,254,start: every session,45,context/fact,,y,(private text) section 12
+claude-config,~/.claude/CLAUDE.md,256,start: every session,63,boundary,,n,(private text) section 12
+claude-config,~/.claude/CLAUDE.md,262,start: every session,90,boundary,,n,(private text) section 13
+claude-config,~/.claude/CLAUDE.md,269,start: every session,50,context/fact,,n,(private text) section 14
+claude-config,~/.claude/CLAUDE.md,271,start: every session,56,context/fact,,n,(private text) section 14
+claude-config,~/.claude/CLAUDE.md,274,start: every session,42,context/fact,,n,(private text) section 14
+claude-config,~/.claude/CLAUDE.md,276,start: every session,26,context/fact,,n,(private text) section 14
+claude-config,~/.claude/CLAUDE.md,277,start: every session,58,boundary,,n,(private text) section 14
+claude-config,~/.claude/CLAUDE.md,282,start: every session,82,boundary,,n,(private text) section 15
+claude-config,~/.claude/CLAUDE.md,287,start: every session,20,context/fact,,n,(private text) section 16
+claude-config,~/.claude/CLAUDE.md,289,start: every session,112,fixed-process,fixed-process,n,(private text) section 16
+claude-config,~/.claude/CLAUDE.md,290,start: every session,55,fixed-process,fixed-process,n,(private text) section 16
+claude-config,~/.claude/CLAUDE.md,291,start: every session,34,fixed-process,fixed-process,n,(private text) section 16
+claude-config,~/.claude/CLAUDE.md,292,start: every session,130,boundary,fixed-process,n,(private text) section 16
+claude-config,~/.claude/CLAUDE.md,293,start: every session,83,fixed-process,fixed-process,n,(private text) section 16
+claude-config,~/.claude/CLAUDE.md,294,start: every session,606,boundary,fixed-process;booster(1),n,(private text) section 16
+claude-config,~/.claude/CLAUDE.md,321,start: every session,217,fixed-process,fixed-process,n,(private text) section 17
+claude-config,~/.claude/CLAUDE.md,333,start: every session,210,boundary,,y,(private text) section 18
+claude-config,~/.claude/CLAUDE.md,341,start: every session,118,context/fact,,n,(private text) section 18
+claude-config,~/.claude/CLAUDE.md,346,start: every session,108,context/fact,,n,(private text) section 18
+claude-config,~/.claude/CLAUDE.md,351,start: every session,53,boundary,,n,(private text) section 18
+claude-config,~/.claude/CLAUDE.md,354,start: every session,159,boundary,,y,(private text) section 18
+claude-config,~/.claude/CLAUDE.md,361,start: every session,125,boundary,,n,(private text) section 18
+claude-config,~/.claude/CLAUDE.md,367,start: every session,87,boundary,,n,(private text) section 18
+claude-config,~/.claude/CLAUDE.md,373,start: every session,41,context/fact,,n,(private text) section 19
+claude-config,~/.claude/CLAUDE.md,376,start: every session,116,context/fact,,y,(private text) section 19
+claude-config,~/.claude/CLAUDE.md,381,start: every session,145,verification-ritual,verification-ritual,n,(private text) section 19
+claude-config,~/.claude/CLAUDE.md,387,start: every session,108,context/fact,,n,(private text) section 19
+claude-config,~/.claude/CLAUDE.md,393,start: every session,23,boundary,,n,(private text) section 20
+claude-config,~/.claude/CLAUDE.md,394,start: every session,32,fixed-process,fixed-process,n,(private text) section 20
+claude-config,~/.claude/CLAUDE.md,395,start: every session,30,fixed-process,fixed-process,n,(private text) section 20
+claude-config,~/.claude/CLAUDE.md,396,start: every session,145,boundary,verification-ritual;fixed-process,n,(private text) section 20
+claude-config,~/.claude/CLAUDE.md,406,start: every session,112,context/fact,,n,(private text) section 21
+claude-config,~/.claude/CLAUDE.md,418,start: every session,68,context/fact,,n,(private text) section 21
+claude-config,~/.claude/CLAUDE.md,423,start: every session,28,boundary,,n,(private text) section 22
+claude-config,~/.claude/CLAUDE.md,425,start: every session,201,boundary,verification-ritual,n,(private text) section 22
+claude-config,~/.claude/CLAUDE.md,434,start: every session,105,context/fact,,y,(private text) section 23
+claude-config,~/.claude/CLAUDE.md,440,start: every session,46,context/fact,,n,(private text) section 24
+claude-config,~/.claude/CLAUDE.md,443,start: every session,35,verification-ritual,verification-ritual,n,(private text) section 24
+claude-config,~/.claude/CLAUDE.md,445,start: every session,108,boundary,verification-ritual,n,(private text) section 24
+claude-config,~/.claude/CLAUDE.md,449,start: every session,26,boundary,,n,(private text) section 24
+claude-config,~/.claude/CLAUDE.md,450,start: every session,87,verification-ritual,verification-ritual,y,(private text) section 24
+claude-config,~/.claude/CLAUDE.md,455,start: every session,90,context/fact,,n,(private text) section 25
+claude-config,~/.claude/CLAUDE.md,459,start: every session,87,context/fact,,y,(private text) section 25
+claude-config,~/.claude/CLAUDE.md,463,start: every session,56,context/fact,,n,(private text) section 25
+claude-config,~/.claude/CLAUDE.md,468,start: every session,134,context/fact,,n,(private text) section 26
+claude-config,~/.claude/CLAUDE.md,474,start: every session,82,fixed-process,fixed-process,n,(private text) section 26
+claude-config,~/.claude/CLAUDE.md,478,start: every session,192,context/fact,,y,(private text) section 26
+claude-config,~/.claude/CLAUDE.md,487,start: every session,51,context/fact,,n,(private text) section 27
+claude-config,~/.claude/CLAUDE.md,489,start: every session,21,context/fact,,n,(private text) section 27
+claude-config,~/.claude/CLAUDE.md,490,start: every session,20,context/fact,,n,(private text) section 27
+claude-config,~/.claude/CLAUDE.md,491,start: every session,29,boundary,,n,(private text) section 27
+claude-config,~/.claude/CLAUDE.md,494,start: every session,85,boundary,,n,(private text) section 28
+claude-config,~/.claude/CLAUDE.md,497,start: every session,253,boundary,,y,(private text) section 28
+claude-config,~/.claude/CLAUDE.md,504,start: every session,88,context/fact,,n,(private text) section 28
+claude-config,~/.claude/CLAUDE.md,506,start: every session,60,context/fact,,n,(private text) section 28
+claude-config,~/.claude/CLAUDE.md,508,start: every session,48,context/fact,,n,(private text) section 28
+claude-config,~/.claude/CLAUDE.md,510,start: every session,28,context/fact,,n,(private text) section 28
+claude-config,~/.claude/CLAUDE.md,511,start: every session,320,boundary,,y,(private text) section 28
+claude-config,~/.claude/CLAUDE.md,519,start: every session,105,context/fact,,n,(private text) section 28
+claude-config,~/.claude/CLAUDE.md,522,start: every session,170,context/fact,,y,(private text) section 28
+claude-config,~/.claude/CLAUDE.md,531,start: every session,107,context/fact,,y,(private text) section 29
+claude-config,~/.claude/CLAUDE.md,535,start: every session,10,context/fact,,n,(private text) section 29
+claude-config,~/.claude/CLAUDE.md,537,start: every session,39,context/fact,,n,(private text) section 29
+claude-config,~/.claude/CLAUDE.md,538,start: every session,45,context/fact,,n,(private text) section 29
+claude-config,~/.claude/CLAUDE.md,539,start: every session,98,boundary,,n,(private text) section 29
+claude-config,~/.claude/CLAUDE.md,540,start: every session,42,context/fact,,n,(private text) section 29
+claude-config,~/.claude/CLAUDE.md,542,start: every session,94,context/fact,,n,(private text) section 29
+claude-config,~/.claude/CLAUDE.md,545,start: every session,98,redundant-review,redundant-review;mis-calibrated-subagent,n,(private text) section 29
+claude-config,~/.claude/CLAUDE.md,548,start: every session,33,context/fact,,n,(private text) section 29
+claude-config,~/.claude/CLAUDE.md,549,start: every session,130,boundary,,y,(private text) section 29
+claude-config,~/.claude/CLAUDE.md,556,start: every session,84,context/fact,,n,(private text) section 30
+claude-config,~/.claude/CLAUDE.md,561,start: every session,43,boundary,,n,(private text) section 31
+claude-config,~/.claude/CLAUDE.md,564,start: every session,54,context/fact,,n,(private text) section 31
+claude-config,~/.claude/CLAUDE.md,566,start: every session,74,boundary,,n,(private text) section 31
+claude-config,~/.claude/CLAUDE.md,569,start: every session,88,boundary,,n,(private text) section 31
+claude-config,~/.claude/CLAUDE.md,574,start: every session,58,boundary,,n,(private text) section 32
+claude-config,~/.claude/CLAUDE.md,576,start: every session,38,context/fact,,n,(private text) section 32
+claude-config,~/.claude/CLAUDE.md,578,start: every session,116,context/fact,,n,(private text) section 32
+claude-config,~/.claude/CLAUDE.md,585,start: every session,87,boundary,,n,(private text) section 33
+claude-config,~/.claude/CLAUDE.md,589,start: every session,3,context/fact,,n,(private text) section 33
+claude-config,~/.claude/CLAUDE.md,590,start: every session,6,fixed-process,fixed-process,n,(private text) section 33
+claude-config,~/.claude/CLAUDE.md,591,start: every session,6,fixed-process,fixed-process,n,(private text) section 33
+claude-config,~/.claude/CLAUDE.md,592,start: every session,109,fixed-process,fixed-process,n,(private text) section 33
+claude-config,~/.claude/CLAUDE.md,602,start: every session,142,context/fact,,n,(private text) section 34
+claude-config,~/.claude/CLAUDE.md,608,start: every session,41,context/fact,,n,(private text) section 34
+claude-config,~/.claude/CLAUDE.md,611,start: every session,40,context/fact,,n,(private text) section 34
+claude-config,~/.claude/CLAUDE.md,613,start: every session,17,context/fact,,n,(private text) section 34
+claude-config,~/.claude/CLAUDE.md,614,start: every session,52,context/fact,,n,(private text) section 34
+claude-config,~/.claude/CLAUDE.md,616,start: every session,65,context/fact,,y,(private text) section 34
+claude-config,~/.claude/CLAUDE.md,619,start: every session,47,context/fact,,n,(private text) section 34
+claude-config,~/.claude/CLAUDE.md,621,start: every session,79,context/fact,,n,(private text) section 34
+claude-config,~/.claude/CLAUDE.md,624,start: every session,105,boundary,,y,(private text) section 34
+claude-config,~/.claude/CLAUDE.md,628,start: every session,39,context/fact,,n,(private text) section 34
+claude-config,~/.claude/CLAUDE.md,630,start: every session,107,context/fact,,n,(private text) section 34
+claude-config,~/.claude/CLAUDE.md,636,start: every session,31,context/fact,,n,(private text) section 34
+claude-config,~/.claude/CLAUDE.md,638,start: every session,52,context/fact,,n,(private text) section 34
+claude-config,~/.claude/CLAUDE.md,644,start: every session,81,context/fact,,n,(private text) section 35
+claude-config,~/.claude/CLAUDE.md,647,start: every session,181,boundary,,y,(private text) section 35
+claude-config,~/.claude/CLAUDE.md,656,start: every session,34,context/fact,,n,(private text) section 36
+claude-config,~/.claude/CLAUDE.md,657,start: every session,26,context/fact,,n,(private text) section 36
+claude-config,~/.claude/CLAUDE.md,658,start: every session,21,context/fact,,n,(private text) section 36
+claude-config,~/.claude/CLAUDE.md,659,start: every session,341,boundary,,y,(private text) section 36
+claude-config,~/.claude/CLAUDE.md,675,start: every session,39,context/fact,,n,(private text) section 37
+claude-config,~/.claude/CLAUDE.md,676,start: every session,64,context/fact,,n,(private text) section 37
+claude-config,~/.claude/docs/global-rules/artifacts.md,3,on demand (linked),47,context/fact,,y,(private text) section 1
+claude-config,~/.claude/docs/global-rules/artifacts.md,7,on demand (linked),249,context/fact,,y,(private text) section 2
+claude-config,~/.claude/docs/global-rules/artifacts.md,17,on demand (linked),110,boundary,,n,(private text) section 2
+claude-config,~/.claude/docs/global-rules/artifacts.md,22,on demand (linked),195,context/fact,,n,(private text) section 2
+claude-config,~/.claude/docs/global-rules/cepa-plugin-refresh.md,3,on demand (linked),62,boundary,,y,(private text) section 1
+claude-config,~/.claude/docs/global-rules/cepa-plugin-refresh.md,5,on demand (linked),35,boundary,,n,(private text) section 1
+claude-config,~/.claude/docs/global-rules/cepa-plugin-refresh.md,14,on demand (linked),56,boundary,,y,(private text) section 1
+claude-config,~/.claude/docs/global-rules/cross-repo-testing.md,3,on demand (linked),61,context/fact,,y,(private text) section 1
+claude-config,~/.claude/docs/global-rules/cross-repo-testing.md,7,on demand (linked),115,fixed-process,fixed-process,n,(private text) section 2
+claude-config,~/.claude/docs/global-rules/cross-repo-testing.md,14,on demand (linked),58,context/fact,,n,(private text) section 3
+claude-config,~/.claude/docs/global-rules/cross-repo-testing.md,17,on demand (linked),29,context/fact,,n,(private text) section 3
+claude-config,~/.claude/docs/global-rules/cross-repo-testing.md,18,on demand (linked),56,context/fact,,n,(private text) section 3
+claude-config,~/.claude/docs/global-rules/cross-repo-testing.md,20,on demand (linked),38,context/fact,,n,(private text) section 3
+claude-config,~/.claude/docs/global-rules/cross-repo-testing.md,25,on demand (linked),24,context/fact,,n,(private text) section 4
+claude-config,~/.claude/docs/global-rules/cross-repo-testing.md,27,on demand (linked),16,fixed-process,fixed-process,n,(private text) section 4
+claude-config,~/.claude/docs/global-rules/cross-repo-testing.md,28,on demand (linked),27,fixed-process,fixed-process,y,(private text) section 4
+claude-config,~/.claude/docs/global-rules/cross-repo-testing.md,29,on demand (linked),59,boundary,fixed-process,n,(private text) section 4
+claude-config,~/.claude/docs/global-rules/cross-repo-testing.md,31,on demand (linked),60,fixed-process,fixed-process,n,(private text) section 4
+claude-config,~/.claude/docs/global-rules/cross-repo-testing.md,33,on demand (linked),77,fixed-process,fixed-process,n,(private text) section 4
+claude-config,~/.claude/docs/global-rules/incidents.md,3,on demand (linked),52,context/fact,,y,(private text) section 1
+claude-config,~/.claude/docs/global-rules/incidents.md,7,on demand (linked),149,boundary,,y,(private text) section 2
+claude-config,~/.claude/docs/global-rules/incidents.md,16,on demand (linked),49,context/fact,,y,(private text) section 3
+claude-config,~/.claude/docs/global-rules/incidents.md,21,on demand (linked),46,boundary,,y,(private text) section 4
+claude-config,~/.claude/docs/global-rules/incidents.md,26,on demand (linked),74,context/fact,,y,(private text) section 5
+claude-config,~/.claude/docs/global-rules/incidents.md,33,on demand (linked),145,context/fact,,y,(private text) section 6
+claude-config,~/.claude/docs/global-rules/incidents.md,42,on demand (linked),92,boundary,,y,(private text) section 7
+claude-config,~/.claude/docs/global-rules/incidents.md,49,on demand (linked),78,context/fact,,y,(private text) section 8
+claude-config,~/.claude/docs/global-rules/incidents.md,55,on demand (linked),92,context/fact,,y,(private text) section 9
+claude-config,~/.claude/docs/global-rules/incidents.md,62,on demand (linked),55,boundary,,y,(private text) section 10
+claude-config,~/.claude/docs/global-rules/incidents.md,67,on demand (linked),104,boundary,,y,(private text) section 11
+claude-config,~/.claude/docs/global-rules/incidents.md,74,on demand (linked),143,boundary,,y,(private text) section 12
+claude-config,~/.claude/docs/global-rules/incidents.md,81,on demand (linked),211,boundary,time-signal,y,(private text) section 13
+claude-config,~/.claude/docs/global-rules/incidents.md,91,on demand (linked),277,context/fact,,y,(private text) section 14
+claude-config,~/.claude/docs/global-rules/incidents.md,104,on demand (linked),39,context/fact,,y,(private text) section 15
+claude-config,~/.claude/docs/global-rules/incidents.md,106,on demand (linked),121,context/fact,,y,(private text) section 15
+claude-config,~/.claude/docs/global-rules/incidents.md,111,on demand (linked),227,context/fact,,y,(private text) section 15
+claude-config,~/.claude/docs/global-rules/incidents.md,120,on demand (linked),275,boundary,,y,(private text) section 15
+claude-config,~/.claude/docs/global-rules/incidents.md,131,on demand (linked),99,context/fact,,n,(private text) section 15
+claude-config,~/.claude/docs/global-rules/incidents.md,138,on demand (linked),53,boundary,,y,(private text) section 16
+claude-config,~/.claude/docs/global-rules/lanes.md,3,on demand (linked),105,context/fact,,y,(private text) section 1
+claude-config,~/.claude/docs/global-rules/lanes.md,5,on demand (linked),607,time-signal,time-signal,y,(private text) section 1
+claude-config,~/.claude/docs/global-rules/lanes.md,24,on demand (linked),113,context/fact,,y,(private text) section 1
+claude-config,~/.claude/docs/global-rules/lanes.md,28,on demand (linked),44,context/fact,,n,(private text) section 1
+claude-config,~/.claude/docs/global-rules/orca-coordination.md,3,on demand (linked),108,context/fact,,y,(private text) section 1
+claude-config,~/.claude/docs/global-rules/orca-coordination.md,5,on demand (linked),41,context/fact,,y,(private text) section 1
+claude-config,~/.claude/docs/global-rules/orca-coordination.md,8,on demand (linked),84,context/fact,,n,(private text) section 1
+claude-config,~/.claude/docs/global-rules/orca-coordination.md,11,on demand (linked),208,mis-calibrated-subagent,mis-calibrated-subagent,n,(private text) section 1
+claude-config,~/.claude/docs/global-rules/orca-coordination.md,19,on demand (linked),273,verification-ritual,verification-ritual,y,(private text) section 1
+claude-config,~/.claude/docs/global-rules/orca-coordination.md,29,on demand (linked),177,context/fact,,n,(private text) section 1
+claude-config,~/.claude/docs/global-rules/orca-coordination.md,36,on demand (linked),175,context/fact,,n,(private text) section 1
+claude-config,~/.claude/docs/global-rules/orca-coordination.md,42,on demand (linked),102,context/fact,,n,(private text) section 1
+claude-config,~/.claude/docs/global-rules/orca-coordination.md,46,on demand (linked),81,context/fact,,y,(private text) section 1
+claude-config,~/.claude/docs/global-rules/orca-coordination.md,49,on demand (linked),185,boundary,,y,(private text) section 1
+claude-config,~/.claude/docs/global-rules/orca-coordination.md,56,on demand (linked),45,context/fact,,y,(private text) section 1
+claude-config,~/.claude/docs/global-rules/orca-coordination.md,58,on demand (linked),82,boundary,,n,(private text) section 1
+claude-config,~/.claude/docs/global-rules/orca-delivery.md,3,on demand (linked),77,context/fact,,y,(private text) section 1
+claude-config,~/.claude/docs/global-rules/orca-delivery.md,5,on demand (linked),173,context/fact,,n,(private text) section 1
+claude-config,~/.local/share/orca/claude-profiles/<profile-id>/home/projects/-home-evan-webapps-compound-engineering/memory/MEMORY.md,2,start: cepa sessions (auto-memory),52,mis-calibrated-subagent,mis-calibrated-subagent,y,(private text) section 1
+claude-config,~/.local/share/orca/claude-profiles/<profile-id>/home/projects/-home-evan-webapps-compound-engineering/memory/MEMORY.md,3,start: cepa sessions (auto-memory),54,context/fact,,y,(private text) section 1
+claude-config,~/.local/share/orca/claude-profiles/<profile-id>/home/projects/-home-evan-webapps-compound-engineering/memory/MEMORY.md,5,start: cepa sessions (auto-memory),51,context/fact,,n,(private text) section 1
+claude-config,~/.local/share/orca/claude-profiles/<profile-id>/home/projects/-home-evan-webapps-compound-engineering/memory/MEMORY.md,6,start: cepa sessions (auto-memory),53,context/fact,,y,(private text) section 1
+claude-config,~/.local/share/orca/claude-profiles/<profile-id>/home/projects/-home-evan-webapps-compound-engineering/memory/MEMORY.md,7,start: cepa sessions (auto-memory),73,context/fact,,y,(private text) section 1
+claude-config,~/.local/share/orca/claude-profiles/<profile-id>/home/projects/-home-evan-webapps-compound-engineering/memory/MEMORY.md,8,start: cepa sessions (auto-memory),62,context/fact,,y,(private text) section 1
+claude-config,~/.local/share/orca/claude-profiles/<profile-id>/home/projects/-home-evan-webapps-compound-engineering/memory/MEMORY.md,9,start: cepa sessions (auto-memory),78,boundary,,y,(private text) section 1
+claude-config,~/.local/share/orca/claude-profiles/<profile-id>/home/projects/-home-evan-webapps-compound-engineering/memory/MEMORY.md,10,start: cepa sessions (auto-memory),58,context/fact,,y,(private text) section 1
+claude-config,~/.local/share/orca/claude-profiles/<profile-id>/home/projects/-home-evan-webapps-compound-engineering/memory/MEMORY.md,11,start: cepa sessions (auto-memory),59,boundary,mis-calibrated-subagent,y,(private text) section 1
+claude-config,~/.local/share/orca/claude-profiles/<profile-id>/home/projects/-home-evan-webapps-compound-engineering/memory/MEMORY.md,12,start: cepa sessions (auto-memory),73,boundary,,y,(private text) section 1
+claude-config,~/.local/share/orca/claude-profiles/<profile-id>/home/projects/-home-evan-webapps-compound-engineering/memory/MEMORY.md,13,start: cepa sessions (auto-memory),73,boundary,,y,(private text) section 1
 cepa,~/orca/workspaces/compound-engineering/formulation/CLAUDE.md,6,start: cepa sessions,100,boundary,verification-ritual;booster(1),n,"Three consecutive PRs (#6, #7, #8) shipped or regressed stale counts. Any PR that adds/removes/renames a file "
 cepa,~/orca/workspaces/compound-engineering/formulation/CLAUDE.md,11,start: cepa sessions,74,fixed-process,fixed-process,n,"- `README.md` — intro paragraph (line ~7), Commands/Agents/Skills table headers, the `/cepa:review` row, the P"
 cepa,~/orca/workspaces/compound-engineering/formulation/CLAUDE.md,14,start: cepa sessions,30,context/fact,,n,"- `plugins/cepa/README.md` — description line, table headers, dependency table"

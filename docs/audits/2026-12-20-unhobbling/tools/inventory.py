@@ -3,14 +3,14 @@
 Rule text only. Files with credential-like patterns are skipped, not printed.
 Private files (bot SOUL/MEMORY) get a section label instead of their text."""
 import re, os, glob, csv, sys, hashlib
-H='/home/evan'
+H=os.path.expanduser('~')
 CPT=2.61  # chars per token, measured by claude -p deltas (cal1, cal2)
-CEPA='/home/evan/orca/workspaces/compound-engineering/formulation'
+CEPA=os.path.join(H,'orca/workspaces/compound-engineering/formulation')
 W='/tmp/unhob-work'
 srcs=[]  # (owner, path, loads, private)
-srcs.append(('claude-config',H+'/.claude/CLAUDE.md','start: every session',False))
-for p in sorted(glob.glob(H+'/.claude/docs/global-rules/*.md')): srcs.append(('claude-config',p,'on demand (linked)',False))
-srcs.append(('claude-config',H+'/.local/share/orca/claude-profiles/f4178e67-7d25-4e17-aba5-e5612e81f989/home/projects/-home-evan-webapps-compound-engineering/memory/MEMORY.md','start: cepa sessions (auto-memory)',True))
+srcs.append(('claude-config',H+'/.claude/CLAUDE.md','start: every session',True))
+for p in sorted(glob.glob(H+'/.claude/docs/global-rules/*.md')): srcs.append(('claude-config',p,'on demand (linked)',True))
+for p in sorted(glob.glob(H+'/.local/share/orca/claude-profiles/*/home/projects/-home-evan-webapps-compound-engineering/memory/MEMORY.md'))[:1]: srcs.append(('claude-config',p,'start: cepa sessions (auto-memory)',True))
 srcs.append(('cepa',CEPA+'/CLAUDE.md','start: cepa sessions',False))
 for p in sorted(glob.glob(CEPA+'/plugins/cepa/commands/*.md')): srcs.append(('cepa',p,'on invoke (command)',False))
 for p in sorted(glob.glob(CEPA+'/plugins/cepa/agents/**/*.md',recursive=True)): srcs.append(('cepa',p,'on dispatch (agent)',False))
@@ -84,7 +84,7 @@ for owner,path,loads,private in srcs:
         typ='boundary' if bnd else (sig[0].split('(')[0] if sig else 'context/fact')
         heads.setdefault(b['head'],len(heads)+1)
         label=('(private text) section %d'%heads[b['head']]) if private else EMAIL.sub('<email>',re.sub(r'\s+',' ',t))[:110]
-        disp=real.replace(H,'~')
+        disp=re.sub(r'claude-profiles/[0-9a-f-]{36}','claude-profiles/<profile-id>',real.replace(H,'~'))
         rows.append({'owner':owner,'file':disp,'line':b['line'],'loads':loads,'est_tokens':round(len(t)/CPT),
                      'type_heuristic':typ,'signals':';'.join(sig),'has_why':'y' if why else 'n','label':label})
 os.makedirs(sys.argv[1],exist_ok=True)

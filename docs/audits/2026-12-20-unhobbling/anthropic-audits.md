@@ -48,7 +48,7 @@ and named each file by path instead, so the audit read the same files without st
 
 | Topic | Anthropic's audit | Ours | Why they differ |
 |---|---|---|---|
-| Length of the global CLAUDE.md | not a defect unless load cost matters | the biggest change we propose (−12k tokens per session) | it reads one file; we measured how often each section's session type runs (0 terminal coord@\<wt\> sessions in December) and how much of the spend is start context |
+| Length of the global CLAUDE.md | not a defect unless load cost matters | the biggest change we propose (about −11.6k tokens per session start) | it reads one file; we measured how often each section's session type runs (0 terminal coordinator sessions in December) and how much of the spend is start context |
 | The autonomy skill's size (F3) | "likely cost driver", estimated ~140k tokens, assumed to load for every command | low priority | measured ~77.7k tokens, and it loaded 32 times in 2,560 sessions |
 | Review roster (F4) | measure, then fold rounds 2–3 to touched files | measure first; it is 20% of input spend | agree on the action; we add the spend share |
 | Conflicts across files | not seen (one file at a time) | Orca preamble vs global file on `worker_done` body and mail polling; Orca Rules vs SOUL on `watch-pr`; superpowers vs "Don't drift" | our inventory spans every file a session loads |

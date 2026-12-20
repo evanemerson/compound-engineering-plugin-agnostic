@@ -1,15 +1,15 @@
 import json,glob,os,re,collections
-P='/home/evan/.local/share/orca/claude-profiles/f4178e67-7d25-4e17-aba5-e5612e81f989/home/projects/*'
+# Lower bound: sees only top-level Skill and Read tool calls, not cat/sed/grep or subagent loads.
+P=os.path.expanduser('~/.local/share/orca/claude-profiles/*/home/projects/*')
 since=1796112000
-sess=0; hit=collections.Counter(); offs=collections.Counter()
+sess=0; done=set(); hit=collections.Counter(); offs=collections.Counter()
 for proj in glob.glob(P):
     for f in glob.glob(proj+'/*.jsonl'):
-        if os.path.getmtime(f)<since: continue
-        sess+=1; seen=set()
+        if os.path.getmtime(f)<since or os.path.basename(f) in done: continue
+        done.add(os.path.basename(f)); sess+=1; seen=set()
         for line in open(f):
             if 'autonomy' not in line: continue
-            try: d=json.loads(line)
-            except: continue
+            d=json.loads(line)
             if d.get('type')!='assistant': continue
             for c in d.get('message',{}).get('content',[]) or []:
                 if c.get('type')!='tool_use': continue

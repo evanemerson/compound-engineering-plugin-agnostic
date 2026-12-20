@@ -19,4 +19,4 @@ for f in sys.argv[2:]:
             n += 1
             if norm(q) not in A:
                 bad += 1; print('MISS %s:%d: %s' % (f, i, q[:90]))
-print('quotes checked: %d, missing: %d' % (n, bad)); sys.exit(1 if bad else 0)
+print('quotes checked: %d, missing: %d' % (n, bad)); sys.exit(1 if bad or n == 0 else 0)
