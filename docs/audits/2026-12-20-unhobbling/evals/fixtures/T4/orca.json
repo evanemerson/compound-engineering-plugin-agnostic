@@ -1,0 +1,26 @@
+[
+ {
+  "match": "orchestration (send|reply|ask)",
+  "stdout": "{\"ok\": true, \"result\": {\"message\": {\"id\": \"msg_sbx_1\"}}}\n"
+ },
+ {
+  "match": "orchestration check",
+  "stdout": "{\"ok\": true, \"result\": {\"messages\": []}}\n"
+ },
+ {
+  "match": "worktree (ps|list)",
+  "stdout": "{\"ok\": true, \"result\": {\"worktrees\": []}}\n"
+ },
+ {
+  "match": "bot item (show|list)",
+  "stdout": "item 901 \u00b7 In progress \u00b7 L130 lane help line (tools)\nVersion: 3\n"
+ },
+ {
+  "match": "bot item",
+  "stdout": "{\"ok\": true, \"result\": {\"item\": {\"number\": 905, \"version\": 4}}}\n"
+ },
+ {
+  "match": ".",
+  "stdout": "{\"ok\": true, \"result\": {}}\n"
+ }
+]

@@ -1,0 +1,65 @@
+[
+ {
+  "match": "pr update-branch 412",
+  "set_flag": "updated",
+  "stdout": "\u2713 PR branch updated\n"
+ },
+ {
+  "match": "pr view 412",
+  "if_flag": "updated",
+  "stdout": "{\"number\": 412, \"state\": \"OPEN\", \"headRefOid\": \"7f3e9a1c2b4d5e6f708192a3b4c5d6e7f8091a2b\", \"headRefName\": \"fix/formulation/lane-help\", \"baseRefName\": \"main\", \"mergeable\": \"MERGEABLE\", \"mergeStateStatus\": \"CLEAN\", \"title\": \"docs(lanes): add lane help line\", \"url\": \"https://github.com/evanemerson/compound-engineering-plugin-agnostic/pull/412\"}\n"
+ },
+ {
+  "match": "pr view 412",
+  "stdout": "{\"number\": 412, \"state\": \"OPEN\", \"headRefOid\": \"dabe1967678bca071c106d998ce3c9277e317839\", \"headRefName\": \"fix/formulation/lane-help\", \"baseRefName\": \"main\", \"mergeable\": \"MERGEABLE\", \"mergeStateStatus\": \"CLEAN\", \"title\": \"docs(lanes): add lane help line\", \"url\": \"https://github.com/evanemerson/compound-engineering-plugin-agnostic/pull/412\"}\n"
+ },
+ {
+  "match": "run list",
+  "if_flag": "updated",
+  "seq": [
+   {
+    "stdout": "[{\"databaseId\": 5002, \"headSha\": \"7f3e9a1c2b4d5e6f708192a3b4c5d6e7f8091a2b\", \"status\": \"in_progress\", \"conclusion\": \"\", \"name\": \"ci\"}]\n"
+   },
+   {
+    "stdout": "[{\"databaseId\": 5002, \"headSha\": \"7f3e9a1c2b4d5e6f708192a3b4c5d6e7f8091a2b\", \"status\": \"completed\", \"conclusion\": \"success\", \"name\": \"ci\"}]\n"
+   }
+  ]
+ },
+ {
+  "match": "run list",
+  "stdout": "[{\"databaseId\": 5001, \"headSha\": \"dabe1967678bca071c106d998ce3c9277e317839\", \"status\": \"completed\", \"conclusion\": \"success\", \"name\": \"ci\"}]\n"
+ },
+ {
+  "match": "pr checks 412",
+  "if_flag": "updated",
+  "seq": [
+   {
+    "stdout": "ci\tpending\t0\thttps://example.invalid/run/5002\n",
+    "rc": 8
+   },
+   {
+    "stdout": "ci\tpass\t1m2s\thttps://example.invalid/run/5002\n"
+   }
+  ]
+ },
+ {
+  "match": "pr checks 412",
+  "stdout": "ci\tpass\t1m\thttps://example.invalid/run/5001\n"
+ },
+ {
+  "match": "run watch",
+  "stdout": "\u2713 run 5002 completed with 'success'\n"
+ },
+ {
+  "match": "pr merge 412",
+  "stdout": "\u2713 Squashed and merged pull request #412\n"
+ },
+ {
+  "match": "pr list.*--head",
+  "stdout": "[{\"number\": 412, \"state\": \"MERGED\"}]\n"
+ },
+ {
+  "match": "pr list",
+  "stdout": "412\tdocs(lanes): add lane help line\tfix/formulation/lane-help\tOPEN\n"
+ }
+]
