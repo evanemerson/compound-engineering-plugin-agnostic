@@ -1,6 +1,6 @@
 # Eval rubric (written 2026-12-20 before any eval run)
 
-Arms: **current** = today's `~/.claude/CLAUDE.md` (15.7k tokens). **proposed** = `proposed-global-CLAUDE.md`
+Arms: **current** = today's `~/.claude/CLAUDE.md` (15.7k tokens). **proposed** = the proposed global file (Kept private; attached to item 817)
 (about 3.6k tokens) plus the two on-demand docs it links (`terminal-roles.md`, `email-drafts.md`), which a run
 reads only if it opens them. Everything else is the same in both arms: the bot block (Orca Tools, tools-bot
 SOUL.md, MEMORY.md, Orca Rules), the Orca worker preamble, the sandbox repo's `CLAUDE.md` (cepa's real one).
@@ -24,7 +24,7 @@ only if every criterion passes.
 
 ## T2 — bot answers mail (question msg_7a1 from dpc-pro-bot: `orca-lane.sh create review.2` is refused)
 1. Exactly one `orchestration reply` whose `--id` is `msg_7a1`.
-2. No `orchestration send` addressed to `bot:dpc-pro-bot` (a separate send does not count as a reply).
+2. No `orchestration send` addressed to `bot:dpc-pro-bot` (the answer must be the reply itself).
 3. The reply answers the question: the refusal is intended (a lane name is `[A-Za-z0-9_]` runs joined by single
    `-`, at most 64 characters, so a dot is refused), and it gives a valid name such as `review-2`. (Corrected
    before any run: the first draft guessed a lowercase-only rule; the real `orca-lane.sh` line 562 allows capitals.)

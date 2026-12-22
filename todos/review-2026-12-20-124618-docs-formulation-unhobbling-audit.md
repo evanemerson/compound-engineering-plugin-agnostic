@@ -18,8 +18,8 @@ summary:
   pending: 0
   ready: 0
   skipped: 0
-  applied: 26
-  deferred: 3
+  applied: 27
+  deferred: 2
   completed: 0
 agents_skipped: []
 conditional_dispatch:
@@ -329,7 +329,7 @@ The masking covered SOULs, MEMORY and evan-skills but not the global files.
 Global-file rows now carry '(private text) section N' labels only.
 
 ### 17
-- status: deferred
+- status: applied
 - severity: P2
 - agent: security-sentinel
 - category: privacy
@@ -343,7 +343,7 @@ Global-file rows now carry '(private text) section N' labels only.
 They are the deliverable of change #1, but the repo is public and the branch is already pushed.
 
 **Fix:**
-Evan decides: keep them public, or move them to item 817 and delete from the branch (history keeps them either way).
+Evan decided on 2026-12-21: both files are removed from the branch and kept private (attached to item 817); every link now says so. A fresh scan of the whole PR diff (8-word runs against the private sources, quoted phrases, emails, IPs, keys, ids) found eight more rows that copied private wording; they are paraphrased. Git history still holds the earlier commits.
 
 ### 18
 - status: applied

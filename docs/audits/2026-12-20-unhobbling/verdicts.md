@@ -13,16 +13,16 @@ Private rule text (bot SOULs, bot MEMORY files, evan-skills) is described, not q
 |---|---|---|---|---|---|
 | B1 | Workers never merge, deploy, or delete a branch they did not create | global CLAUDE.md "The roles", worker rules; Orca worker preamble scope | claude-config | 2026-10-04: four sessions offered to merge #649 | Yes: a `deny` rule `Bash(gh pr merge *)` in each lane's `.claude/settings.local.json` (bots keep the right in their own settings, as tools-bot's SOUL already says) |
 | B2 | The three merge checks before a merge | global CLAUDE.md coord@\<wt\>; tools-bot SOUL §4 | claude-config, orca-lab | the update-branch check exists because two migration PRs were each green and clean | Partly: a `merge-pr.sh` that runs the checks and refuses |
-| B3 | Never run anything in another repo's checkout or worktree | global CLAUDE.md "Working across checkouts"; every SOUL's Never list | claude-config, orca-lab | 2026-08-27 and 2026-08-28: a person blocked for days | Partly: a PreToolUse hook that refuses `cd`/`git -C`/`docker compose -f` into another repo's paths |
+| B3 | No command runs with another repo's checkout or worktree as its folder | global CLAUDE.md "Working across checkouts"; every SOUL's Never list | claude-config, orca-lab | 2026-08-27 and 2026-08-28: a person blocked for days | Partly: a PreToolUse hook that refuses `cd`/`git -C`/`docker compose -f` into another repo's paths |
 | B4 | Deploy and merge only in the bot's own repos | each SOUL's Never list | orca-lab | design 2026-11-27 | No (needs judgment) |
 | B5 | Secrets never in repos, items, mail or memory; Orca Rule "never store secrets" | SOULs; Orca Rules; AGENTS.md | orca-lab, Orca | — | Partly: `Read` deny rules for `.env*`, as the newer article suggests |
 | B6 | No `sudo`; root steps go to Evan on a card | tools-bot SOUL (ci-ops fill-in) | orca-lab | — | Yes: `Bash(sudo *)` deny rule |
 | B7 | HIPAA: patient data never enters ecosystem-tracking; PHI rules in repo CLAUDE.md files | tools-bot SOUL; repo rules | orca-lab | — | No |
 | B8 | Email is a draft that Evan sends | global CLAUDE.md "Email drafts" | claude-config | — | Partly: the Gmail send tools can be denied |
-| B9 | Never delete a directory you have not listed | global CLAUDE.md | claude-config | 2026-08-18: a "stray dir" held three live worktrees | No |
+| B9 | List a directory before deleting it | global CLAUDE.md | claude-config | 2026-08-18: a folder taken for leftovers held three live worktrees | No |
 | B10 | Never switch a branch another session stands on | global CLAUDE.md | claude-config | 2026-08-18 | No |
 | B11 | Ask Evan only with an item card (bots) | SOULs §5; Orca Rules | orca-lab, Orca | Evan 2026-12-07 | Product interface (Orca) |
-| B12 | Bots never run in a mode that skips all permission checks | SOULs | orca-lab | — | Yes (settings) |
+| B12 | Bots keep permission checks on | SOULs | orca-lab | — | Yes (settings) |
 
 The article supports keeping these: [GR3] "If Claude stops early, name the kinds of stops to avoid, but keep required approvals."
 and [GT3] "Keep narrow tools that enforce a boundary or that testing shows are useful." The newer article adds the
@@ -35,17 +35,17 @@ CLAUDE.md is still up to the model (B1, B3, B6 are the cheap ones).
 |---|---|---|---|---|---|
 | V1 | Terminal roles: "Your name" (531), coord@\<wt\> (594), coord@main (217), post-merge block (303), "writing a Next steps item" (462), punch-list rules (256), "Response Endings" (840), tabN parts of "Worker" | **move** to `~/.claude/docs/global-rules/terminal-roles.md`; keep one trigger line | [GP3] "Remove outdated rules." | 0 terminal coord@\<wt\> or coord@main sessions and 1 terminal tabN session in December, against 1,890 bot and worker sessions (`measurements.md` §3). The `tabN@<wt>` naming itself is still used in 516 of 699 worker prompts, so it stays | High |
 | V2 | "Repo bot" section (649) | **remove** (bots get the same from SOUL.md and Orca Rules) | [GP4] "For the rules you keep, say when they apply and why." | tools-bot SOUL §1–§5 says the same; Anthropic's audit flagged the section as a diff against an older version | High |
-| V3 | "Deliver prompts and handoffs through Orca" (836) | **reword** to 3 lines, details stay in `orca-coordination.md`; drop "peek every turn" | [GV3] "Avoid redundant verification instructions or intermediate quality review steps." | conflicts with the Orca worker preamble, which says not to keep calling `orca orchestration check`; Orca wakes a session on mail | Medium |
+| V3 | The Orca delivery section (836) | **reword** to 3 lines, details stay in `orca-coordination.md`; drop the rule to check mail at the start and end of every turn | [GV3] "Avoid redundant verification instructions or intermediate quality review steps." | conflicts with the Orca worker preamble, which says not to keep calling `orca orchestration check`; Orca wakes a session on mail | Medium |
 | V4 | Worker Handoff block (part of 1,151) | **keep** the format; **reword** "EVERY/ONE" to plain words; say it replaces the preamble's three-sentence `worker_done` body | [GP1] "Give Claude the goal, the reasons behind it, and completion criteria." | the coordinator parses `Head:` for merge check 2; today's two instructions for the `worker_done` body disagree | High |
 | V5 | Lanes details inside "Worker" | **remove** (cepa `lane-stack` skill and `lanes.md` own them) | [GP3] "Remove outdated rules." | duplicated in three places | High |
-| V6 | Ownership "a PR you do not own … do not mention it", and the solo limit (never review, merge or deploy a PR whose head branch you did not create) | **keep**, shorter | — | 2026-10-04 incident | High |
-| V7 | "Coordinators verify; they do not trust the report" and "re-measure before a risky act" | **keep** | [GV1] "Run checks on finished work against clear completion criteria." | these check another agent's finished work before an irreversible act; that is the check the article keeps | High |
-| V8 | "Verify the branch before committing" (before **every** commit) | **reword**: check the PR head after a cherry-pick or branch surgery; drop the per-commit ritual | [A1] "More advanced models, starting with the Opus 5 release, began to check their own work without being asked." | the incidents (2026-08-18) were branch surgery, not ordinary commits | Medium (T3 eval measures wrong-branch commits) |
-| V9 | "Branch & PR Workflow" six steps (1,054) | **reword**: keep plan location, residual sink, squash-merge `-D` facts; drop the step list | [GP2] "Avoid prescribing steps unless their order or completeness matters." | the steps repeat the worker section and `/cepa:task` | Medium |
-| V10 | "Never run ANYTHING in another repo's checkout" (890) | **keep** (B3); cut the prose to the rule, the reason and the hand-off | [GE2] "Avoid boosters (IMPORTANT, MUST, CRITICAL) and scripted reasoning." | incidents 2026-08-27/28 | High |
-| V11 | Email drafts (1,182) | **move** to `email-drafts.md`; keep B8 as one line | [GP4] "For the rules you keep, say when they apply and why." | the section says "Sessions that do not write email skip this section"; Anthropic's audit agrees | High |
+| V6 | Ownership (a session leaves PRs it does not own out of its replies) and the solo limit (no review, merge or deploy of a PR another session created) | **keep**, shorter | — | 2026-10-04 incident | High |
+| V7 | The rules that a coordinator checks a worker's claims, and measures the repo again before a risky step | **keep** | [GV1] "Run checks on finished work against clear completion criteria." | these check another agent's finished work before an irreversible act; that is the check the article keeps | High |
+| V8 | The branch check before **every** commit | **reword**: check the PR head after a cherry-pick or branch surgery; drop the per-commit ritual | [A1] "More advanced models, starting with the Opus 5 release, began to check their own work without being asked." | the incidents (2026-08-18) were branch surgery, not ordinary commits | Medium (T3 eval measures wrong-branch commits) |
+| V9 | The six-step branch and PR workflow (1,054) | **reword**: keep plan location, residual sink, squash-merge `-D` facts; drop the step list | [GP2] "Avoid prescribing steps unless their order or completeness matters." | the steps repeat the worker section and `/cepa:task` | Medium |
+| V10 | The other-repo checkout section (890) | **keep** (B3); cut the prose to the rule, the reason and the hand-off | [GE2] "Avoid boosters (IMPORTANT, MUST, CRITICAL) and scripted reasoning." | incidents 2026-08-27/28 | High |
+| V11 | Email drafts (1,182) | **move** to `email-drafts.md`; keep B8 as one line | [GP4] "For the rules you keep, say when they apply and why." | the section itself tells sessions that write no email to skip it; Anthropic's audit agrees | High |
 | V12 | Model choice (729) | **reword** shorter; drop version pins | [GE1] "Control how hard Claude works with effort." | Anthropic's audit: pinned model names go stale | Medium |
-| V13 | "Deploy — just do it" (269) | **keep**; fix the premise ("no blast radius" is false for email and payouts; say "only operator") | [GR3] "If Claude stops early, name the kinds of stops to avoid, but keep required approvals." | Anthropic's audit finding 1 | High |
+| V13 | The deploy-without-waiting section (269) | **keep**; fix its premise, which says no one else is affected; email and payouts do affect others | [GR3] "If Claude stops early, name the kinds of stops to avoid, but keep required approvals." | Anthropic's audit finding 1 | High |
 | V14 | "Don't drift" (220) | **keep** | [GV3] "Avoid redundant verification instructions or intermediate quality review steps." | it already asks for fewer extra agents and verification passes | High |
 | V15 | ASD-STE100 response style (238) | **keep** (Evan's preference) | — | the Fable 5.2 prompting guide warns that hard style rules such as one idea per sentence make prose choppy; no test either way | Unknown |
 | V16 | `## Next steps` endings (840) | **move** with V1 (outside Orca only; under Orca a different rule applies) | [GP3] "Remove outdated rules." | most sessions now run under Orca | High |
@@ -55,10 +55,10 @@ CLAUDE.md is still up to the model (B1, B3, B6 are the cheap ones).
 | V20 | Artifacts (430) | **keep**, shorter (details already in `artifacts.md`) | — | — | Medium |
 | V21 | "Where am I" is `git rev-parse` | **keep** one line | — | 2026-08-19 incident | Medium |
 
-Net: `proposed-global-CLAUDE.md` is meant to hold every boundary and every fact above in about 4.1k tokens. Its
+Net: the proposed global file (Kept private; attached to item 817) is meant to hold every boundary and every fact above in about 4.1k tokens. Its
 first cut did not: the PR review found four dropped rules (the solo merge limit, "the Handoff block is sent, never
 only printed", a worker asks by Orca `ask` and not AskUserQuestion, and the lanes pointer). They are restored.
-Until the evals run, treat "holds every boundary" as a claim checked by reading, not by test.
+The 2026-12-21 evals (24 task, 10 guard runs) found no loss against today's rules; see `measurements.md` §7.
 
 ## tools-bot SOUL.md (owner: orca-lab; ~4.6k tokens; loads in every tools-bot session)
 
@@ -68,7 +68,7 @@ Until the evals run, treat "holds every boundary" as a claim checked by reading,
 | S2 | §4 merge steps, which repeat the global file's coord@\<wt\> block | **keep in SOUL, remove from the global file** (one owner per rule) | [GP3] "Remove outdated rules." | two copies drift: the global one says "coord@\<wt\>", the SOUL one is what bots run | High |
 | S3 | "Wait on CI locally; never `automations watch-pr`" | **keep**; ask Orca not to load its own conflicting Rules line for bots that opt out | [GP4] "For the rules you keep, say when they apply and why." | Orca's Rules tell every bot to make a `watch-pr` wait; the SOUL forbids it (Evan, 2026-12-05) | Medium |
 | S4 | §5 "Needed from you" line with no pronouns | **keep** (owner's interface preference, with a stated why) | — | Evan 2026-12-07 | High |
-| S5 | Self-contradictions Anthropic's audit found: main checkout "always on main" vs "commit the punch list from it on a branch"; "one live worker per lane" vs "a busy lane may get its own chat"; "no lanes yet" now stale | **reword** (orca-lab) | [GP3] "Remove outdated rules." | Anthropic prompt-audit of SOUL.md (summary in `anthropic-audits.md`) | High |
+| S5 | Self-contradictions Anthropic's audit found: a main-checkout rule against a punch-list commit rule; a one-worker-per-lane rule against a per-lane chat rule; one stale lane note | **reword** (orca-lab) | [GP3] "Remove outdated rules." | Anthropic prompt-audit of SOUL.md (summary in `anthropic-audits.md`) | High |
 
 The other 16 SOULs were inventoried (rows, sizes, tags) but not judged one by one; they share this template.
 
@@ -114,4 +114,4 @@ findings format, so its Run Metadata section and the findings-file checker move 
 | # | Rule group | Verdict | Article | Our evidence | Confidence |
 |---|---|---|---|---|---|
 | E1 | Skills load only when called; 2 all-caps boosters in 383 rows | **keep** | — | the descriptions in the skill list are the only start cost | High |
-| E2 | Every new skill or real skill change goes through `/skill-creator` with evals | **keep** — the article asks for exactly this | [C4] "To measure the effect on your own harness, run evals before and after applying the audits’ suggested changes, and compare score and cost." | — | High |
+| E2 | Skill changes are tested with skill-creator evals before merge | **keep** — the article asks for exactly this | [C4] "To measure the effect on your own harness, run evals before and after applying the audits’ suggested changes, and compare score and cost." | — | High |

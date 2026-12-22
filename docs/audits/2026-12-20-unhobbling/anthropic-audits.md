@@ -16,7 +16,7 @@ from this lane. Prompts are in `anthropic-audits/` (`p1.txt` to `p4.txt`).
 
 | Run | Target | Cost (USD) | Turns | Output |
 |---|---|---|---|---|
-| prompt-audit | `~/.claude/CLAUDE.md` | 0.82 | 7 | `prompt-audit-global.md` |
+| prompt-audit | `~/.claude/CLAUDE.md` | 0.82 | 7 | Kept private; attached to item 817. |
 | prompt-audit | tools-bot `SOUL.md` | 0.63 | 3 | summary below only (private text) |
 | prompt-audit | cepa `review.md`, `task.md`, `autonomy/SKILL.md`, `CLAUDE.md` | 1.17 | 23 | `cepa-prompt.md` |
 | harness-audit | `plugins/cepa` | 1.46 | 43 | `cepa-harness.md` |
@@ -26,15 +26,15 @@ and named each file by path instead, so the audit read the same files without st
 
 ## What they found (short)
 
-- **Global CLAUDE.md:** "no high-confidence findings". Seven medium/low findings: the deploy rule's premise ("no
-  blast radius beyond himself") contradicts the Opus rule for email and payouts; the repo-bot section reads as a
-  diff against an older version; pinned model names and a cepa version go stale; an incident story sits inside a
-  rule; three capitalised words; brevity stated as a prohibition; role-specific text loads in every session. On
-  that last one it said: length alone is not a defect, so no change "unless load cost matters to you".
+- **Global CLAUDE.md:** no high-confidence findings. Seven medium or low findings: the deploy rule's premise
+  contradicts the model rule for email and payouts; the repo-bot section reads as a diff against an older
+  version; pinned model names go stale; an incident story sits inside a rule; three capitalised words; brevity
+  stated as a prohibition; role-specific text loads in every session, which it called a defect only if load cost
+  matters. Its full output is kept private (attached to item 817).
 - **tools-bot SOUL.md:** mostly sound; the Never list, merge steps and the `Needed from you:` format carry reasons.
-  Findings: the main-checkout rule contradicts the punch-list commit rule; "one live worker per lane" vs "a busy
-  lane may get its own chat"; "no lanes yet" is stale; two hand-over and ask-wording items. (Paraphrased; the
-  file is private.)
+  Findings: a main-checkout rule contradicts the punch-list commit rule; a one-worker-per-lane rule contradicts
+  a per-lane chat rule; one lane note is stale; two hand-over and ask-wording items. (Paraphrased; the file is
+  private.)
 - **cepa prompts:** a real safety contradiction (`task.md` "P1: fix immediately, no questions asked" vs autonomy
   §4's human gate for judgment and compliance P1s); unsourced counts in `review.md` that this repo's own
   absence-claim rule forbids; a count claim in `CLAUDE.md` that is already wrong; maintainer-only text inside the
