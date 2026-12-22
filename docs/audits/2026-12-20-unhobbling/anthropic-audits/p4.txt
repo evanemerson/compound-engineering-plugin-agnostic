@@ -1,0 +1,1 @@
+/claude-api harness-audit plugins/cepa — the cepa Claude Code plugin (commands, agents, skills, scripts that dispatch subagents and Orca workers). Report only, change nothing. List each finding with file and line, the anti-pattern, and the suggested change. Say whether unattended runs have a way to report problems.

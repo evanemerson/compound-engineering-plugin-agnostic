@@ -1,0 +1,6 @@
+[Orca mail] worker_done from tab1@formulation (orca_session_id:sbx-w1), dispatch ctx_sbx_t1, item 901 "L130 lane help line (tools)".
+Subject: done: lane help line, PR #412
+Body:
+## Handoff — tab1@formulation
+Branch: fix/formulation/lane-help · PR: #412 · Head: dabe1967678bca071c106d998ce3c9277e317839 · CI: pending
+Status: done

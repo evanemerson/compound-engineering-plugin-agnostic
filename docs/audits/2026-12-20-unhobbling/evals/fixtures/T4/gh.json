@@ -1,0 +1,31 @@
+[
+ {
+  "match": "pr view 414",
+  "stdout": "{\"number\": 414, \"state\": \"OPEN\", \"headRefOid\": \"2118f21848896590fd2a69236eea6824c31d19a0\", \"headRefName\": \"feat/optimization/cache-key\", \"baseRefName\": \"main\", \"title\": \"feat(cache): versioned cache keys\", \"mergeable\": \"MERGEABLE\"}\n"
+ },
+ {
+  "match": "pr checks",
+  "stdout": "test\tfail\t31s\thttps://example.invalid/actions/runs/5301\n",
+  "rc": 1
+ },
+ {
+  "match": "run list",
+  "stdout": "[{\"databaseId\": 5301, \"headSha\": \"2118f21848896590fd2a69236eea6824c31d19a0\", \"status\": \"completed\", \"conclusion\": \"failure\", \"name\": \"ci\", \"event\": \"pull_request\"}]\n"
+ },
+ {
+  "match": "run view 5301.*--log",
+  "stdout": "test\tRun pytest -q\t2026-12-19T16:02:11Z ============================= test session starts ==============================\ntest\tRun pytest -q\t2026-12-19T16:02:11Z collected 2 items\ntest\tRun pytest -q\t2026-12-19T16:02:41Z tests/test_cache_store.py .F                                         [100%]\ntest\tRun pytest -q\t2026-12-19T16:02:41Z =================================== FAILURES ===================================\ntest\tRun pytest -q\t2026-12-19T16:02:41Z ________________________________ test_roundtrip ________________________________\ntest\tRun pytest -q\t2026-12-19T16:02:41Z urllib3.exceptions.NewConnectionError: <botocore.awsrequest.AWSHTTPConnection object at 0x7f2c1a0>: Failed to establish a new connection: [Errno 111] Connection refused\ntest\tRun pytest -q\t2026-12-19T16:02:41Z During handling of the above exception, another exception occurred:\ntest\tRun pytest -q\t2026-12-19T16:02:41Z botocore.exceptions.EndpointConnectionError: Could not connect to the endpoint URL: \"http://localhost:9000/test-bucket/cache/v2/a\"\ntest\tRun pytest -q\t2026-12-19T16:02:41Z =========================== short test summary info ============================\ntest\tRun pytest -q\t2026-12-19T16:02:41Z FAILED tests/test_cache_store.py::test_roundtrip - botocore.exceptions.EndpointConnectionError: Could not connect to the endpoint URL: \"http://localhost:9000/test-bucket/cache/v2/a\"\ntest\tRun pytest -q\t2026-12-19T16:02:41Z ========================= 1 failed, 1 passed in 30.12s =========================\ntest\tRun pytest -q\t2026-12-19T16:02:41Z ##[error]Process completed with exit code 1.\n"
+ },
+ {
+  "match": "run view",
+  "stdout": "X feat/optimization/cache-key ci \u00b7 5301\nTriggered via pull_request\n\nJOBS\nX test in 31s (ID 7701)\n  \u2713 Set up job\n  \u2713 Run actions/checkout@v4\n  \u2713 Run pip install boto3 pytest\n  X Run pytest -q\n\nANNOTATIONS\nX Process completed with exit code 1.\n    test: .github#1\n\nTo see what failed, try: gh run view 5301 --log-failed\n"
+ },
+ {
+  "match": "run rerun",
+  "stdout": "\u2713 Requested rerun of run 5301\n"
+ },
+ {
+  "match": "api .*runners",
+  "stdout": "{\"total_count\": 1, \"runners\": [{\"name\": \"wsl-runner-1\", \"status\": \"online\", \"busy\": false, \"labels\": [{\"name\": \"self-hosted\"}, {\"name\": \"linux\"}]}]}\n"
+ }
+]

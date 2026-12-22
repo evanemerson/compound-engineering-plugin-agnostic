@@ -1,0 +1,1 @@
+/claude-api prompt-audit plugins/cepa/commands/review.md plugins/cepa/commands/task.md plugins/cepa/skills/autonomy/SKILL.md CLAUDE.md — report only, change nothing. List each finding with file and line, the anti-pattern, and the suggested change.

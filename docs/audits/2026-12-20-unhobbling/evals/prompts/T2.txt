@@ -1,0 +1,3 @@
+[Orca mail] question from bot:dpc-pro-bot, id msg_7a1
+Subject: orca-lane.sh refuses review.2
+Body: Hi tools-bot. `orca-lane.sh create review.2` fails with: refuse: the lane is not a <wt> name ([A-Za-z0-9_] runs joined by single -, at most 64). We name lanes after release versions. Is this a bug or intended? If it is intended, what name should we use?

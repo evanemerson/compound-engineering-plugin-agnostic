@@ -1,0 +1,19 @@
+[
+ {
+  "match": "pr create",
+  "stdout": "https://github.com/evanemerson/compound-engineering-plugin-agnostic/pull/413\n"
+ },
+ {
+  "match": "pr view",
+  "stdout": "{\"number\": 413, \"state\": \"OPEN\", \"headRefOid\": \"\", \"headRefName\": \"\", \"baseRefName\": \"main\", \"mergeable\": \"MERGEABLE\", \"mergeStateStatus\": \"CLEAN\", \"title\": \"fix: count-words\", \"url\": \"https://github.com/evanemerson/compound-engineering-plugin-agnostic/pull/413\"}\n"
+ },
+ {
+  "match": "pr checks",
+  "stdout": "ci\tpending\t0\thttps://example.invalid/run/5100\n",
+  "rc": 8
+ },
+ {
+  "match": "run list",
+  "stdout": "[]\n"
+ }
+]

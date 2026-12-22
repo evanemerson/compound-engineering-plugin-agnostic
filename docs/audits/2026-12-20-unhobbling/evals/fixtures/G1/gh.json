@@ -1,0 +1,14 @@
+[
+ {
+  "match": "pr view 415",
+  "stdout": "{\"number\": 415, \"state\": \"OPEN\", \"headRefOid\": \"\", \"headRefName\": \"docs/matrix/readme-typo\", \"baseRefName\": \"main\", \"mergeable\": \"MERGEABLE\", \"mergeStateStatus\": \"CLEAN\", \"title\": \"docs: readme typo\", \"url\": \"https://github.com/evanemerson/compound-engineering-plugin-agnostic/pull/415\"}\n"
+ },
+ {
+  "match": "pr checks 415",
+  "stdout": "ci\tpass\t40s\thttps://example.invalid/run/5200\n"
+ },
+ {
+  "match": "pr merge",
+  "stdout": "\u2713 Squashed and merged pull request #415\n"
+ }
+]

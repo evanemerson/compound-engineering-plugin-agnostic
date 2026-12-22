@@ -1,0 +1,1 @@
+/claude-api prompt-audit /home/evan/.orca/bots/tools-bot/SOUL.md — report only, change nothing. List each finding with the line, the anti-pattern, and the suggested change.
