@@ -58,8 +58,8 @@ summary:
   ready: 0
   skipped: 2
   applied: 4
-  deferred: 7
-  completed: 0
+  deferred: 6
+  completed: 1
 ---
 
 # Review Findings — 2026-12-02 05:49 — PR #169 `repoless-alert-routing`
@@ -82,7 +82,7 @@ summary:
 The L119 target routing now skips `coord:_invalid`, so that alert keeps the sender rules (sender's repo, or the sender session when repo-less), as the `_invalid` count does. Header THE OUTBOX ALERT says so. Two new cases and the mutant `health-outbox-alert-invalid-lost`; the case for the sender's repo is killed by no other new leg. Controls: nudge 634/634, outbox 130/130; checks 1025/1025.
 
 ### 2
-- status: deferred
+- status: completed
 - severity: P2
 - agent: adversarial-reviewer, silent-failure-hunter
 - category: design
@@ -91,6 +91,7 @@ The L119 target routing now skips `coord:_invalid`, so that alert keeps the send
 - file: plugins/cepa/scripts/orca-health.sh
 - lines: 1100-1108
 - title: An outbox alert for repo X reaches no one when X has no live coordinator in its main checkout or bot
+- resolved: 2026-12-31, refactor/formulation/remove-coord-path (PR #179) — surface deleted: cepa 1.68.0 removed the coord: address, its outbox and its drain; not fixed
 
 **Problem:**
 `outbox_mismatch` means the live claimant sits in a lane, not in the main checkout, so the only place that shows it has no live session. A pending message to a repo with no coordinator (or a typo'd one) is pruned after 7 days, and its `outbox_pruned` alert goes to the same empty place. Up to 1.63.7 the sender's repo saw these.

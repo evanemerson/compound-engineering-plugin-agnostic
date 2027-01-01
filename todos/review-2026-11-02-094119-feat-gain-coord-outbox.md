@@ -49,11 +49,12 @@ summary:
   p1: 3
   p2: 8
   p3: 15
-  pending: 1
+  pending: 0
   ready: 0
   skipped: 0
   applied: 23
-  deferred: 2
+  deferred: 0
+  completed: 3
 ---
 
 # Review Findings — 2026-11-02 09:41
@@ -288,7 +289,7 @@ Applied: the line says `liveness unknown (an Orca read failed)`.
 Applied: the time is parsed inside `read()`; a failure is a skipped file.
 
 ### 15
-- status: pending
+- status: completed
 - severity: P2
 - agent: adversarial-reviewer
 - category: Reliability
@@ -296,6 +297,7 @@ Applied: the time is parsed inside `read()`; a failure is a skipped file.
 - action_class: judgment
 - file: plugins/cepa/scripts/orca-outbox.sh
 - title: A new coord@main is shown every message its predecessor already handled
+- resolved: 2026-12-31, refactor/formulation/remove-coord-path (PR #179) — surface deleted: cepa 1.68.0 removed the coord: address, its outbox and its drain; not fixed
 
 **Problem:**
 Plan-review #10 shows delivered files whose handle is not live. A live receiver reads them from its Orca inbox and never acks the outbox file, so after a restart the new coord@main is shown all of the last 7 days' messages, already handled. A stale `merge_ready` invites a second merge.
@@ -376,7 +378,7 @@ Recommended: prune `.new.*` older than an hour.
 Applied (L69): every coord: send's prune removes `.new.*` files of this user over an hour old in a repo's directory (`find -mindepth 2 -maxdepth 2 -mmin +60 -delete`). Case: PRUNE a .new file over an hour old goes, a fresh one stays; mutant new-prune-off.
 
 ### 20
-- status: deferred
+- status: completed
 - severity: P3
 - agent: reliability-reviewer
 - category: Reliability
@@ -384,6 +386,7 @@ Applied (L69): every coord: send's prune removes `.new.*` files of this user ove
 - action_class: judgment
 - file: plugins/cepa/scripts/orca-send.sh
 - title: Each pending send with an alert kind writes its own alert
+- resolved: 2026-12-31, refactor/formulation/remove-coord-path (PR #179) — surface deleted: cepa 1.68.0 removed the coord: address, its outbox and its drain; not fixed
 
 **Problem:**
 N ambiguous or unreadable sends make N alerts, each acked by its own key.
@@ -430,7 +433,7 @@ Recommended: state it as a limit in the orca-send.sh header and rule 1, or add a
 Applied the first recommended option (L69): the slug limit is stated in orca-send.sh (THE SLUG LIMIT) and in orca-outbox.sh STATED LIMITS. A repo identity in the header is deferred (L69 shard item 3): it is a format change.
 
 ### 23
-- status: deferred
+- status: completed
 - severity: P3
 - agent: security-sentinel
 - category: Compliance
@@ -438,6 +441,7 @@ Applied the first recommended option (L69): the slug limit is stated in orca-sen
 - action_class: judgment
 - file: plugins/cepa/scripts/orca-outbox.sh
 - title: Drained bodies stay on disk for 7 days; the PHI rule is prose only
+- resolved: 2026-12-31, refactor/formulation/remove-coord-path (PR #179) — surface deleted: cepa 1.68.0 removed the coord: address, its outbox and its drain; not fixed
 
 **Problem:**
 A mistaken send from a PHI repo leaves the body at rest (mode 600) for a week.

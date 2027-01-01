@@ -71,8 +71,8 @@ name: residual-integrity-main
 # (case `real` runs the checker on the live tree and pins its finding set)
 # changed output. The findings-file controls and both fenced-block-state
 # scripts printed the same output in all three trees (fenced-block-state reads
-# plugins/cepa/commands/*.md only). The four long controls (orca-lane,
-# orca-nudge, orca-outbox, stack-gate) were read, not run: none names memory/
+# plugins/cepa/commands/*.md only). The long controls (orca-lane, orca-nudge,
+# stack-gate) were read, not run: none names memory/
 # outside a comment. The probe and its results: memory/tasks.d/
 # 2026-11-29-fix-matrix-memory-only-main-push.md. A check added later that
 # reads memory/ must also get a step in the `light` job (residual-integrity.yml

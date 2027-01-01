@@ -14,4 +14,4 @@ Corrected 2026-11-01 (L49, L48 D9).
 
 ## Owed by the operator
 
-- [ ] The coordinator first-turn rename (§12b rule 6, When) reaches a coordinator that runs no cepa command only through `~/.claude/CLAUDE.md`. The proposed diff is in PR #107's body; until it is applied, that sentence has no trigger.
+- [x] (closed 2026-12-31: cepa 1.68.0 removed that rename) The coordinator first-turn rename (§12b rule 6, When) reaches a coordinator that runs no cepa command only through `~/.claude/CLAUDE.md`. The proposed diff is in PR #107's body; until it is applied, that sentence has no trigger.

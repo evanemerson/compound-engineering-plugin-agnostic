@@ -800,7 +800,8 @@ the operator actually pastes into a fresh session. Requirements:
   worker reports to the same coordinator. Never write one this session was
   not given. Like the name line, it lives only in the block, not in the
   saved file. A coordinator that starts the next worker from this prompt
-  rewrites the line to its own handle (rule 2).
+  rewrites the line to its own handle (rule 2). A bot writes
+  `bot:<its own name>` there (rule 9).
 - **A coordinator's prompt carries its Orca Run** (punch-list L45). Under
   Orca, a coordinator (§10) writes its named Run, as `cepa:autonomy` §12b
   rule 2 defines it. When it has no `Orca Run:` line, created Run or
@@ -828,16 +829,11 @@ the operator actually pastes into a fresh session. Requirements:
   none). Never append it to the `Report to:` line: rule 2 requires that
   line to be exact. Rule 1's open-terminal rule (`cepa:autonomy` §12b)
   owns why.
-- **Another repo's coordinator is named by its address, not its handle.**
+- **Another repo's coordinator is named by its bot, not by a handle.**
   When the prompt tells the next session to send to another repo's
-  coord@main, it names the target `coord:<repo>` (`cepa:autonomy` §12b
-  rule 1), which reaches that repo's live coord@main or waits in the outbox
-  for the next one. A `term_` handle for it stays only as a fallback for a
-  peer on a cepa older than the `coord:` address (punch-list L61).
-- **A coord@main's first turn also drains its outbox.** Its prompt's
-  `First turn:` line is followed by `Then run cepa:autonomy §12b rule 8's
-  outbox drain block, show every message to the operator, and wait.`
-  (rule 8 owns the drain; rule 2 owns the Run whose objective it needs).
+  coordinator, it names the target `bot:<name>` (`cepa:autonomy` §12b
+  rule 1, which says where the name comes from). When no name is known, say
+  so in the prompt. Never write a `coord:<repo>` address (removed in 1.68.0).
 - **Absolute repo path and exact starting SHA** in the first lines after it.
 - **Same content as the saved file**, not a summary of it — with one
   exception: the name line above lives only in the block. The saved file is

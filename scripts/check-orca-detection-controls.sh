@@ -148,8 +148,8 @@ MUTANTS = [
     ("err-file-not-removed", "skill", '[ -z "$cepa_orca_err" ] || rm -f "$cepa_orca_err"\n', "", "status-ok"),
     ("second-block", "skill", "`ORCA: absent (<what failed>)`:\n", "`ORCA: absent (<what failed>)`:\n\n```bash\ntrue\n```\n",
      "BLOCK"),
-    ("prose-drops-do-not-paste", "skill", "`Sent to coord@main via Orca — do not paste.`",
-     "`Sent to coord@main via Orca.`", "section 12 prose names `Sent to coord@main via Orca — do not paste.`"),
+    ("prose-drops-do-not-paste", "skill", "`Sent to tools-bot via Orca — do not paste.`",
+     "`Sent to tools-bot via Orca.`", "section 12 prose names `Sent to tools-bot via Orca — do not paste.`"),
     ("prose-drops-do-not-paste-wt", "skill", "`Sent to coord@<wt> via Orca — do\n   not paste.`",
      "`Sent to coord@<wt> via Orca.`", "section 12 prose names `Sent to coord@<wt> via Orca — do not paste.`"),
     ("invalid-env-probes", "skill", 'if [ -n "$cepa_orca_why" ]; then\n  echo "ORCA: absent ($cepa_orca_why)"',
@@ -256,9 +256,9 @@ MUTANTS = [
     ("rule6-no-show-ban", "skill", "**Never check a rename with `terminal show` or `terminal list`.**",
      "**Check a rename with `terminal show`.**",
      ("TITLE-SURFACES", "rule 6 says **Never check a rename with `terminal show` or `terminal list`.**")),
-    ("rule6-no-coord-first-turn", "skill", "A coordinator also names its own tab on its",
-     "A coordinator may name its own tab on its",
-     ("TITLE-SURFACES", "rule 6 says A coordinator also names its own tab on its first turn")),
+    ("rule6-coord-names-tab", "skill", "**A coordinator does not name its own tab.**",
+     "**A coordinator also names its own tab.**",
+     ("TITLE-SURFACES", "rule 6 says **A coordinator does not name its own tab.**")),
     ("skill-runs-rename", "skill", "Then it names the\n   worker's tab (rule 6)",
      "Then it runs `/rename <role>@<wt>` in the\n   worker's tab (rule 6)",
      ("TITLE-SURFACES", "Then it runs `/rename")),
@@ -266,14 +266,14 @@ MUTANTS = [
      "start the worker with `claude --name tab3@wt`, then apply `cepa:autonomy` §12 —",
      ("TITLE-SURFACES", "start the worker with `claude --name tab3@wt`")),
     # handoff.md cites rule 1 twice; the second wraps, so remove both.
-    ("handoff-no-rule1", "handoff.md", ("§12b rule 1", "§12b\n  rule 1)"), ("§12b", "§12b)"),
+    ("handoff-no-rule1", "handoff.md", ("§12b rule 1", "§12b\n  rule 1,"), ("§12b", "§12b,"),
      "handoff.md cites §12b rule 1"),
     ("handoff-no-ask-grant", "handoff.md", ", Bash(orca-ide orchestration ask:*)", "",
      "handoff.md grants Bash(orca-ide orchestration ask:*)"),
 ]
 EXACT = {"env-trusts-exit", "env-bare-orca-any-os", "pipe-read-to-brace", "no-isolated-python",
          "title-no-isolated-python", "rule6-no-set-name-ban", "rule6-no-show-ban",
-         "rule6-no-coord-first-turn", "skill-runs-rename", "task-launches-named"}
+         "rule6-coord-names-tab", "skill-runs-rename", "task-launches-named"}
 # A MISS whose only complaint is a time bound: load, not the mutant.
 TIMING = re.compile(r"^[\w-]+: took [\d.]+s, bound [\d.]+s$")
 passed = failed = 0

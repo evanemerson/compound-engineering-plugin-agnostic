@@ -88,7 +88,7 @@ jobs:
   #
   # Where the time goes, so the next split is measured, not guessed (hosted,
   # run 46210946528): the non-shard checks about 20 minutes together;
-  # stack-gate controls 19; orca-outbox controls 18; each lane controls shard
+  # stack-gate controls 19; each lane controls shard
   # pays about 95 s of unmutated baseline plus about 24 s a mutant; each nudge
   # controls shard about 200 s of baseline plus about 19 s a mutant. When a
   # job's measured time passes about two thirds of its bound, move a step or
@@ -97,7 +97,7 @@ jobs:
   # A check that reads memory/ must also get a step in residual-integrity-main.yml's
   # `light` job (L116): a push to main that changes only memory/ runs only those.
   check:
-    # Every check that is not a controls shard and not orca-outbox: about 20
+    # Every check that is not a controls shard: about 20
     # minutes of non-shard checks plus about 19 of stack-gate. The bound
     # exists because this job reads files reachable from an untrusted PR
     # branch, and the default is 360 minutes. Same rationale as
@@ -255,7 +255,7 @@ jobs:
       # The lane & stack scheme skill (plugins/cepa/skills/lane-stack/SKILL.md,
       # punch-list L62). The check parses its orca.yaml example, reads its gate
       # contract, runs its `make up` example in throwaway git repos with a stub
-      # gate, and checks the coord@main first-prompt template; the controls
+      # gate, and checks the coordinator first-prompt template; the controls
       # mutate the skill. Headers own the legs and limits. Static commands, no
       # workflow-context interpolation.
       - name: Check lane-stack skill
@@ -356,43 +356,6 @@ jobs:
           path: ${{ runner.temp }}/tested-tree.txt
           retention-days: 7
           if-no-files-found: error
-
-  orca-outbox:
-    # The coord:<repo> address (autonomy section 12b rules 1 and 8, punch-list
-    # L61): orca-send.sh writes each coord: message to an outbox on disk and
-    # resolves it to the one live coord@main, orca-health.sh reports what is
-    # undelivered, and orca-outbox.sh is the receiver's drain. The check runs
-    # them in throwaway git repos against a stub CLI and a temp outbox and
-    # never reaches a real Orca; the controls mutate them. The controls step
-    # took 9.5 minutes on main and 12.5 minutes with PR #156's cases on the
-    # hosted runner (2026-11-28), and 18.3 minutes in run 46210946528, so the
-    # bound is 25. Its own job: with the check job it would pass 55 minutes.
-    # Headers own the legs and limits. Static commands, no workflow-context
-    # interpolation.
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check Orca outbox
-        if: ${{ !cancelled() }}
-        timeout-minutes: 25
-        run: bash scripts/check-orca-outbox.sh
-      - name: Check Orca outbox controls
-        if: ${{ !cancelled() }}
-        timeout-minutes: 25
-        run: bash scripts/check-orca-outbox-controls.sh
-      # Both steps share this checkout; the `check` job's guard, same reason.
-      - name: Checkout unchanged by the checks
-        if: ${{ !cancelled() }}
-        timeout-minutes: 2
-        run: |
-          changed=$(git status --porcelain --untracked-files=all)
-          if [ -n "$changed" ]; then
-            printf '%s\n' "$changed"
-            echo "::error::a check wrote into the checkout, so later steps in this job read a changed tree"
-            exit 1
-          fi
-          echo "checkout unchanged"
 
   # The lane controls run as N shards, one job each (the orca-nudge pattern,
   # punch-list L42). The controls fail unless each shard runs here exactly

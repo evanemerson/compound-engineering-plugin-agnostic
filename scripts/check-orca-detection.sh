@@ -94,7 +94,7 @@
 #              grants each `orca-ide` verb in GRANTS, and 12's prose outside the
 #              block names each verb.
 #   TITLE-SURFACES — 12b rule 6 says each SURFACE_PINS phrase (a coordinator
-#              names its own tab on its first turn; never set Claude Code's
+#              does not name its own tab; never set Claude Code's
 #              own name; never check a rename with `terminal show`), and
 #              no line of the skill file outside rule 6, nor of any command
 #              file, matches SET_NAME (`/rename`, or `claude … --name`/`-n`).
@@ -141,12 +141,12 @@ GRANTS = {"orca-ide status": "`status`",
           "orca-ide orchestration ask": "Orca's `ask`",
           "orca-ide terminal rename": "`terminal rename --help`"}
 TITLE_FORMAT = "`<repo> · <role>@<wt>`"
-SURFACE_PINS = ["A coordinator also names its own tab on its first turn",
+SURFACE_PINS = ["**A coordinator does not name its own tab.**",
                 "**Never set Claude Code's own name.**",
                 "**Never check a rename with `terminal show` or `terminal list`.**"]
 SET_NAME = re.compile(r"(?<![\w./-])/rename\b|\bclaude\b[^\n]*?\s(?:-n|--name)(?=[\s=`]|$)", re.I)
 TOOLS = ["timeout", "python3", "mktemp", "rm", "sleep", "touch", "cat", "setsid"]
-DO_NOT_PASTE = ["`Sent to coord@main via Orca — do not paste.`",
+DO_NOT_PASTE = ["`Sent to tools-bot via Orca — do not paste.`",
                 "`Sent to coord@<wt> via Orca — do not paste.`"]
 SHIPPED_BOUNDS = [("3", "0.5"), ("10", "2")]
 TEST_BOUNDS = [("0.3", "0.1"), ("2", "0.3")]
@@ -400,7 +400,7 @@ run_case("hostile-json-in-cwd", ABSENT_BAD, stubs=[("orca-ide", answer('{"ok": f
 # and handle go between their heredoc lines. The repo is a real git repo whose
 # main checkout and linked worktree have different names, so a block that
 # reads --show-toplevel names the worktree and goes red.
-m6 = re.search(r"^6\. \*\*Each tab carries.*?(?=^\S)", text, re.M | re.S)
+m6 = re.search(r"^6\. \*\*Each worker's tab carries.*?(?=^\S)", text, re.M | re.S)
 tblocks = re.findall(r"^( *)```bash\n(.*?)^\1```$", m6.group(0), re.M | re.S) if m6 else []
 if len(tblocks) != 1:
     miss("TITLE-BLOCK: 12b rule 6 holds %d ```bash blocks, want exactly 1" % len(tblocks)); finish()
@@ -526,9 +526,9 @@ NOT_OK = 'ORCA title: failed (orca-ide terminal rename did not return "ok": true
 
 run_title("self-linked-worktree", 'ORCA title: set "%s" on term_self-1' % TITLE, WT,
           env=TERM_ENV, argv=rename_argv("term_self-1"))
-run_title("self-main-checkout", 'ORCA title: set "cepa-main \u00b7 coord@main" on term_self-1',
-          REPOS["cepa-main"], sname="coord@main", env=TERM_ENV,
-          argv=rename_argv("term_self-1", "cepa-main \u00b7 coord@main"))
+run_title("self-main-checkout", 'ORCA title: set "cepa-main \u00b7 tab7@roles" on term_self-1',
+          REPOS["cepa-main"], env=TERM_ENV,
+          argv=rename_argv("term_self-1", "cepa-main \u00b7 tab7@roles"))
 run_title("worker-handle", 'ORCA title: set "%s" on term_w-2' % TITLE, WT, term="term_w-2",
           env=TERM_ENV, argv=rename_argv("term_w-2"))
 run_title("stdin-reader", 'ORCA title: set "%s" on term_self-1' % TITLE, WT, env=TERM_ENV,
@@ -610,7 +610,7 @@ for g, named in GRANTS.items():
 
 # --- TITLE-SURFACES ---
 # What the leg checks is in the header; why is 12b rule 6's.
-rule6 = re.search(r"^6\. \*\*Each tab carries.*?(?=^7\. \*\*)", text, re.M | re.S)
+rule6 = re.search(r"^6\. \*\*Each worker's tab carries.*?(?=^7\. \*\*)", text, re.M | re.S)
 if not rule6:
     miss("TITLE-SURFACES: no rule 6 item in section 12b")
 r6 = flat(rule6.group(0)) if rule6 else ""

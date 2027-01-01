@@ -88,7 +88,6 @@ SITES = {
     "health": (lambda w, cli: ([script("health"), cli], ""), SCRIPT_REASONS),
     "lane": (stdin_site("lane", "cli: %s\naction: name\n"), SCRIPT_REASONS),
     "nudge": (lambda w, cli: ([script("nudge"), cli, H], ""), SCRIPT_REASONS),
-    "outbox": (lambda w, cli: ([script("outbox"), cli, "show"], ""), SCRIPT_REASONS),
     "rebind": (stdin_site("rebind", "cli: %s\n"), SCRIPT_REASONS),
     "send": (send_site, SCRIPT_REASONS),
     "detect": (detect_site, DETECT_REASONS),
@@ -134,7 +133,7 @@ class World:
         argv, text = SITES[site][0](self, cli)
         e = {"PATH": self.bin + ":/usr/bin:/bin", "HOME": self.d, "TMPDIR": self.scratch, "LANG": "C.UTF-8",
              "ORCA_TERMINAL_HANDLE": H, "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1",
-             "CEPA_ORCA_ALERT_DIR": os.path.join(self.d, "alerts"), "CEPA_ORCA_OUTBOX_DIR": os.path.join(self.d, "outbox"),
+             "CEPA_ORCA_ALERT_DIR": os.path.join(self.d, "alerts"),
              "XDG_STATE_HOME": os.path.join(self.d, "state"), "ORCA_CLI_COMMAND": env_cli}
         if argv[0] != "/bin/bash":
             argv = ["/bin/bash"] + argv
@@ -263,8 +262,7 @@ for site in SITES:
                 bad.append("ran %s" % ran)
             if not want and any(x in out for x in reasons):
                 bad.append("refused: %r" % out[:200])
-            # outbox `show` reads only local files, so it calls no Orca.
-            if not want and site != "outbox" and not ran:
+            if not want and not ran:
                 bad.append("passed but never ran the launcher: %r" % out[:200])
             if bad:
                 miss("%s: %s" % (label, "; ".join(bad)))
@@ -286,7 +284,7 @@ if not only:
         return t
 
     arms = {}
-    for n in ("attention", "health", "lane", "nudge", "outbox", "rebind", "send"):
+    for n in ("attention", "health", "lane", "nudge", "rebind", "send"):
         arms[n] = arm(open(script(n)).read(), n)
     s = skill_text()
     i = s.index("### 12a.")
@@ -310,7 +308,7 @@ if not only:
             except OSError:
                 pass
     want_files = {"plugins/cepa/scripts/orca-%s.sh" % n for n in
-                  ("attention", "health", "lane", "nudge", "outbox", "rebind", "send")} | {"plugins/cepa/skills/autonomy/SKILL.md"}
+                  ("attention", "health", "lane", "nudge", "rebind", "send")} | {"plugins/cepa/skills/autonomy/SKILL.md"}
     if found != want_files:
         miss("SITES files differ: %s" % sorted(found ^ want_files))
     else:

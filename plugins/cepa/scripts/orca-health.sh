@@ -231,63 +231,35 @@
 #                        past 1000 rows raises `worker-pages` each hour even
 #                        when nothing is live, the L94 symptom at ten times
 #                        the size.
-#   outbox:<repo>:<newest file>  THE OUTBOX (punch-list L61): messages that
-#                        any session sent to `coord:<repo>` (orca-send.sh)
-#                        and that were refused, shown only to <repo>'s own
-#                        coordinator (THE OUTBOX ALERT, below). One alert;
-#                        the text carries the count, and the key the newest
-#                        file name (#25), so an ack holds until a new file
-#                        arrives. `outbox:_invalid:<newest file>` counts the
-#                        messages to an invalid coord: address, pending or
-#                        refused, by the alert-file rule below.
-#   outbox:<repo>:(ambiguous|mismatch|unreadable|pruned):<alert file>
-#                        orca-send.sh kept a coord: message pending because
-#                        more than one live coord@main claimed <repo>, a live
-#                        one sat outside <repo>'s main checkout (#17), or an
-#                        Orca read failed (#24); or it pruned an unread file
-#                        after 7 days (#18). From its alert file, by kind,
-#                        shown only to <repo>'s own coordinator (L119).
-#   outbox:<repo>:unknown-shape:<sha1 of the name, 12 hex>  a file under the
-#                        outbox that the writer could not have made: a name
-#                        outside its pattern, a symlink or non-regular file,
-#                        another owner, a mode other than 600, or a header in
-#                        another shape. Never counted, never shown, never
-#                        named unless the name is plain. Shown to the main
-#                        checkout whose repo slugs to <repo> (`_root` and
-#                        `_invalid`: every main checkout).
-#   A main checkout's coordinator also gets a note in the summary when
-#   messages wait in its own repo's outbox: rule 8's drain block shows them.
-#   This script prints only counts and file names from the outbox, never a
-#   header value or a body (the relay guard, design "Piece 1" decision 5).
 #   A reader crash prints `ORCA health failed: the reader crashed (<type>)`
 #   and then an orca-unreadable:reader alert, never a bare exit 1.
 # WHOSE ALERTS. A linked worktree's coordinator sees only alert files its own
 # worktree wrote; the main checkout's sees the whole repo's. The ok line
 # counts the files it did not show. Acks are per worktree
 # (<alert dir>/acked/<worktree>/), so one coordinator's ack never hides an
-# alert from another. Two kinds are routed by their target instead (L119,
-# below): a resolver alert about `coord:<X>` and a repo-less file.
-# THE OUTBOX ALERT (punch-list L119). A message for repo X (a file under
-# <outbox>/<slug X>/, or an `outbox_*` alert file whose target is
-# `coord:<slug X>`) is shown only to X's coordinator: its main checkout, or
-# its bot (BOT MODE), whatever the sender's repo. Up to 1.63.7 the sender's
-# repo saw it, so a repo-less sender's file reached every coordinator: on
-# 2026-12-01 farmtender-laravel's coord@main asked the operator about an
-# artist360 outbox file from a bot chat (orca-lab-bot handoff
-# msg_3f11fb1e29b4, sender report). Only refused files are counted: the
-# pending ones are the drain's (orca-outbox.sh shows them every turn, and the
-# inbound note counts them), so counting them here asked twice. A file under
-# _invalid/ names no repo, so it stays with its sender's repo as before, or,
-# repo-less, with its sender session alone; so does an alert file whose
-# target is `coord:_invalid` (a prune of such a file), by the alert-file
-# rules.
+# alert from another. A repo-less file is routed by the sessions it names
+# instead (L119, below).
+# THE RETIRED OUTBOX. Up to 1.67.x orca-send.sh kept a `coord:<repo>`
+# message in <outbox>/<repo>/ and wrote `outbox_*` alert files about it;
+# 1.68.0 removed both (orca-send.sh, THE RETIRED COORD ADDRESS).
+#   - Its alert files are still on disk (20 on this machine, 2026-12-31,
+#     `grep -l '^kind=outbox_' *.alert | wc -l` in the alert directory). A
+#     well-formed one is skipped: never shown, never an unknown shape.
+#   - Its message files: no drain reads them, and a session that loaded
+#     1.67.x before the update still writes them. So while one is there, a
+#     main checkout's or bot's summary carries a note with the count for each
+#     repo, never a name or a body. The note is for the move to 1.68.0 and
+#     goes when the outbox directory is deleted.
+#   - An older send alert may still name a `coord:` target, and a refused
+#     `coord:` send writes one. It is routed by its own repo= like any other;
+#     a repo-less one reaches only its sender.
 # THE REPO-LESS FILE (punch-list L100, then L119). A file whose `repo` is
 # `unknown` (a send from outside any checkout and any `<repo>-bot` home,
 # orca-send.sh THE SENDER'S REPO) is shown only to the sessions it names:
 # its sender or target is this session's address, its target is
-# `run:<this session's Run>`, or its target is this repo's coordinator
-# address (`coord:<slug>` or `bot:<repo>-bot`) and this is the repo's main
-# checkout or bot. Never to every coordinator: from 1.63.0 to 1.63.7 one that
+# `run:<this session's Run>`, or its target is this repo's bot
+# (`bot:<repo>-bot`) and this is the repo's main checkout or bot. Never to
+# every coordinator: from 1.63.0 to 1.63.7 one that
 # named another session was shown to every coordinator after its first hour,
 # and one that named none at once, labeled, and farmtender-laravel's
 # coord@main asked about 13 such alerts of other repos (L119). One that
@@ -334,9 +306,8 @@
 #     checked; from a terminal it is noted, never unreadable.
 #   - Repo: outside a git checkout, the repo is the `repo:` argument, else the
 #     bot home's own name when it is `<repo>-bot` (the real path of the cwd
-#     is exactly $HOME/.orca/bots/<repo>-bot; orca-send.sh's `coord:<repo>`
-#     looks for that name, L103 C2). The session then sees that repo's files
-#     as its main checkout's coordinator does, and its acks go under
+#     is exactly $HOME/.orca/bots/<repo>-bot, L103 C2). The session then
+#     sees that repo's files as its main checkout's coordinator does, and its acks go under
 #     acked/bot@<repo>/. With neither, it shows no file of a named repo, and
 #     raises `orca-unreadable:repo:<hour>` naming how many it did not read:
 #     never every repo's alerts.
@@ -390,8 +361,9 @@
 #     this script computes is at least that time. The second half is off
 #     while THE CLOCK alerts, since a time ahead of `now` is no floor. An
 #     outcome outside OUTCOMES is not settled.
-#   - A `send-failed:<file>` or `outbox:<repo>:<kind>:<file>` key whose alert
-#     file is gone at prune time, only when the alert directory was read.
+#   - A `send-failed:<file>` key whose alert file is gone at prune time, only
+#     when the alert directory was read; and every `outbox:` key (THE
+#     RETIRED OUTBOX): no alert has one.
 # An ack directory that fails its shape check (THE ALERT DIRECTORY, which
 # also checks the acked/ parent) is not pruned. A marker that cannot be
 # removed stays, and nothing is printed. A clock that steps forward an hour
@@ -550,7 +522,7 @@ elif [ $# -ge 2 ]; then
   [ $# -ge 3 ] || refuse "usage: orca-health.sh <cli> [repo:<repo>] [<run>] or <cli> [repo:<repo>] ack <key>..."
   shift 2
   for k in "$@"; do
-    [[ $k =~ ^(send-failed:[0-9]{1,12}-[A-Za-z0-9]{1,20}\.alert|outbox:[A-Za-z0-9_-]{1,100}:([0-9]{8}T[0-9]{6}Z-[A-Za-z0-9]{8}\.md|(ambiguous|mismatch|unreadable|pruned):[0-9]{1,12}-[A-Za-z0-9]{1,20}\.alert|unknown-shape:[0-9a-f]{12})|(exited|failed|long|question|awaited):[A-Za-z0-9_]{1,64}|(waiting|stale):[A-Za-z0-9_]{1,64}:[0-9]{1,12}|unbound:run_[A-Za-z0-9_-]{1,64}:[0-9]{1,12}|orca-unreadable:[a-z-]{1,20}:[0-9]{1,12})$ ]] \
+    [[ $k =~ ^(send-failed:[0-9]{1,12}-[A-Za-z0-9]{1,20}\.alert|(exited|failed|long|question|awaited):[A-Za-z0-9_]{1,64}|(waiting|stale):[A-Za-z0-9_]{1,64}:[0-9]{1,12}|unbound:run_[A-Za-z0-9_-]{1,64}:[0-9]{1,12}|orca-unreadable:[a-z-]{1,20}:[0-9]{1,12})$ ]] \
       || refuse "not an alert key: $(printf '%s' "${k:0:80}" | tr -c 'A-Za-z0-9_.:-' '?')"
   done
   mkdir -p "$cepa_h_acked" 2>/dev/null || { echo "ORCA ack failed: the ack directory could not be made"; exit 1; }
@@ -562,26 +534,17 @@ elif [ $# -ge 2 ]; then
   done
   # L119: true when a file's sender ($1) or target ($2) names this session,
   # as the reader's names_me() reads it, less `run:` (the ack form names no
-  # Run): this session's address, or this repo's coordinator address
-  # (`coord:<slug>`, `bot:<repo>-bot`) from its main checkout or bot.
-  # The slug is autonomy §5's slug(x), as orca-send.sh cepa_send_slug and the
-  # reader's oslug() compute it. A bot's name is `<repo>-bot` from the raw
-  # repo name, never slugged, so `bot:` uses the raw name on both sides.
-  cepa_h_slug=
-  if [ "$cepa_h_norepo" = 0 ] && [ "$cepa_h_repo" != unknown ]; then
-    cepa_h_slug=$(LC_ALL=C; printf '%s' "$cepa_h_repo" | tr -c 'A-Za-z0-9_-' '-' | tr -s '-')
-    cepa_h_slug=${cepa_h_slug#-} cepa_h_slug=${cepa_h_slug%-}
-  fi
+  # Run): this session's address, or this repo's bot (`bot:<repo>-bot`) from
+  # its main checkout or bot.
   cepa_h_named() {
     [ -n "$cepa_h_me" ] && { [ "$1" = "$cepa_h_me" ] || [ "$2" = "$cepa_h_me" ]; } && return 0
-    [ "$cepa_h_main" = 1 ] && [ -n "$cepa_h_slug" ] \
-      && { [ "$2" = "coord:$cepa_h_slug" ] || [ "$2" = "bot:$cepa_h_repo-bot" ]; }
+    [ "$cepa_h_main" = 1 ] && [ "$cepa_h_norepo" = 0 ] && [ "$cepa_h_repo" != unknown ] \
+      && [ "$2" = "bot:$cepa_h_repo-bot" ]
   }
   cepa_h_bad=0
   for k in "$@"; do
     cepa_h_af=
     [[ $k == send-failed:* ]] && cepa_h_af=${k#send-failed:}
-    [[ $k =~ ^outbox:[^:]+:(ambiguous|mismatch|unreadable|pruned):(.+)$ ]] && cepa_h_af=${BASH_REMATCH[2]}
     # THE SHARED ACK (header, L100, L119). The marker always goes under this
     # worktree's directory, so the ack holds here whatever the file says. One
     # that reads repo-less (its last repo= line, as the reader keeps it) AND
@@ -815,7 +778,7 @@ cepa_h_orca "$cepa_h_tmp/inbox.json" orchestration inbox --limit 200 --json --fu
 
 cepa_h_obox=${CEPA_ORCA_OUTBOX_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/cepa/outbox}
 python3 -I - "$cepa_h_tmp" "$cepa_h_dir" "$cepa_h_now" "$cepa_h_run" "$cepa_h_repo" \
-  "$cepa_h_me" "$cepa_h_wt" "$cepa_h_main" "$cepa_h_acked" "$cepa_h_obox" "$cepa_h_norepo" "$cepa_h_shared" <<'PY'
+  "$cepa_h_me" "$cepa_h_wt" "$cepa_h_main" "$cepa_h_acked" "$cepa_h_norepo" "$cepa_h_shared" "$cepa_h_obox" <<'PY'
 import calendar, json, os, re, stat, subprocess, sys, time
 
 def _crash(t, v, tb):
@@ -823,12 +786,13 @@ def _crash(t, v, tb):
     print("ORCA health failed: the reader crashed (%s)" % t.__name__, flush=True)
     os._exit(3)
 sys.excepthook = _crash
-tmp, adir, now, run, repo, me, wt, main, acked_dir, obox, norepo, shared_dir = sys.argv[1:13]
+tmp, adir, now, run, repo, me, wt, main, acked_dir, norepo, shared_dir, obox = sys.argv[1:13]
 now, main, norepo = int(now), main == "1", norepo == "1"
 HB_STALE, RUN_LONG, Q_WAIT, AWAIT = 30, 180, 10, 30   # minutes
 LIFE_AHEAD, GIT_WAIT, CLOCK_AHEAD = 180, 3, 180   # seconds
 SAFE = re.compile(r"[A-Za-z0-9_.:@-]{1,120}")
-# 1.61.0 (punch-list L98, L103 C1): a bot address and a chat recipient.
+# 1.61.0 (punch-list L98, L103 C1): a bot address and a chat recipient. `coord:`
+# is an old or a refused send (THE RETIRED OUTBOX).
 ADDR = (r"(term_[0-9a-f-]{36}|run:[A-Za-z0-9_-]{1,64}|dispatch:[A-Za-z0-9_-]{1,64}|coord:[A-Za-z0-9_-]{1,100}"
         r"|bot:[A-Za-z0-9_][A-Za-z0-9._-]{0,104}|orca_session_id:[0-9a-f-]{36})")
 MID = r"msg_[0-9a-f]{6,32}"
@@ -871,7 +835,6 @@ REASONS = [re.compile(x) for x in (
     MID + r" is stored for orca_session_id:[0-9a-f-]{36}, which is not an open chat of bot:[A-Za-z0-9_][A-Za-z0-9._-]{0,104}",
     r"the chats of bot:[A-Za-z0-9_][A-Za-z0-9._-]{0,104} could not be read, so " + MID + r" is unconfirmed",
     r"the reply names no recipient for bot:[A-Za-z0-9_][A-Za-z0-9._-]{0,104}",
-    r"more than one bot is named [A-Za-z0-9_-]{1,100}-bot",
     r"a worker_done target is not dispatch:ctx_<id>",
     r"the task id is not task_<id>", r"the worker_done outcome is not succeeded or failed",
     r"the type is not status, question, handoff, escalation, merge_ready, reply or worker_done",
@@ -889,22 +852,8 @@ REASONS = [re.compile(x) for x in (
     r"Orca did not record the dispatch as (completed|failed)",
     MID + r" is not in the inbox for " + ADDR,
     r"the inbox could not be (parsed|re-read), so " + MID + r" is unconfirmed",
-    # 1.54.0 (punch-list L61): the coord: address and its outbox.
-    r"the coord: repo is not slug\(<repo>\) \(autonomy §5\)",
-    r"an escalation cannot go to a coord: address; it keeps its Run path",
-    r"the outbox directory is not an absolute path", r"the outbox directory could not be made",
-    r"the outbox directory is not a directory this user owns", r"the outbox file could not be written",
-    r"the (Run list|terminal list) could not be read", r"worktree ps could not be read",
-    r"the Run list has more than 20 pages", r"the terminal list or worktree ps was truncated",
-    r"the Orca output has a shape this reader does not know",
-    # 1.63.3 (punch-list L69, review of PR #127 #17, #18).
-    r"the resolver passed its \d{1,2}-second deadline",
-    r"the coord: repo is a name the outbox keeps for itself \(_invalid, refused, delivered\)",
-    r"more than one live coord@main claims [A-Za-z0-9_-]{1,100}: term_[0-9a-f-]{36}( term_[0-9a-f-]{36}){1,9}",
-    r"a live session claims coord@main of [A-Za-z0-9_-]{1,100} outside its main checkout: "
-    r"term_[0-9a-f-]{36}( term_[0-9a-f-]{36}){0,9}",
-    r"an outbox file was pruned unread after 7 days: [A-Za-z0-9_-]{1,100}(/refused)?/"
-    r"[0-9]{8}T[0-9]{6}Z-[A-Za-z0-9]{8}\.md",
+    # 1.68.0: the retired coord: address.
+    r"a coord: address no longer exists \(cepa 1\.68\.0\); send to the bot that coordinates that repo as bot:<name>",
     # 1.57.0 (punch-list L65): orca-nudge.sh's skip and fail reasons, and
     # orca-send.sh's own nudge-file reasons, relayed as a nudge_skipped alert.
     # (no timeout, no python3 and mktemp failed are listed above.)
@@ -1068,19 +1017,13 @@ FIELD = {"kind": r"send_(refused|failed|unproven)|nudge_skipped|outbox_(ambiguou
          "target": r"(msg_[0-9a-f]{6,32}|%s)|invalid" % ADDR[1:-1],
          "type": r"[a-z_]{1,20}", "reason": r"[ -~]{0,300}"}
 other = norepo_hidden = 0
-# L119 (header, WHOSE ALERTS): this repo's coord: address, as orca-send.sh
-# slugs a `coord:<repo>` target (autonomy §5).
-def oslug(x):
-    return re.sub(r"-+", "-", re.sub(r"[^A-Za-z0-9_-]", "-", x)).strip("-")
-me_slug = oslug(repo) if repo != "unknown" else ""
-
 def names_me(sender, target):
     # L119: the file names this session: its address as the sender or the
-    # target, `run:<this Run>`, or this repo's coordinator address
-    # (`coord:<repo>`, `bot:<repo>-bot`) when this is its main checkout or bot.
+    # target, `run:<this Run>`, or this repo's bot (`bot:<repo>-bot`) when
+    # this is its main checkout or bot.
     if me and me in (sender, target) or run and target == "run:" + run:
         return True
-    return main and not norepo and bool(me_slug) and target in ("coord:" + me_slug, "bot:%s-bot" % repo)
+    return main and not norepo and repo != "unknown" and target == "bot:%s-bot" % repo
 anames = listdir(adir, "alert-dir") if own_dir(adir, "alert-dir") else None
 adir_ok = anames is not None and not any(k.startswith("orca-unreadable:alert-dir:") for k, _ in alerts)
 for n in anames or []:
@@ -1103,18 +1046,9 @@ for n in anames or []:
         if key not in acked:
             alert(key, "an alert file in an unknown shape: %s" % n)
         continue
-    if f["kind"].startswith("outbox_") and f["target"].startswith("coord:") and f["target"] != "coord:_invalid":
-        # L119 (header, WHOSE ALERTS): a resolver alert about coord:<X> is
-        # X's coordinator's, whatever its sender's repo. No repo is named
-        # _invalid, so an alert about an invalid address (a prune of an
-        # _invalid file) keeps the sender rules below, as its file did.
-        if norepo:
-            norepo_hidden += 1
-            continue
-        if not (main and me_slug and f["target"] == "coord:" + me_slug):
-            other += 1
-            continue
-    elif f["repo"] == "unknown":
+    if f["kind"].startswith("outbox_"):
+        continue   # header, THE RETIRED OUTBOX
+    if f["repo"] == "unknown":
         # L119 (header, THE REPO-LESS FILE): only a session it names sees it,
         # never every coordinator. One that names none is not shown here.
         if not names_me(f["sender"], f["target"]):
@@ -1133,20 +1067,6 @@ for n in anames or []:
         if not mine:
             other += 1
             continue
-    if f["kind"].startswith("outbox_"):
-        cls = f["kind"][len("outbox_"):]
-        orepo = f["target"][len("coord:"):] if f["target"].startswith("coord:") else "_invalid"
-        key = "outbox:%s:%s:%s" % (orepo, cls, n)
-        if key in acked or f["repo"] == "unknown" and key in shared:
-            continue
-        oreason = f["reason"] if any(r.fullmatch(f["reason"]) for r in REASONS) else "an unrecognised reason"
-        what = {"ambiguous": "kept a %s to %s pending, not sent (%s)",
-                "mismatch": "kept a %s to %s pending, not sent (%s)",
-                "unreadable": "kept a %s to %s pending: orca-unreadable (%s)",
-                "pruned": "found a %s file for %s too old (%s)"}[cls]
-        alert(key, "%s: orca-send.sh %s, at %s, from %s" % (
-            f["worktree"], what % (f["type"], f["target"], oreason), hhmm(int(f["time"])), f["sender"]))
-        continue
     if key in acked or f["repo"] == "unknown" and key in shared:
         continue
     what = {"send_refused": "was refused before any Orca call",
@@ -1159,142 +1079,27 @@ for n in anames or []:
 if other:
     notes.append("%d alert file%s for other worktrees, repos or sessions not shown" % (other, "" if other == 1 else "s"))
 
-# 1b. THE OUTBOX (punch-list L61). Only counts and file names are printed,
-# never a header value or a body. A file counts only in the writer's exact
-# shape: its name, a regular file (not a symlink) this user owns, mode 600,
-# and the header orca-send.sh writes. Any other entry is unknown-shape.
-import hashlib, stat
-OSLUG = re.compile(r"[A-Za-z0-9_](?:[A-Za-z0-9_]|-(?!-)){0,98}[A-Za-z0-9_]|[A-Za-z0-9_]")
-ONAME = re.compile(r"(\d{8}T\d{6}Z)-[A-Za-z0-9]{8}(\.to-term_[0-9a-f-]{36}|\.drained)?\.md")
-OHEAD = [("time", r"\d{1,12}"), ("repo", r"[A-Za-z0-9._@-]{1,100}"), ("worktree", r"[A-Za-z0-9._@-]{1,100}"),
-         ("sender", r"term_[0-9a-f-]{36}|orca_session_id:[0-9a-f-]{36}|unknown"),
-         ("target", r"coord:[A-Za-z0-9_-]{1,100}|invalid"),
-         ("type", r"[a-z_]{1,20}"), ("session", r"([A-Za-z0-9._@][A-Za-z0-9._@-]{0,99})?")]
-
-def ofile(path, sub, status):
-    # The parsed header, or None for a file the writer could not have made.
-    n = os.path.basename(path)
-    m = ONAME.fullmatch(n)
-    if not m or (m.group(2) is None) != (status != "delivered"):
-        return None
+# THE RETIRED OUTBOX (header): a note while a message file is still there.
+left = []
+if main:
     try:
-        st = os.lstat(path)
-        if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid() or stat.S_IMODE(st.st_mode) != 0o600 \
-                or st.st_size > 65536:
-            return None
-        lines = open(path, encoding="utf-8", errors="replace").read().split("\n")
+        for sub in sorted(os.listdir(obox)):
+            if re.fullmatch(r"[A-Za-z0-9_-]{1,100}", sub):
+                try:
+                    k = sum(1 for n in os.listdir(os.path.join(obox, sub)) if n.endswith(".md"))
+                except OSError:
+                    k = 0
+                if k:
+                    left.append("%s %d" % (sub, k))
     except OSError:
-        return None
-    if lines[:1] != ["cepa-outbox 1"] or len(lines) < 10 or lines[8] != "---":
-        return None
-    h = {}
-    for (k, rx), l in zip(OHEAD, lines[1:8]):
-        if not l.startswith(k + "=") or not re.fullmatch(rx, l[len(k) + 1:]):
-            return None
-        h[k] = l[len(k) + 1:]
-    if h["target"] != ("invalid" if sub == "_invalid" else "coord:" + sub):
-        return None
-    return h
-
-def unknown(where, name):
-    k = "outbox:%s:unknown-shape:%s" % (where, hashlib.sha1(name.encode("utf-8", "replace")).hexdigest()[:12])
-    plain = name if re.fullmatch(r"[A-Za-z0-9._-]{1,120}", name) else "a name that is not plain text"
-    return k, "a file in the outbox that orca-send.sh did not write (%s/%s); it is never shown or counted" % (
-        where, plain)
-
-inbound = 0
-# Only an outbox that does not exist is empty: a symlink, a file or a
-# directory that cannot be read is unreadable, never `ok` (review).
-try:
-    _st = os.lstat(obox)
-    if not stat.S_ISDIR(_st.st_mode) or _st.st_uid != os.getuid():
-        raise PermissionError(obox)
-    osubs = sorted(os.listdir(obox))
-except FileNotFoundError:
-    osubs = []
-except OSError:
-    unreadable("outbox-dir", "the outbox directory could not be read, so its alerts are unknown")
-    osubs = []
-for sub in osubs:
-    sp = os.path.join(obox, sub)
-    see_unknown = main and (sub in ("_invalid",) or sub == me_slug)
-    if not (sub == "_invalid" or OSLUG.fullmatch(sub)) or os.path.islink(sp) or not os.path.isdir(sp):
-        if main:
-            k, t = unknown("_root", sub)
-            if k not in acked:
-                alert(k, t)
-        continue
-    mine_n, pend, refd, newest = 0, 0, 0, ""
-    for status, d in (("pending", sp), ("refused", os.path.join(sp, "refused")),
-                      ("delivered", os.path.join(sp, "delivered"))):
-        if status != "pending" and (os.path.islink(d) or (os.path.exists(d) and not os.path.isdir(d))):
-            if see_unknown:
-                k, t = unknown(sub, status)
-                if k not in acked:
-                    alert(k, t)
-            continue
-        for n in listdir(d, "outbox-dir"):
-            p = os.path.join(d, n)
-            if status == "pending" and n in ("refused", "delivered") and os.path.isdir(p) and not os.path.islink(p):
-                continue
-            if n.startswith(".new."):
-                continue   # a write in progress (orca-send.sh links it to its name)
-            h = ofile(p, sub, status)
-            if h is None:
-                if see_unknown:
-                    k, t = unknown(sub, n)
-                    if k not in acked:
-                        alert(k, t)
-                continue
-            if status == "pending" and main and sub == me_slug:
-                inbound += 1
-            if status == "delivered":
-                continue
-            if sub != "_invalid":
-                # L119 (header, THE OUTBOX ALERT): a message for coord:<X> is
-                # X's coordinator's, whatever its sender's repo, and only a
-                # refused one is counted: the drain shows the pending ones.
-                if status != "refused":
-                    continue
-                if norepo:
-                    norepo_hidden += 1   # BOT MODE: never every repo's outbox
-                    continue
-                if not (main and sub == me_slug):
-                    continue
-            elif h["repo"] == "unknown":
-                # No receiver and no repo: only the session that sent it.
-                if not (me and h["sender"] == me):
-                    continue
-            elif norepo:
-                norepo_hidden += 1
-                continue
-            else:
-                ours = repo == "unknown" or h["repo"] == repo
-                if ours and not main and repo != "unknown":
-                    ours = h["worktree"] == wt
-                if not ours:
-                    continue
-            mine_n += 1
-            pend += status == "pending"
-            refd += status == "refused"
-            newest = max(newest, n)
-    if mine_n:
-        k = "outbox:%s:%s" % (sub, newest)
-        if k in acked:
-            pass
-        elif sub == "_invalid":
-            alert(k, "%d message%s to an invalid coord: address not delivered (%d pending, %d refused); newest %s" % (
-                mine_n, "" if mine_n == 1 else "s", pend, refd, newest))
-        else:
-            alert(k, "%d message%s to coord:%s refused, never delivered; newest %s" % (
-                mine_n, "" if mine_n == 1 else "s", sub, newest))
+        pass   # no outbox, the normal case
+if left:
+    notes.append("unread coord: messages left in the retired outbox, which nothing reads now: %s; tell each repo's bot"
+                 % ", ".join(left[:10]))
 if norepo_hidden:
     unreadable("repo", "this session is in no git checkout and names no repo (a repo: argument, or a bot home "
-                       "named <repo>-bot), so %d alert or outbox file%s of named repos were not read (BOT MODE)"
+                       "named <repo>-bot), so %d alert file%s of named repos were not read (BOT MODE)"
                % (norepo_hidden, "" if norepo_hidden == 1 else "s"))
-if inbound:
-    notes.append("%d outbox message%s for coord:%s wait; rule 8's drain block shows them"
-                 % (inbound, "" if inbound == 1 else "s", me_slug))
 
 # 2. The named Run's live dispatches (or this pane's Run held here).
 if os.path.exists(os.path.join(tmp, "run.fail")):
@@ -1504,9 +1309,11 @@ if run and not os.path.exists(os.path.join(tmp, "workers.fail")):
         pass
 HOURLY = re.compile(r"(?:waiting:[A-Za-z0-9_]{1,64}|unbound:run_[A-Za-z0-9_-]{1,64}|orca-unreadable:[a-z-]{1,20}):([0-9]{1,12})")
 STALE = re.compile(r"stale:([A-Za-z0-9_]{1,64}):([0-9]{1,12})")
-FILED = re.compile(r"send-failed:(.+)|outbox:[^:]+:(?:ambiguous|mismatch|unreadable|pruned):(.+)")
+FILED = re.compile(r"send-failed:(.+)")
 
 def dead(n):
+    if n.startswith("outbox:"):
+        return True   # no alert has such a key since 1.68.0
     m = HOURLY.fullmatch(n)
     if m:
         return int(m.group(1)) < hour   # an hour key matches only its own hour
@@ -1517,7 +1324,7 @@ def dead(n):
         return d in settled or lead[0] <= CLOCK_AHEAD and d in floor and t < floor[d]
     m = FILED.fullmatch(n)
     # Checked at prune time, not against the earlier listing (PR #168 review).
-    return bool(m) and adir_ok and not os.path.lexists(os.path.join(adir, m.group(1) or m.group(2)))
+    return bool(m) and adir_ok and not os.path.lexists(os.path.join(adir, m.group(1)))
 
 for d, ok, names in ((acked_dir, acked_ok, acked), (shared_dir, shared_ok, shared)):
     for n in sorted(names) if ok else []:
