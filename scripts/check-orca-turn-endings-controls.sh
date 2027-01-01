@@ -352,7 +352,7 @@ MUTANTS += [
      {"REPORT: rule 3 holds It ends as rule 7's **Nobody** kind under that first line, with its Handoff block and no AskUserQuestion."}),
     ("report-no-way-back-unstated", "skill", "the worker then has no way back (rule 3).", "the worker reports anyway.",
      {"REPORT: rule 2 holds the worker then has no way back (rule 3)."}),
-    ("report-rule2-uncited", "skill", "Rule 1's target\n     rule accepts that line, and rule 3 says how the worker reports to it.\n", "\n",
+    ("report-rule2-uncited", "skill", "Rule 1's\n     target rule accepts that line, and rule 3 says how the worker reports to\n     it.\n", "\n",
      {"REPORT: rule 2 holds Rule 1's target rule accepts that line, and rule 3 says how the worker reports to it."}),
     ("report-evidence-gone", "skill", "(tab23, tab17, tab1)", "(three tabs)",
      {"REPORT: rule 2 holds three workers started by `agent launch` (tab23, tab17, tab1) printed `Status: done` and stopped"}),

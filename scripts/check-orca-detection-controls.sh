@@ -266,7 +266,7 @@ MUTANTS = [
      "start the worker with `claude --name tab3@wt`, then apply `cepa:autonomy` §12 —",
      ("TITLE-SURFACES", "start the worker with `claude --name tab3@wt`")),
     # handoff.md cites rule 1 twice; the second wraps, so remove both.
-    ("handoff-no-rule1", "handoff.md", ("§12b rule 1", "§12b\n  rule 1)"), ("§12b", "§12b)"),
+    ("handoff-no-rule1", "handoff.md", ("§12b rule 1", "§12b\n  rule 1,"), ("§12b", "§12b,"),
      "handoff.md cites §12b rule 1"),
     ("handoff-no-ask-grant", "handoff.md", ", Bash(orca-ide orchestration ask:*)", "",
      "handoff.md grants Bash(orca-ide orchestration ask:*)"),
