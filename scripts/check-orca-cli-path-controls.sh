@@ -20,7 +20,7 @@ import concurrent.futures, os, re, shutil, subprocess, sys, tempfile
 CHECK = os.path.abspath("scripts/check-orca-cli-path.sh")
 SKILL = "plugins/cepa/skills/autonomy/SKILL.md"
 SCRIPTS = "plugins/cepa/scripts"
-PFX = {"attention": "cepa_at", "health": "cepa_h", "lane": "cepa_ln", "nudge": "cepa_nudge", "outbox": "cepa_ob",
+PFX = {"attention": "cepa_at", "health": "cepa_h", "lane": "cepa_ln", "nudge": "cepa_nudge",
        "rebind": "cepa_rb", "send": "cepa_send", "detect": "cepa_orca", "title": "cepa_title"}
 BAD_PATHS = {"dispatcher path refused", "/usr/bin/orca refused"}
 READER = {"python at shim path refused", "python at serve path refused", "symlink to a python file refused",
@@ -134,12 +134,12 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 
 
 # SAME: a site that drifts in text while still behaving. SITES: a new file.
 d = tree()
-p = os.path.join(d, path_of("outbox"))
+p = os.path.join(d, path_of("rebind"))
 s = open(p).read()
 old = "/*/linux-orca-cli-shim/orca|/*/cli/bin/orca)"
 open(p, "w").write(s.replace(old, "/*/cli/bin/orca|/*/linux-orca-cli-shim/orca)", 1))
 rc, lines = run(d)
-if lines != ["MISS SAME the arm differs at: outbox"]:
+if lines != ["MISS SAME the arm differs at: rebind"]:
     errs.append("MISS SAME drift: got %r" % lines)
 shutil.rmtree(d, ignore_errors=True)
 

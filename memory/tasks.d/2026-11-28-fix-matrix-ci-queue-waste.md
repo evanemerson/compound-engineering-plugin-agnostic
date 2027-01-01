@@ -46,7 +46,7 @@ the new file, with the same `run:` line, except the shard lines (lane
   running them on trees with and without memory/ showed they do not read it,
   so `light` runs only check-residual-integrity and its controls. Evidence:
   memory/tasks.d/2026-11-29-fix-matrix-memory-only-main-push.md.
-- [ ] P3 — orca-outbox controls took 1,099 s of their 25-min step bound in
+- [x] P3 — (closed 2026-12-31: cepa 1.68.0 removed the orca-outbox job) orca-outbox controls took 1,099 s of their 25-min step bound in
   run 46210946528 (73%), up from 12.5 min with PR #156. Next growth needs a
   shard or a bound decision.
 - [ ] P3 — stack-gate controls run 3 at a time "to keep timing slack" but

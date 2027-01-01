@@ -47,7 +47,8 @@ All probes ran on this machine, read only, before any change. No file under
   to 1.63.7 the one-hour fallback showed it to every coordinator. The asks
   ruled that out. Same owner and options as above: fleet's sweep is the place
   for orphans.
-- [ ] **A repo whose name is not its own slug (`foo.bar`)**: its coordinator
+- [x] (closed 2026-12-31: cepa 1.68.0 removed the outbox and its prune)
+  **A repo whose name is not its own slug (`foo.bar`)**: its coordinator
   acks a refused outbox file under `acked/foo.bar/`, and orca-send.sh's prune
   looks under `acked/foo-bar/`, so it raises one extra `outbox_pruned` alert
   after 7 days. A duplicate, never a loss (orca-send.sh, cepa_send_obox_acked).
@@ -55,7 +56,8 @@ All probes ran on this machine, read only, before any change. No file under
   acks for itself alone (no shared marker). Only matters when the sender is
   also a live session that runs the health check.
 
-- [ ] (L120) **An outbox alert for repo X reaches no one when X has no live
+- [x] (closed 2026-12-31: cepa 1.68.0 removed the outbox and its alerts)
+  (L120) **An outbox alert for repo X reaches no one when X has no live
   coordinator in its main checkout or bot** (PR #169 review, adversarial and
   silent-failure, both reproduced in a temp HOME). Cases: `outbox_mismatch`
   (the live claimant sits in a lane, so by definition not in the main

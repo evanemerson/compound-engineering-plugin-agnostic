@@ -39,14 +39,14 @@
 #             is unset or lacks `-wt-`, and a severed lane (its main repo
 #             moved, so git cannot resolve it). A missing `git` or `make`,
 #             or a failed fixture step, is a MISS that names it.
-#   TEMPLATE  exactly one four-backtick `markdown` block (the coord@main first
+#   TEMPLATE  exactly one four-backtick `markdown` block (the coordinator first
 #             prompt); line 1 is `You are <session name>.`; it carries the
 #             `<lane names>` and `<lane count>` blanks, steps 1-5 in order
 #             each with its anchor, and the `make up` worker-prompt step.
-#             Three steps must also carry, inside that step, what L71 fixed:
-#             step 1 makes a Run named `<repo> coord@main` when the named
-#             Run's is not (run-show, run-create) and drains the outbox;
-#             step 2 checks the 1.55.0 build contract (`--build`, its skip,
+#             Step 1 must also say, inside that step, that it shows every
+#             message the inbox peek prints and waits for the operator. Two
+#             steps must carry, inside that step, what L71 fixed: step 2
+#             checks the 1.55.0 build contract (`--build`, its skip,
 #             `BUILD=1`, `--no-build`); step 5 lists every lane whose setup
 #             ran before the fix, Orca-made lanes included.
 #   ENTRY     every mention of `make worktree branch=` sits beside a word
@@ -297,10 +297,10 @@ case("TEMPLATE steps 1-5 in order", order_ok, why)
 def step(n):
     m = re.search(r"^%d\. (.*?)(?=^\d\. |^In every |\Z)" % n, t, re.S | re.M)
     return re.sub(r"\s+", " ", m.group(1)) if m else ""
-# L71: each step carries the contract it was fixed for, inside that step.
+# Each step carries its contract (L71 fixed steps 2 and 5), inside that step.
 for name, n, needles in [
-    ("TEMPLATE step 1 names the Run", 1,
-     ("`run-show`", "does not start with `<repo> coord@main`", "(`run-create`)", "outbox drain")),
+    ("TEMPLATE step 1 shows the mail and waits", 1,
+     ("inbox peek", "show every message it prints", "wait for the operator")),
     ("TEMPLATE step 2 build contract", 2,
      ("`stack-gate.sh --build` (one build at a time, skipped when the images exist)",
       "`make up BUILD=1` (`--rebuild`)", "`up -d --no-build`")),

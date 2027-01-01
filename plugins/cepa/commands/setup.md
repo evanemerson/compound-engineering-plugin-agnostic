@@ -214,9 +214,9 @@ Beyond the script's facts, check:
      recipe. When the gate or a lane refusal guards it in a way the probe
      cannot see (a script, a guard target), say which line proves it. With
      no such line, it is a gap.
-   - `INFO lane:orca-yaml` (no `orca.yaml`): when no coord@main runs this
-     repo under Orca, the repo is not on the scheme, and that is no gap.
-     When one does, it is the first gap.
+   - `INFO lane:orca-yaml` (no `orca.yaml`): when no coordinator (a repo bot)
+     runs this repo's lanes under Orca, the repo is not on the scheme, and
+     that is no gap. When one does, it is the first gap.
    - `INFO lane:opted-out`: the repo opted out with its `cepa.local.md`
      `lanes` key (CONFIGURATION.md). Report "opted out". Nothing else is
      checked. Match the row key, never row text: this row is the probe's
@@ -227,7 +227,7 @@ Beyond the script's facts, check:
    - `NOT CHECKED` is never a pass. Report it as unverified. Contract item 5
      is always NOT CHECKED here, because `orca-lane.sh create` checks it.
    - Fix mode never repairs these. Each fix goes through the skill's
-     coord@main first prompt (step 3), which opens a reviewed PR.
+     coordinator first prompt (step 3), which opens a reviewed PR.
 
 ## Step 3: Report
 
@@ -240,7 +240,7 @@ Beyond the script's facts, check:
 **CI:** real gate | deploy-only | none — [recommendation]
 **Plugin:** installed vX.Y.Z (latest vX.Y.Z) [drift warning]
 **Loaded copy:** current | BEHIND at hop <1 clone|2 cache> — N plugin commit(s) | unverified
-**Lanes:** on the scheme | gaps: [...] | not on the scheme (no orca.yaml; no coord@main runs it) | first gap: no orca.yaml | opted out (`lanes: none`) | unverified: [...]
+**Lanes:** on the scheme | gaps: [...] | not on the scheme (no orca.yaml; no coordinator runs it) | first gap: no orca.yaml | opted out (`lanes: none`) | unverified: [...]
 
 **Repairs available (run `/cepa:setup fix`):** [numbered list]
 ```

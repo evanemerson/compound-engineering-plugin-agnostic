@@ -17,11 +17,9 @@
 #                           orca-nudge.sh checks it.
 #     target: <target>      a `term_` handle, or a `run:<id>` / `dispatch:<id>`
 #                           address; `bot:<name>`, an Orca bot on this
-#                           computer (THE BOT ADDRESS, below); for a reply,
-#                           the question's msg_ id; or
-#                           `coord:<repo>`, the live coord@main of <repo>
-#                           (THE COORD ADDRESS, below; status, question,
-#                           handoff and merge_ready only).
+#                           computer (THE BOT ADDRESS, below); or, for a
+#                           reply, the question's msg_ id. A `coord:<repo>`
+#                           is refused (THE RETIRED COORD ADDRESS, below).
 #     type: <type>          status, question, handoff, escalation, merge_ready,
 #                           reply or worker_done. Orca refuses `escalation`
 #                           from a sender with no Dispatch. heartbeat is not
@@ -66,7 +64,7 @@
 #                           answered `"ok": true` with the host's rows for
 #                           both `wsl:ubuntu-24.04` and `Ubuntu-24.04 (WSL)`.
 #     session: <name>       optional: the target's session name, as §10a
-#                           writes it (`coord@main`, `tab3@roles`). The ending
+#                           writes it (`tools-bot`, `tab3@roles`). The ending
 #                           line then names that session beside the handle
 #                           (review finding #21). An empty value is no name.
 #     file: <path>          the message file: an absolute path whose last part
@@ -215,16 +213,10 @@
 #      re-read window with this session as its sender. The asker never gets
 #      it.
 #   4  Orca send refused: <reason>   — an argument failed its check; no call.
-#      A `coord:` message is then kept as refused in the outbox.
 #      Also a send from a bot's own Home chat to that bot (THE SELF SEND,
 #      L107): one `bot chats` read, no send, no alert file (the message is
-#      to this session), a `coord:` message's outbox file moved to
-#      delivered/ as `.drained`, and the ending line says `Needed from you:
+#      to this session), and the ending line says `Needed from you:
 #      nothing; …`, never a paste.
-#   6  Orca send pending: <reason>; kept in the outbox as <repo>/<file>
-#      — a `coord:` target with no one live coord@main to send to, or a Run
-#      list that could not be read. Nothing was sent; the receiver's drain
-#      (§12b rule 8) is the only path that delivers it. Then the ending line.
 #   5  Orca send failed: no message stored — <reason>
 #      Orca send failed: not proven stored — <reason>   — Orca returned
 #      `"ok": true` and a msg_ id, but the recipient, the reply's thread or
@@ -234,9 +226,6 @@
 #   below): `Orca alert recorded: <file> (orca-health.sh reports it)`, or
 #   `Orca alert not recorded: <reason>`. Last, it prints:
 #   Ending first line: Needed from you: paste the block below into <target>
-#   — except a `coord:` message that exit 5 kept pending in the outbox
-#   (#21): its ending says not to send it again, because the receiver's
-#   drain delivers it and a pasted copy would be a second file.
 #   <target> is printed only when it passes the target check; any other value
 #   prints `the target session`. With a `session:` field, the line names
 #   `<session> (<target>)`, or `<session>` alone when the target failed its
@@ -324,112 +313,26 @@
 # of the terminal's owner (THE FOLLOW-UP RE-READ). When it fails and takes
 # the re-read, add the inbox read-back, 4 reads and the chain walk's 9: at
 # most about 700 s in all (3 + 1 + 4 + 9 reads of 34 s and 124 s), no nudge.
-# A `coord:` send adds one `bot list` read before the Run list (THE BOT
-# FIRST), and a `bot:` send one `bot chats` read after the re-read (and one
+# A `bot:` send adds one `bot chats` read after the re-read (and one
 # `run-show` before it when Orca stored it for a Run, L104), each at most
-# 34 s; a bot is never nudged, so a `coord:` send that resolves to a bot
-# takes at most about 170 s (bot list, send, re-read, run-show, chats: 5
-# reads of 34 s), a direct `bot:` send about 136 s, and a failed bot list
-# then adds the terminal resolver's reads. A chat sender adds one `bot chats`
-# read before a `bot:` send (THE SELF SEND): about 204 s for a `coord:` send
-# that resolves to a bot, about 170 s for a direct one. The terminal resolver stops at
-# its deadline (THE RESOLVER DEADLINE, #17): at most about 124 s before the
-# send, so a `coord:` send to a terminal coord@main takes at most about
-# 415 s in all.
+# 34 s, and a bot is never nudged: at most about 136 s. A chat sender adds
+# one `bot chats` read before a `bot:` send (THE SELF SEND): about 170 s.
 # A session that runs the block again after a failure makes a new request id,
 # so that second run can still store a duplicate (§12b rule 1 accepts it).
 #
-# THE COORD ADDRESS (punch-list L61; design 2026-11-02 "Piece 1", Builder-check
-# 1-5, plan-review #9, #10, #17, #18, #23-#25). A peer that addressed another
-# repo's coordinator by its `term_` handle lost the message when that
-# coordinator restarted (artist360 2026-10-31: `merged #N` to a closed tab).
-# `coord:<repo>` names the role, and the script resolves it at send time:
-#   - <repo> is §12b rule 6's <repo> (the main checkout's directory name) as
-#     autonomy §5 `slug(x)` writes it. It is checked FIRST, right after the
-#     message file is read: it must equal slug(<repo>) (so it is not empty,
-#     `.`, `..`, and does not start with `-`), and it must not be `_invalid`,
-#     `refused` or `delivered` in any case (a case-insensitive file system
-#     maps `Refused` onto `refused`), the names the outbox keeps for itself (#18:
-#     `_invalid` is the invalid-target directory, and the other two are the
-#     status directories inside each repo's, so the prune would read a repo
-#     of either name as that status).
-#   - THE OUTBOX. A `coord:` message is written to disk before any other
-#     check and before any send: <outbox>/<repo>/<UTC time>-<rand>.md, mode
-#     600, directories mode 700. <outbox> is CEPA_ORCA_OUTBOX_DIR, else
-#     ${XDG_STATE_HOME:-$HOME/.local/state}/cepa/outbox: on this machine,
-#     never in a repo. A <repo> that fails its check is kept in the fixed
-#     directory <outbox>/_invalid/, never under a path built from the target.
-#     The name is made unique by mktemp and claimed with a hard link, which
-#     fails rather than overwrite, so two senders never share a file. The
-#     status is the directory: <repo>/ is pending, <repo>/refused/ refused
-#     (exit 4, never delivered by anyone), <repo>/delivered/ delivered.
-#     Format: `cepa-outbox 1`, then time=, repo=, worktree=, sender=,
-#     target=, type=, session= (each checked or replaced, as the alert's
-#     are), then a `---` line, then the message file's text.
-#   - THE RESOLVER. `run-list` is read page by page (`nextCursor` until null,
-#     at most 20 pages of 100). A Run counts when its objective is
-#     `<word> coord@main` followed by the end, a space or `:`, where
-#     slug(<word>) is <repo> (so `artist360` never matches `artist360-docs
-#     coord@main`, and `foo.bar coord@main` is coord:foo-bar). Its coordinator_handle is
-#     live only when `terminal list` shows it AND `worktree ps` has exactly
-#     one agent row on that terminal's pane with `hasLivePty: true` (an open
-#     tab whose Claude died has no live pty; measured 2026-11-02: rows of
-#     closed tabs carry no hasLivePty). A live handle counts only when its
-#     terminal's worktree is a main checkout (`isMainWorktree`) whose
-#     directory name slugs to <repo>; a live one elsewhere is a mismatch.
-#     One distinct live handle: send to it. None: pending. More than one:
-#     pending and an `outbox_ambiguous` alert. Only mismatches: pending and
-#     an `outbox_mismatch` alert. A read that fails, is truncated or has a
-#     shape this reader does not know: pending and an `outbox_unreadable`
-#     alert. Pending never retries: the receiver's drain is the one owner.
-#     A failed field read is not the only unknown shape: when Runs claim
-#     the repo and the sender's own pane row (its term_ handle in `terminal
-#     list`, one agent row on that pane) has no `hasLivePty` key, Orca has
-#     dropped or renamed it, since this script runs in a live pty, so every
-#     coordinator would read as not live with no alert (#25). That is
-#     `outbox_unreadable`. (Measured on Orca 1.4.280, 2026-11-28, read only:
-#     15 rows had no key and 10 had `true`; none had `false`; a row with no
-#     key is a closed tab.) A sender with no pane of its own (a bot, a chat,
-#     a shell outside Orca) cannot tell, so it skips the guard: there a
-#     dropped key still reads as no live coord@main (review of PR #156).
-#     THE RESOLVER DEADLINE (#17). The resolver's reads (the bot list, up to
-#     20 Run-list pages, the terminal list, worktree ps) stop at 90 s in all:
-#     before each read, a resolver past 90 s is pending with an
-#     `outbox_unreadable` alert ("the resolver passed its 90-second
-#     deadline"), so the send never runs past the 600 s tool bound with no
-#     line. CEPA_ORCA_RESOLVE_DEADLINE (a whole number of seconds, 1 to 90)
-#     only shortens it; the check uses it to reach the deadline quickly. A
-#     read that starts just before 90 s still runs to its own bound, so the
-#     resolver ends by about 124 s (90 s plus one 34 s read).
-#   - Delivered = `Orca send stored` (the proof above) to a handle that was
-#     live right before the send: the file moves to
-#     <repo>/delivered/<name stem>.to-<handle>.md. Exit 5 leaves it pending
-#     (it may have stored: a drained copy is then a duplicate, never a loss).
-#   - RETENTION (#18). Every coord: send prunes outbox files older than 7
-#     days by the time in their name, in every status. Pruning a pending or
-#     refused file (one nobody acked) writes an `outbox_pruned` alert. A
-#     sender never puts patient data in a coordinator message. It also
-#     removes each `.new.*` file older than an hour in a repo's directory: a
-#     write a killed sender left behind (review #19), which no reader shows.
-#   - THE SLUG LIMIT (#22). The directory is slug(<repo>), not a repo
-#     identity: two repos whose names slug alike (`foo.bar` and `foo-bar`,
-#     or two clones of one name) share one outbox, and the resolver then
-#     reads both repos' coord@main sessions as one repo's.
-#   - The resolved handle then follows the nudge rules of a `term_` target.
-#   - THE BOT FIRST (punch-list L103 C2). Before the Run list, the resolver
-#     reads `bot list --json` (Orca 1.4.280, read only, 2026-11-27: `ok`,
-#     then `result.bots`, a list of rows with a `name`). Exactly one row named
-#     `<repo>-bot` that is not `paused: true` sends to `bot:<repo>-bot`
-#     (THE BOT ADDRESS), as `no-nudge`. Two or more such rows are pending with an `outbox_ambiguous` alert.
-#     No such row goes on to the terminal resolver above, as before. The
-#     bot wins over a live terminal coord@main of the same repo: that is the
-#     operator's design for a bot coordinator (L103 C2); the transition (C6)
-#     keeps a terminal coord@main only where no `<repo>-bot` exists. So does
-#     a list that could not be read (an Orca with no `bot` command): it
-#     prints `Orca send resolved: no bot list (<why>); trying the terminal
-#     coord@main` first. A delivered bot message moves to
-#     <repo>/delivered/<stem>.drained.md: Orca wakes the bot itself, so no
-#     drain owes it (orca-outbox.sh shows only `.to-term_` files).
+# THE RETIRED COORD ADDRESS. From 1.54.0 to 1.67.x `coord:<repo>` named a
+# repo's terminal coord@main: the script kept the message in an outbox on
+# disk, and resolved it to the bot `<repo>-bot`, else to a live coord@main
+# tab; with neither, the message waited there for a coord@main's next turn
+# (punch-list L61). Every repo now has a bot, and a bot can coordinate a repo
+# it is not named after (tools-bot runs compound-engineering), so such a
+# message waited for a tab that never came and was pruned after 7 days. Read
+# on this machine, 2026-12-31: 3 of 19 prune alerts were for
+# coord:compound-engineering (`grep -l '^kind=outbox_pruned' *.alert`, then
+# each file's target= line), and 2 merge_ready reports for
+# coord:dpc-pro-docs were still waiting. Removed in 1.68.0, with the outbox
+# and its drain. A `coord:` target (an old prompt) is refused, exit 4, with a
+# reason that names `bot:<name>`; nothing is stored anywhere.
 #
 # THE BOT ADDRESS (punch-list L103 C1). `bot:<name>` (`<name>` is
 # [A-Za-z0-9_] then [A-Za-z0-9._-], at most 105 characters) mails the Home
@@ -532,7 +435,7 @@
 # Home chat is refused, runtime_error "You are already in that chat; nothing
 # was sent…", which this script read as `no message stored`, exit 5, with a
 # paste ask. So when this session is a chat (`orca_session_id:`) and the
-# target is `bot:<name>` (a `coord:` one resolved to it included), one `bot
+# target is `bot:<name>`, one `bot
 # chats --bot <name> --json` read comes before the send: a list that holds
 # this chat with `home: true` and `closed: false` refuses with exit 4 and
 # `Needed from you: nothing`. Only the Home chat was measured; another chat
@@ -570,8 +473,7 @@
 # cut the body to 200 chars, and carry no `thread_id` or `created_at`. With
 # `--full` each prints the record this script reads. So every orchestration
 # read here passes `--json --full`, and a reply in the short shape reads as
-# unreadable (`outbox_unreadable`, or an
-# unconfirmed send). `terminal`, `worktree` and `repo` reads have no `--full` flag
+# an unconfirmed send. `terminal`, `worktree` and `repo` reads have no `--full` flag
 # on 1.4.246 and still print the full record. Whether an older Orca (1.4.245
 # or before) accepts `--full` was not measured: none was at hand to run.
 # No script here reads `check`. Its short form, message rows included, is
@@ -587,11 +489,6 @@
 # that evidence alone.
 #
 # STATED LIMITS:
-#   - The outbox is on this machine, and every session runs as one user, so
-#     a file's sender is a claim, never proven (review residual risk).
-#   - A tab that closes in the seconds after a stored send leaves a
-#     `delivered` file no coordinator read (Builder-check 4); a new
-#     coord@main's drain shows such files for 7 days (#10).
 #   - The misaddressed-reply check needs this session's own address
 #     (ORCA_TERMINAL_HANDLE, or a chat's `orca_session_id:`, above). With
 #     neither, a reply Orca stored in this session's own `dispatch:` mailbox
@@ -617,15 +514,9 @@ set -u
 
 cepa_send_cli= cepa_send_target= cepa_send_type= cepa_send_mode= cepa_send_task=
 cepa_send_outcome= cepa_send_session=
-# THE COORD ADDRESS state: the target repo, the outbox root, and this
-# message's outbox file (empty until written).
-cepa_send_coord= cepa_send_obox= cepa_send_oroot=
-# Set when exit 5 kept this message pending in the outbox (#21): the ending
-# then says the drain delivers it, never to paste it.
-cepa_send_obox_kept=
 
 cepa_send_valid_target() {
-  [[ $cepa_send_target =~ ^(term_[0-9a-f-]{36}|run:[A-Za-z0-9_-]{1,64}|dispatch:[A-Za-z0-9_-]{1,64}|coord:[A-Za-z0-9_-]{1,100}|bot:[A-Za-z0-9_][A-Za-z0-9._-]{0,104})$ ]]
+  [[ $cepa_send_target =~ ^(term_[0-9a-f-]{36}|run:[A-Za-z0-9_-]{1,64}|dispatch:[A-Za-z0-9_-]{1,64}|bot:[A-Za-z0-9_][A-Za-z0-9._-]{0,104})$ ]]
 }
 # This session's own address (THE CHAT SENDER AND RECIPIENT): its term_
 # handle, else a chat's `orca_session_id:<id>` when ORCA_TERMINAL_HANDLE is
@@ -638,16 +529,6 @@ if [ -z "$cepa_send_me" ]; then
 elif ! [[ $cepa_send_me =~ ^term_[0-9a-f-]{36}$ ]]; then
   cepa_send_me=
 fi
-# autonomy §5 slug(x): every character outside [A-Za-z0-9_-] becomes `-`,
-# each run of `-` collapses to one, leading and trailing `-` are stripped.
-# (§5's short-SHA fallback for an empty result does not apply: an empty
-# slug is simply no repo.)
-cepa_send_slug() {
-  local s
-  s=$(LC_ALL=C; printf '%s' "$1" | tr -c 'A-Za-z0-9_-' '-' | tr -s '-')
-  s=${s#-} s=${s%-}
-  printf '%s' "$s"
-}
 # The target as the ending names it: `<session> (<address>)` when a session
 # name passed its check, else the address alone.
 cepa_send_who() {
@@ -655,10 +536,9 @@ cepa_send_who() {
 }
 cepa_send_ending() {
   local p="Ending first line: Needed from you: paste the block below into" s=$cepa_send_session
-  # #21 (review of PR #127): a coord: message that exit 5 left pending is
-  # the drain's to deliver; a pasted copy would be a second outbox file.
-  if [ -n "$cepa_send_obox_kept" ] && [ -f "$cepa_send_obox" ]; then
-    echo "Ending first line: Needed from you: nothing now; do not send it again: it waits in the outbox as ${cepa_send_obox#"$cepa_send_oroot"/}, and coord@main of $cepa_send_coord shows it on its next turn (§12b rule 8)"
+  # THE RETIRED COORD ADDRESS: no tab of that name exists to paste into.
+  if [[ $cepa_send_target =~ ^coord:([A-Za-z0-9_-]{1,100})$ ]]; then
+    echo "$p the bot that coordinates ${BASH_REMATCH[1]}"
     return 0
   fi
   if [ "$cepa_send_type" = reply ]; then
@@ -676,7 +556,7 @@ cepa_send_ending() {
   fi
 }
 # THE SENDER'S REPO (punch-list L119). Sets the caller's `repo` and `wt`
-# (the alert file's and the outbox header's repo= and worktree=). orca-health.sh
+# (the alert file's repo= and worktree=). orca-health.sh
 # routes a file by them, and one with `repo=unknown` reaches only the
 # session it names, so each source below is one more send that is routed.
 #   1. The working directory's git checkout: its repo and worktree, as before.
@@ -686,9 +566,8 @@ cepa_send_ending() {
 #      left its checkout (a scratch directory) still records its own lane.
 #      Only an absolute path that is a directory is read, with `git -C`.
 #   3. Else a bot home: the real path of the working directory is exactly
-#      $HOME/.orca/bots/<repo>-bot (orca-health.sh's and orca-outbox.sh's
-#      BOT MODE rule), and the worktree is `bot@<repo>`, the name of that
-#      bot's ack directory. Measured 2026-12-02, read only, from
+#      $HOME/.orca/bots/<repo>-bot (orca-health.sh's BOT MODE rule), and
+#      the worktree is `bot@<repo>`, the name of that bot's ack directory. Measured 2026-12-02, read only, from
 #      /proc/<pid>/environ and cwd of the live bot chats: a bot chat's cwd is
 #      ~/.orca/bots/<name>, with no ORCA_WORKTREE_ID, ORCA_WORKSPACE_ID or
 #      ORCA_TERMINAL_HANDLE, and ORCA_STRUCTURED_SESSION=1. Orca 1.4.282.
@@ -739,19 +618,12 @@ cepa_send_alert() {
   t=$(date +%s 2>/dev/null) || t=
   [[ $t =~ ^[0-9]{1,12}$ ]] || t=0
   cepa_send_origin
-  # A prune alert speaks for the file's own sender (cepa_send_alert_for).
-  [ -z "${cepa_send_arepo-}" ] || repo=$cepa_send_arepo
-  [ -z "${cepa_send_awt-}" ] || wt=$cepa_send_awt
-  [[ $repo =~ ^[A-Za-z0-9._@-]{1,100}$ ]] || repo=unknown
-  [[ $wt =~ ^[A-Za-z0-9._@-]{1,100}$ ]] || wt=unknown
   # This session's own address (THE CHAT SENDER AND RECIPIENT): a chat's
   # alert names its orca_session_id: (L103 C4; orca-health.sh reads it).
   me=${cepa_send_me:-}
   [[ $me =~ ^(term_[0-9a-f-]{36}|orca_session_id:[0-9a-f-]{36})$ ]] || me=unknown
   tgt=$cepa_send_target
-  [[ $tgt =~ ^(msg_[0-9a-f]{6,32}|term_[0-9a-f-]{36}|run:[A-Za-z0-9_-]{1,64}|dispatch:[A-Za-z0-9_-]{1,64}|coord:[A-Za-z0-9_-]{1,100}|bot:[A-Za-z0-9_][A-Za-z0-9._-]{0,104})$ ]] || tgt=invalid
-  # A coord: repo that is not its own slug (`-x`, `a--b`) is no address.
-  [[ $tgt != coord:* ]] || [ "$(cepa_send_slug "${tgt#coord:}")" = "${tgt#coord:}" ] || tgt=invalid
+  [[ $tgt =~ ^(msg_[0-9a-f]{6,32}|term_[0-9a-f-]{36}|run:[A-Za-z0-9_-]{1,64}|dispatch:[A-Za-z0-9_-]{1,64}|bot:[A-Za-z0-9_][A-Za-z0-9._-]{0,104})$ ]] || tgt=invalid
   typ=$cepa_send_type
   [[ $typ =~ ^[a-z_]{1,20}$ ]] || typ=invalid
   why=$(LC_ALL=C; printf '%s' "${why:0:300}" | tr -c ' -~' '?')
@@ -765,165 +637,11 @@ cepa_send_alert() {
     echo "Orca alert not recorded: the alert file could not be written"
   fi
 }
-# THE OUTBOX: the status of a written file is its directory. A refused
-# message moves to refused/ (never delivered); a failed one stays pending.
-# Each line names the file by <repo>/<name>, never by its full path.
-cepa_send_obox_note() {
-  [ -n "$cepa_send_obox" ] || return 0
-  local n=${cepa_send_obox##*/} d=${cepa_send_obox%/*}
-  d=${d##*/}
-  if [ "$1" = refused ] && [ "$d" != _invalid ]; then
-    if ( umask 077 && mkdir -p "${cepa_send_obox%/*}/refused" ) 2>/dev/null \
-        && mv -f "$cepa_send_obox" "${cepa_send_obox%/*}/refused/$n" 2>/dev/null; then
-      echo "Orca outbox: kept as refused: $d/refused/$n"
-    else
-      echo "Orca outbox: could not mark refused; still pending: $d/$n"
-    fi
-  elif [ "$1" = refused ]; then
-    echo "Orca outbox: kept as refused: _invalid/$n"
-  else
-    echo "Orca outbox: kept as pending: $d/$n (the receiver's drain delivers it)"
-    cepa_send_obox_kept=1
-  fi
-}
-refuse() { echo "Orca send refused: $1"; cepa_send_obox_note refused; cepa_send_alert send_refused "$1"; cepa_send_ending; exit 4; }
-fail() { echo "Orca send failed: no message stored — $1"; cepa_send_obox_note pending; cepa_send_alert send_failed "$1"; cepa_send_ending; exit 5; }
+refuse() { echo "Orca send refused: $1"; cepa_send_alert send_refused "$1"; cepa_send_ending; exit 4; }
+fail() { echo "Orca send failed: no message stored — $1"; cepa_send_alert send_failed "$1"; cepa_send_ending; exit 5; }
 # Orca returned "ok": true and a msg_ id, but the reply did not match: the
 # message may be stored, so the line never says it stored nothing.
-unproven() { echo "Orca send failed: not proven stored — $1"; cepa_send_obox_note pending; cepa_send_alert send_unproven "$1"; cepa_send_ending; exit 5; }
-# A coord: message with no one live coord@main to take it: kept, not sent.
-# $1 is the alert kind (or empty: no alert), $2 the line's reason.
-pending() {
-  echo "Orca send pending: $2; kept in the outbox as ${cepa_send_obox#"$cepa_send_oroot"/}"
-  [ -z "$1" ] || cepa_send_alert "$1" "$2"
-  echo "Ending first line: Needed from you: nothing now; coord@main of $cepa_send_coord shows the message from the outbox on its next turn (§12b rule 8)"
-  exit 6
-}
-# A refusal inside the outbox write (#24, review of PR #127): the message file
-# is already removed, so no copy of the text is left; the line says so.
-cepa_send_obox_refuse() {
-  echo "Orca outbox: not written; the message file is already removed, so its text is lost: write a new message file"
-  refuse "$1"
-}
-# Writes this message to the outbox (THE COORD ADDRESS). $1 is the directory
-# under the root: the checked repo, or _invalid. Fails closed: a copy that
-# cannot be written is a refusal, and the reason says so.
-cepa_send_obox_write() {
-  local sub=$1 root d t stamp tmp me wt repo typ sess tg=coord:$1
-  [ "$sub" != _invalid ] || tg=invalid
-  # #24 (review of PR #127): the message file is already removed, so a
-  # refusal here leaves no copy of the text; the line says to write a new one.
-  root=${CEPA_ORCA_OUTBOX_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/cepa/outbox}
-  [[ $root == /* ]] || cepa_send_obox_refuse "the outbox directory is not an absolute path"
-  d=$root/$sub
-  ( umask 077 && mkdir -p "$d" ) 2>/dev/null || cepa_send_obox_refuse "the outbox directory could not be made"
-  [ -d "$root" ] && [ ! -L "$root" ] && [ -O "$root" ] && [ -d "$d" ] && [ ! -L "$d" ] && [ -O "$d" ] \
-    || cepa_send_obox_refuse "the outbox directory is not a directory this user owns"
-  chmod 700 "$root" "$d" 2>/dev/null || cepa_send_obox_refuse "the outbox directory could not be made"
-  t=$(date +%s 2>/dev/null) || t=
-  [[ $t =~ ^[0-9]{1,12}$ ]] || t=0
-  stamp=$(date -u +%Y%m%dT%H%M%SZ 2>/dev/null) || stamp=
-  [[ $stamp =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || cepa_send_obox_refuse "the outbox file could not be written"
-  cepa_send_origin
-  me=${cepa_send_me:-}
-  [[ $me =~ ^(term_[0-9a-f-]{36}|orca_session_id:[0-9a-f-]{36})$ ]] || me=unknown
-  typ=$cepa_send_type
-  [[ $typ =~ ^[a-z_]{1,20}$ ]] || typ=invalid
-  sess=${cepa_send_f_session-}
-  [[ $sess =~ ^[A-Za-z0-9._@]([A-Za-z0-9._@-]{0,99})$ ]] || sess=
-  tmp=$( umask 077 && mktemp "$d/.new.XXXXXXXX" 2>/dev/null ) || cepa_send_obox_refuse "the outbox file could not be written"
-  if printf '%s\n' "cepa-outbox 1" "time=$t" "repo=$repo" "worktree=$wt" "sender=$me" \
-      "target=$tg" "type=$typ" "session=$sess" "---" "$cepa_send_msg" >"$tmp" 2>/dev/null \
-      && chmod 600 "$tmp" 2>/dev/null \
-      && ln "$tmp" "$d/$stamp-${tmp##*.new.}.md" 2>/dev/null; then
-    rm -f "$tmp" 2>/dev/null
-    cepa_send_oroot=$root cepa_send_obox=$d/$stamp-${tmp##*.new.}.md
-  else
-    rm -f "$tmp" 2>/dev/null
-    cepa_send_obox_refuse "the outbox file could not be written"
-  fi
-}
-# RETENTION (#18): outbox files older than 7 days go, in every status. A
-# pending or refused one goes only after its alert is recorded, and the alert
-# carries the file's own repo= and worktree=, so the session that sent it
-# sees it, not the one that happened to prune (review). A file whose count
-# alert is already acked goes with no alert (L87). Names that are not the
-# writer's shape are left for orca-health.sh to report.
-cepa_send_obox_prune() {
-  local cut f n st sub r w
-  cut=$(python3 -I -c 'import time; print(time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(time.time() - 7 * 86400)))' 2>/dev/null) \
-    || { echo "Orca outbox: prune skipped (no clock)"; return 0; }
-  [[ $cut =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || { echo "Orca outbox: prune skipped (no clock)"; return 0; }
-  for f in "$cepa_send_oroot"/*/*.md "$cepa_send_oroot"/*/refused/*.md "$cepa_send_oroot"/*/delivered/*.md; do
-    [ -f "$f" ] && [ ! -L "$f" ] && [ -O "$f" ] || continue
-    n=${f##*/}
-    [[ $n =~ ^([0-9]{8}T[0-9]{6}Z)-[A-Za-z0-9]{8}(\.to-term_[0-9a-f-]{36}|\.drained)?\.md$ ]] || continue
-    [[ ${BASH_REMATCH[1]} < $cut ]] || continue
-    st=${f%/*} st=${st##*/}
-    if [ "$st" != delivered ]; then
-      if [ "$st" = refused ]; then sub=${f%/refused/*} sub=${sub##*/} n=refused/$n; else sub=$st; fi
-      r=$(sed -n '3s/^repo=//p' "$f" 2>/dev/null) w=$(sed -n '4s/^worktree=//p' "$f" 2>/dev/null)
-      # L87: a file whose count alert the operator already acked goes with no
-      # second alert. orca-health.sh keys that alert `outbox:<sub>:<name>` and
-      # writes its ack under acked/<worktree>/ of the checkout that saw it.
-      # Since L119 that is <sub>'s own coordinator, and the alert counts
-      # refused files only (orca-health.sh, THE OUTBOX ALERT); before it, the
-      # file's own sender lane (worktree=) or its repo's main checkout
-      # (repo=), whose markers still count. Only a plain name is joined into
-      # the path.
-      if cepa_send_obox_acked "$sub" "${f##*/}" "$r" "$w" "$st"; then
-        rm -f -- "$f" 2>/dev/null || echo "Orca outbox: could not prune $st/${f##*/}"
-        continue
-      fi
-      cepa_send_alert_for outbox_pruned "coord:$sub" "an outbox file was pruned unread after 7 days: $sub/$n" "$r" "$w" \
-        || { echo "Orca outbox: kept $sub/$n past 7 days: its prune alert could not be recorded"; continue; }
-    fi
-    rm -f -- "$f" 2>/dev/null || echo "Orca outbox: could not prune $st/${f##*/}"
-  done
-  # Review #19: a `.new.*` write that a killed sender left, over an hour old.
-  # Only a regular file of this user's goes; find prints nothing on success.
-  find "$cepa_send_oroot" -mindepth 2 -maxdepth 2 -name '.new.*' -type f -user "$(id -u)" -mmin +60 \
-    -delete 2>/dev/null || echo "Orca outbox: could not prune old .new files"
-}
-# True when the count alert that covered outbox:<$1>:<$2> is acked under
-# acked/<$3> or acked/<$4> of the alert directory (L87). That alert is keyed
-# by its NEWEST file, and its ack holds every file up to that one, so a
-# marker outbox:<$1>:<m> with m sorting at or after $2 counts (names start
-# with their UTC stamp). $3 and $4 come from the file's header, so each must
-# be a plain name before it is joined into a path. A main checkout's ack
-# also covers a lane's file: that coordinator saw the same message.
-# L119: when $5 is `refused`, acked/<$1>/ and acked/bot@<$1>/ count too: the
-# receiving repo's main checkout (its directory name is <$1> when the repo's
-# name is its own slug) or its bot. A pending file never counts there: the
-# count alert does not cover it (the drain shows it), so a marker there was
-# never an answer to it. A repo whose name is not its own slug (`foo.bar`)
-# acks under a name this does not find: a second alert, never a loss.
-cepa_send_obox_acked() {
-  local dir w m x=
-  dir=${CEPA_ORCA_ALERT_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/cepa/orca-alerts}
-  [[ $dir == /* ]] || return 1
-  [ "${5-}" != refused ] || x=bot@$1
-  for w in "$3" "$4" ${x:+"$1"} ${x:+"$x"}; do
-    [[ $w =~ ^[A-Za-z0-9._@-]{1,100}$ && $w != . && $w != .. ]] || continue
-    for m in "$dir/acked/$w/outbox:$1:"*.md; do
-      [ -f "$m" ] || continue
-      m=${m##*/outbox:"$1":}
-      [[ $m =~ ^[0-9]{8}T[0-9]{6}Z-[A-Za-z0-9]{8}\.md$ ]] || continue
-      [[ $m < $2 ]] || return 0
-    done
-  done
-  return 1
-}
-# An alert about another coord: target than this send's (a pruned file).
-# $4 and $5 are that file's own repo= and worktree= (checked again in the
-# writer). Returns non-zero when the alert was not recorded.
-cepa_send_alert_for() {
-  local keep=$cepa_send_target out
-  cepa_send_target=$2 cepa_send_arepo=${4-} cepa_send_awt=${5-}
-  out=$(cepa_send_alert "$1" "$3")
-  cepa_send_target=$keep cepa_send_arepo= cepa_send_awt=
-  [[ $out == "Orca alert recorded: "* ]] || { printf '%s\n' "$out"; return 1; }
-}
+unproven() { echo "Orca send failed: not proven stored — $1"; cepa_send_alert send_unproven "$1"; cepa_send_ending; exit 5; }
 
 [ $# -eq 0 ] || refuse "orca-send.sh takes no arguments; its fields go on stdin"
 # THE FIELDS: `<name>: <value>` lines up to an empty line or the end of
@@ -1004,25 +722,6 @@ cepa_send_read=$?
 rm -f -- "$cepa_send_file" 2>/dev/null
 [ ! -e "$cepa_send_file" ] || refuse "the message file could not be removed"
 [ "$cepa_send_read" = 0 ] || refuse "the message file could not be read"
-# THE COORD ADDRESS: <repo> is checked first, and the message goes to the
-# outbox before every other check, so a refusal below keeps its text.
-if [[ ${cepa_send_f_target-} == coord:* ]]; then
-  cepa_send_coord=${cepa_send_f_target#coord:}
-  # Case-folded (review of PR #156): a case-insensitive file system (macOS,
-  # a drvfs path) maps `_INVALID` onto `_invalid`.
-  if [[ $(LC_ALL=C; printf '%s' "$cepa_send_coord" | tr 'A-Z' 'a-z') =~ ^(_invalid|refused|delivered)$ ]]; then
-    cepa_send_coord=
-    cepa_send_obox_write _invalid
-    refuse "the coord: repo is a name the outbox keeps for itself (_invalid, refused, delivered)"
-  elif [[ $cepa_send_coord =~ ^[A-Za-z0-9_-]{1,100}$ ]] && [ "$(cepa_send_slug "$cepa_send_coord")" = "$cepa_send_coord" ]; then
-    cepa_send_obox_write "$cepa_send_coord"
-    cepa_send_obox_prune
-  else
-    cepa_send_coord=
-    cepa_send_obox_write _invalid
-    refuse "the coord: repo is not slug(<repo>) (autonomy §5)"
-  fi
-fi
 cepa_send_cli=${cepa_send_f_cli-} cepa_send_target=${cepa_send_f_target-} cepa_send_type=${cepa_send_f_type-}
 cepa_send_task=${cepa_send_f_task-}
 if [ -n "${cepa_send_f_session-}" ]; then
@@ -1064,11 +763,10 @@ case "${cepa_send_cli##*/}" in
   esac ;;
   *) refuse "the cli does not name an Orca CLI" ;;
 esac
+[[ $cepa_send_target != coord:* ]] \
+  || refuse "a coord: address no longer exists (cepa 1.68.0); send to the bot that coordinates that repo as bot:<name>"
 case "$cepa_send_type" in
-  escalation)
-    [[ $cepa_send_target != coord:* ]] || refuse "an escalation cannot go to a coord: address; it keeps its Run path"
-    cepa_send_valid_target || refuse "the target is not a term_ handle, run:, dispatch: or bot: address" ;;
-  status|question|handoff|merge_ready)
+  status|question|handoff|escalation|merge_ready)
     cepa_send_valid_target || refuse "the target is not a term_ handle, run:, dispatch: or bot: address" ;;
   reply)
     [[ $cepa_send_target =~ ^msg_[0-9a-f]{6,32}$ ]] || refuse "a reply's target is not a msg_ message id" ;;
@@ -1101,7 +799,7 @@ fi
 cepa_send_downgraded=
 case "$cepa_send_mode" in
   no-nudge) ;;
-  nudge) [[ $cepa_send_target == term_* || $cepa_send_target == coord:* || $cepa_send_type == reply ]] \
+  nudge) [[ $cepa_send_target == term_* || $cepa_send_type == reply ]] \
            || { cepa_send_mode=no-nudge cepa_send_downgraded=1; } ;;
   *) refuse "the nudge field is not nudge or no-nudge" ;;
 esac
@@ -1157,168 +855,6 @@ cepa_send_orca() {
 cepa_send_req=$(python3 -I -c 'import uuid; print(uuid.uuid4())' 2>/dev/null)
 [[ $cepa_send_req =~ ^[0-9a-f-]{36}$ ]] || fail "no request id could be made"
 
-# THE RESOLVER (header: THE COORD ADDRESS). Reads every run-list page, the
-# terminal list and worktree ps, then prints one line: `SEND <handle>`, or
-# `PENDING <kind> <reason>`. A read that fails is `PENDING outbox_unreadable`.
-cepa_send_bot=
-# THE RESOLVER DEADLINE (header, #17): checked before each resolver read.
-cepa_send_dl=90
-[[ ${CEPA_ORCA_RESOLVE_DEADLINE:-} =~ ^[1-9][0-9]?$ ]] && [ "$CEPA_ORCA_RESOLVE_DEADLINE" -le 90 ] \
-  && cepa_send_dl=$CEPA_ORCA_RESOLVE_DEADLINE
-cepa_send_dl_t0=$SECONDS
-cepa_send_dl_check() {
-  [ $((SECONDS - cepa_send_dl_t0)) -lt "$cepa_send_dl" ] \
-    || pending outbox_unreadable "the resolver passed its $cepa_send_dl-second deadline"
-}
-if [ -n "$cepa_send_coord" ]; then
-  # THE BOT FIRST (L103 C2): a bot named <repo>-bot is the coordinator.
-  cepa_send_dl_check
-  if cepa_send_orca "$cepa_send_tmp/bots.json" bot list --json; then
-    cepa_send_bot=$(python3 -I - "$cepa_send_tmp/bots.json" "$cepa_send_coord-bot" <<'PY' 2>/dev/null
-import json, sys
-d = json.load(open(sys.argv[1]))
-r = d["result"] if d.get("ok") is True else sys.exit(1)
-if not isinstance(r, dict) or not isinstance(r.get("bots"), list):
-    sys.exit(1)
-# A paused bot is no live coordinator (PR #149 review): it does not count.
-n = sum(1 for b in r["bots"] if isinstance(b, dict) and b.get("name") == sys.argv[2] and b.get("paused") is not True)
-print("BOT" if n == 1 else "AMBIG" if n > 1 else "NONE")
-PY
-) || cepa_send_bot="the bot list has a shape this reader does not know"
-  else
-    cepa_send_bot="the bot list could not be read"
-  fi
-  case "$cepa_send_bot" in
-    BOT) cepa_send_bot=bot:$cepa_send_coord-bot ;;
-    NONE) cepa_send_bot= ;;
-    AMBIG) pending outbox_ambiguous "more than one bot is named $cepa_send_coord-bot" ;;
-    *) echo "Orca send resolved: no bot list ($cepa_send_bot); trying the terminal coord@main"
-       cepa_send_bot= ;;
-  esac
-fi
-if [ -n "$cepa_send_bot" ]; then
-  cepa_send_target=$cepa_send_bot
-  cepa_send_valid_target || pending outbox_unreadable "the Orca output has a shape this reader does not know"
-  # Orca wakes a bot: it is never nudged (THE BOT ADDRESS).
-  [ "$cepa_send_mode" != nudge ] || cepa_send_mode=no-nudge cepa_send_downgraded=1
-  echo "Orca send resolved: coord:$cepa_send_coord is $cepa_send_target"
-elif [ -n "$cepa_send_coord" ]; then
-  cepa_send_cur= cepa_send_pg=0
-  while :; do
-    cepa_send_pg=$((cepa_send_pg + 1))
-    cepa_send_dl_check
-    if [ -z "$cepa_send_cur" ]; then
-      cepa_send_orca "$cepa_send_tmp/runs.$cepa_send_pg.json" orchestration run-list --limit 100 --json --full
-    else
-      cepa_send_orca "$cepa_send_tmp/runs.$cepa_send_pg.json" orchestration run-list --limit 100 \
-        --cursor "$cepa_send_cur" --json --full
-    fi || pending outbox_unreadable "the Run list could not be read"
-    cepa_send_cur=$(python3 -I - "$cepa_send_tmp/runs.$cepa_send_pg.json" <<'PY' 2>/dev/null
-import json, re, sys
-d = json.load(open(sys.argv[1]))
-r = d["result"] if d.get("ok") is True else sys.exit(1)
-if not isinstance(r.get("runs"), list) or "nextCursor" not in r:
-    sys.exit(1)
-c = r["nextCursor"]
-if c is None:
-    print("END")
-elif isinstance(c, str) and re.fullmatch(r"[A-Za-z0-9_=-]{1,512}", c) and r["runs"]:
-    print(c)   # a cursor with no rows on its page is a short read
-else:
-    sys.exit(1)
-PY
-) || pending outbox_unreadable "the Run list could not be read"
-    [ "$cepa_send_cur" != END ] || break
-    [ "$cepa_send_pg" -lt 20 ] || pending outbox_unreadable "the Run list has more than 20 pages"
-  done
-  cepa_send_dl_check
-  cepa_send_orca "$cepa_send_tmp/tlist.json" terminal list --limit 1000 --json \
-    || pending outbox_unreadable "the terminal list could not be read"
-  cepa_send_dl_check
-  cepa_send_orca "$cepa_send_tmp/ps.json" worktree ps --json \
-    || pending outbox_unreadable "worktree ps could not be read"
-  cepa_send_res=$(python3 -I - "$cepa_send_tmp" "$cepa_send_pg" "$cepa_send_coord" "${cepa_send_me:-}" <<'PY' 2>/dev/null
-import json, re, sys
-tmp, pages, repo, me = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
-TERM = re.compile(r"term_[0-9a-f-]{36}")
-
-def slug(x):
-    x = re.sub(r"-+", "-", re.sub(r"[^A-Za-z0-9_-]", "-", x))
-    return x.strip("-")
-
-def load(n):
-    d = json.load(open("%s/%s" % (tmp, n)))
-    return d["result"] if d.get("ok") is True else sys.exit(1)
-
-def main():
-    runs = []
-    for i in range(1, pages + 1):
-        runs += load("runs.%d.json" % i)["runs"]
-    # The objective's first word is rule 6's <repo>, the raw directory name;
-    # it counts when its slug is the address (`foo.bar` for coord:foo-bar).
-    obj = re.compile(r"(\S{1,100}) coord@main(?:$|[ :])")
-    claimed = set()
-    for r in runs:
-        o, h = r["objective"], r["coordinator_handle"]
-        m = obj.match(o) if isinstance(o, str) else None
-        if m and slug(m.group(1)) == repo and isinstance(h, str) and TERM.fullmatch(h):
-            claimed.add(h)
-    tl, ps = load("tlist.json"), load("ps.json")
-    if tl["truncated"] is not False or ps["truncated"] is not False:
-        return "PENDING outbox_unreadable the terminal list or worktree ps was truncated"
-    terms = {t["handle"]: t for t in tl["terminals"]}
-    wts = {w["path"]: w for w in ps["worktrees"]}
-    agents = [a for w in ps["worktrees"] for a in (w.get("agents") or [])]
-    # #25: Runs claim the repo, and the sender's own pane row, which is live
-    # because this script runs in it, has no hasLivePty key: Orca dropped or
-    # renamed it (header). A sender with no pane (a bot, a chat, a shell
-    # outside Orca) skips the guard (review of PR #156).
-    mine = terms.get(me) if TERM.fullmatch(me) else None
-    if claimed and mine:
-        own = [a for a in agents if a.get("paneKey") == "%s:%s" % (mine["tabId"], mine["leafId"])]
-        if len(own) == 1 and "hasLivePty" not in own[0]:
-            return "PENDING outbox_unreadable the Orca output has a shape this reader does not know"
-    live, wrong = set(), set()
-    for h in claimed:
-        t = terms.get(h)
-        if not t or t.get("connected") is not True:
-            continue
-        pane = "%s:%s" % (t["tabId"], t["leafId"])
-        rows = [a for a in agents if a.get("paneKey") == pane]
-        if len(rows) != 1 or rows[0].get("hasLivePty") is not True:
-            continue
-        w = wts.get(t["worktreePath"])
-        base = t["worktreePath"].replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
-        if w and w.get("isMainWorktree") is True and slug(base) == repo:
-            live.add(h)
-        else:
-            wrong.add(h)
-    if len(live) == 1:
-        return "SEND " + live.pop()
-    if len(live) > 1:
-        return "PENDING outbox_ambiguous more than one live coord@main claims %s: %s" % (repo, " ".join(sorted(live)))
-    if wrong:
-        return "PENDING outbox_mismatch a live session claims coord@main of %s outside its main checkout: %s" % (
-            repo, " ".join(sorted(wrong)))
-    return "PENDING - no live coord@main for %s" % repo
-
-try:
-    print(main())
-except Exception:
-    print("PENDING outbox_unreadable the Orca output has a shape this reader does not know")
-PY
-) || cepa_send_res=
-  case "$cepa_send_res" in
-    'SEND '*) cepa_send_target=${cepa_send_res#SEND }
-              [[ $cepa_send_target =~ ^term_[0-9a-f-]{36}$ ]] \
-                || pending outbox_unreadable "the Orca output has a shape this reader does not know" ;;
-    'PENDING - '*) pending "" "${cepa_send_res#PENDING - }" ;;
-    'PENDING '*) cepa_send_res=${cepa_send_res#PENDING }
-                 pending "${cepa_send_res%% *}" "${cepa_send_res#* }" ;;
-    *) pending outbox_unreadable "the Orca output has a shape this reader does not know" ;;
-  esac
-  echo "Orca send resolved: coord:$cepa_send_coord is $cepa_send_target"
-fi
 # Where the target's chain lives: reads the target's home record into $1 and
 # sets cepa_send_where_env to `--environment <id>` for a host dispatch, whose
 # home record names its server (`result.server.environmentId`), or to nothing
@@ -1426,18 +962,6 @@ sys.exit(0 if self_chat else 1)
 PY
 then
   echo "Orca send refused: this session is $cepa_send_me, the open Home chat of $cepa_send_target, so the message is to itself; nothing was sent"
-  # A coord: message reached its own coordinator: its outbox file is drained,
-  # never refused/ (orca-health.sh would report a refused file as undelivered).
-  if [ -n "$cepa_send_obox" ]; then
-    cepa_send_dn=${cepa_send_obox##*/}
-    cepa_send_dn=${cepa_send_dn%.md}.drained.md
-    if ( umask 077 && mkdir -p "${cepa_send_obox%/*}/delivered" ) 2>/dev/null \
-        && mv -f "$cepa_send_obox" "${cepa_send_obox%/*}/delivered/$cepa_send_dn" 2>/dev/null; then
-      echo "Orca outbox: delivered: $cepa_send_coord/delivered/$cepa_send_dn"
-    else
-      echo "Orca outbox: could not mark delivered; still pending: $cepa_send_coord/${cepa_send_obox##*/} (a drain may show it again)"
-    fi
-  fi
   echo "Ending first line: Needed from you: nothing; this chat is $cepa_send_target, so act on the message here"
   exit 4
 fi
@@ -1960,21 +1484,6 @@ PY
 fi
 
 echo "Orca send stored: $cepa_send_id for $cepa_send_to"
-# Delivered (Builder-check 4): the outbox file moves to delivered/, named
-# with the handle it went to, so a new coord@main's drain can show it when
-# that handle is gone (#10).
-if [ -n "$cepa_send_obox" ]; then
-  cepa_send_n=${cepa_send_obox##*/}
-  # A bot (THE BOT FIRST) is woken by Orca, so no drain owes it: `.drained`.
-  cepa_send_dn=${cepa_send_n%.md}.to-$cepa_send_target.md
-  [[ $cepa_send_target != bot:* ]] || cepa_send_dn=${cepa_send_n%.md}.drained.md
-  if ( umask 077 && mkdir -p "${cepa_send_obox%/*}/delivered" ) 2>/dev/null \
-      && mv -f "$cepa_send_obox" "${cepa_send_obox%/*}/delivered/$cepa_send_dn" 2>/dev/null; then
-    echo "Orca outbox: delivered: $cepa_send_coord/delivered/$cepa_send_dn"
-  else
-    echo "Orca outbox: could not mark delivered; still pending: $cepa_send_coord/$cepa_send_n (a drain may show it again)"
-  fi
-fi
 if [ "$cepa_send_type" = reply ]; then
   [ "$cepa_send_mode" = nudge ] || exit 0
   # A chat's own address (L98): no script can nudge a chat, and whether
