@@ -239,14 +239,20 @@
 # (<alert dir>/acked/<worktree>/), so one coordinator's ack never hides an
 # alert from another. A repo-less file is routed by the sessions it names
 # instead (L119, below).
-# THE RETIRED OUTBOX ALERTS. Up to 1.67.x orca-send.sh kept a `coord:<repo>`
-# message in an outbox and wrote `outbox_*` alert files about it; 1.68.0
-# removed both (orca-send.sh, THE RETIRED COORD ADDRESS). Such files are still
-# on disk (20 on this machine, 2026-12-31, `grep -l '^kind=outbox_' *.alert |
-# wc -l` in the alert directory), and each names a message that is already
-# gone, so a well-formed one is skipped: never shown, and never read as an
-# unknown shape. An older send alert may still name a `coord:` target; its
-# shape is known and it is routed by its repo like any other.
+# THE RETIRED OUTBOX. Up to 1.67.x orca-send.sh kept a `coord:<repo>`
+# message in <outbox>/<repo>/ and wrote `outbox_*` alert files about it;
+# 1.68.0 removed both (orca-send.sh, THE RETIRED COORD ADDRESS).
+#   - Its alert files are still on disk (20 on this machine, 2026-12-31,
+#     `grep -l '^kind=outbox_' *.alert | wc -l` in the alert directory). A
+#     well-formed one is skipped: never shown, never an unknown shape.
+#   - Its message files: no drain reads them, and a session that loaded
+#     1.67.x before the update still writes them. So while one is there, a
+#     main checkout's or bot's summary carries a note with the count for each
+#     repo, never a name or a body. The note is for the move to 1.68.0 and
+#     goes when the outbox directory is deleted.
+#   - An older send alert may still name a `coord:` target, and a refused
+#     `coord:` send writes one. It is routed by its own repo= like any other;
+#     a repo-less one reaches only its sender.
 # THE REPO-LESS FILE (punch-list L100, then L119). A file whose `repo` is
 # `unknown` (a send from outside any checkout and any `<repo>-bot` home,
 # orca-send.sh THE SENDER'S REPO) is shown only to the sessions it names:
@@ -356,7 +362,8 @@
 #     while THE CLOCK alerts, since a time ahead of `now` is no floor. An
 #     outcome outside OUTCOMES is not settled.
 #   - A `send-failed:<file>` key whose alert file is gone at prune time, only
-#     when the alert directory was read.
+#     when the alert directory was read; and every `outbox:` key (THE
+#     RETIRED OUTBOX): no alert has one.
 # An ack directory that fails its shape check (THE ALERT DIRECTORY, which
 # also checks the acked/ parent) is not pruned. A marker that cannot be
 # removed stays, and nothing is printed. A clock that steps forward an hour
@@ -769,8 +776,9 @@ print(" ".join(ids[:20]))
 fi
 cepa_h_orca "$cepa_h_tmp/inbox.json" orchestration inbox --limit 200 --json --full || : >"$cepa_h_tmp/inbox.fail"
 
+cepa_h_obox=${CEPA_ORCA_OUTBOX_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/cepa/outbox}
 python3 -I - "$cepa_h_tmp" "$cepa_h_dir" "$cepa_h_now" "$cepa_h_run" "$cepa_h_repo" \
-  "$cepa_h_me" "$cepa_h_wt" "$cepa_h_main" "$cepa_h_acked" "$cepa_h_norepo" "$cepa_h_shared" <<'PY'
+  "$cepa_h_me" "$cepa_h_wt" "$cepa_h_main" "$cepa_h_acked" "$cepa_h_norepo" "$cepa_h_shared" "$cepa_h_obox" <<'PY'
 import calendar, json, os, re, stat, subprocess, sys, time
 
 def _crash(t, v, tb):
@@ -778,13 +786,13 @@ def _crash(t, v, tb):
     print("ORCA health failed: the reader crashed (%s)" % t.__name__, flush=True)
     os._exit(3)
 sys.excepthook = _crash
-tmp, adir, now, run, repo, me, wt, main, acked_dir, norepo, shared_dir = sys.argv[1:12]
+tmp, adir, now, run, repo, me, wt, main, acked_dir, norepo, shared_dir, obox = sys.argv[1:13]
 now, main, norepo = int(now), main == "1", norepo == "1"
 HB_STALE, RUN_LONG, Q_WAIT, AWAIT = 30, 180, 10, 30   # minutes
 LIFE_AHEAD, GIT_WAIT, CLOCK_AHEAD = 180, 3, 180   # seconds
 SAFE = re.compile(r"[A-Za-z0-9_.:@-]{1,120}")
 # 1.61.0 (punch-list L98, L103 C1): a bot address and a chat recipient. `coord:`
-# is only in files written before 1.68.0 (THE RETIRED OUTBOX ALERTS).
+# is an old or a refused send (THE RETIRED OUTBOX).
 ADDR = (r"(term_[0-9a-f-]{36}|run:[A-Za-z0-9_-]{1,64}|dispatch:[A-Za-z0-9_-]{1,64}|coord:[A-Za-z0-9_-]{1,100}"
         r"|bot:[A-Za-z0-9_][A-Za-z0-9._-]{0,104}|orca_session_id:[0-9a-f-]{36})")
 MID = r"msg_[0-9a-f]{6,32}"
@@ -1039,7 +1047,7 @@ for n in anames or []:
             alert(key, "an alert file in an unknown shape: %s" % n)
         continue
     if f["kind"].startswith("outbox_"):
-        continue   # header, THE RETIRED OUTBOX ALERTS
+        continue   # header, THE RETIRED OUTBOX
     if f["repo"] == "unknown":
         # L119 (header, THE REPO-LESS FILE): only a session it names sees it,
         # never every coordinator. One that names none is not shown here.
@@ -1071,6 +1079,23 @@ for n in anames or []:
 if other:
     notes.append("%d alert file%s for other worktrees, repos or sessions not shown" % (other, "" if other == 1 else "s"))
 
+# THE RETIRED OUTBOX (header): a note while a message file is still there.
+left = []
+if main:
+    try:
+        for sub in sorted(os.listdir(obox)):
+            if re.fullmatch(r"[A-Za-z0-9_-]{1,100}", sub):
+                try:
+                    k = sum(1 for n in os.listdir(os.path.join(obox, sub)) if n.endswith(".md"))
+                except OSError:
+                    k = 0
+                if k:
+                    left.append("%s %d" % (sub, k))
+    except OSError:
+        pass   # no outbox, the normal case
+if left:
+    notes.append("unread coord: messages left in the retired outbox, which nothing reads now: %s; tell each repo's bot"
+                 % ", ".join(left[:10]))
 if norepo_hidden:
     unreadable("repo", "this session is in no git checkout and names no repo (a repo: argument, or a bot home "
                        "named <repo>-bot), so %d alert file%s of named repos were not read (BOT MODE)"
@@ -1287,6 +1312,8 @@ STALE = re.compile(r"stale:([A-Za-z0-9_]{1,64}):([0-9]{1,12})")
 FILED = re.compile(r"send-failed:(.+)")
 
 def dead(n):
+    if n.startswith("outbox:"):
+        return True   # no alert has such a key since 1.68.0
     m = HOURLY.fullmatch(n)
     if m:
         return int(m.group(1)) < hour   # an hour key matches only its own hour

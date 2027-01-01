@@ -56,7 +56,8 @@ summary:
   ready: 0
   skipped: 1
   applied: 6
-  deferred: 7
+  deferred: 0
+  completed: 7
 ---
 
 # Review Findings — 2026-11-28 07:45
@@ -187,7 +188,7 @@ No new read starts after 90 s, but the last one runs to its own bound (about 124
 Applied: THE RESOLVER DEADLINE says the resolver ends by about 124 s, and TIME BUDGET says a `coord:` send to a terminal coord@main takes at most about 415 s.
 
 ### 8
-- status: deferred
+- status: completed
 - severity: P3
 - agent: silent-failure-hunter, adversarial-reviewer
 - category: Reliability
@@ -196,6 +197,7 @@ Applied: THE RESOLVER DEADLINE says the resolver ends by about 124 s, and TIME B
 - file: plugins/cepa/scripts/orca-outbox.sh
 - lines: THE CAP, skipped lines
 - title: The cap counts body bytes, not printed bytes, and skipped lines are unbounded
+- resolved: 2026-12-31, refactor/formulation/remove-coord-path (PR #179) — surface deleted: cepa 1.68.0 removed the coord: address, its outbox and its drain; not fixed
 
 **Problem:**
 Short lines and `[line removed …]` replacements print more than the counted bytes; invalid UTF-8 prints as U+FFFD (3 bytes per bad byte); one `skipped` line per unknown-shape file has no limit.
@@ -204,7 +206,7 @@ Short lines and `[line removed …]` replacements print more than the counted by
 Deferred (shard item 6): count printed lines against the budget and cap the skipped lines; the budget unit is a design choice.
 
 ### 9
-- status: deferred
+- status: completed
 - severity: P3
 - agent: silent-failure-hunter
 - category: Silent failure
@@ -213,6 +215,7 @@ Deferred (shard item 6): count printed lines against the budget and cap the skip
 - file: plugins/cepa/scripts/orca-send.sh
 - lines: .new prune
 - title: The .new prune hides find's error text
+- resolved: 2026-12-31, refactor/formulation/remove-coord-path (PR #179) — surface deleted: cepa 1.68.0 removed the coord: address, its outbox and its drain; not fixed
 
 **Problem:**
 A failed `find` prints `could not prune old .new files` on every coord send with no reason; files of another user are skipped with no word.
@@ -221,7 +224,7 @@ A failed `find` prints `could not prune old .new files` on every coord send with
 Deferred (shard item 7): print the first stderr line through the alert's printable filter, or accept the plain line.
 
 ### 10
-- status: deferred
+- status: completed
 - severity: P3
 - agent: silent-failure-hunter
 - category: Silent failure
@@ -230,6 +233,7 @@ Deferred (shard item 7): print the first stderr line through the alert's printab
 - file: plugins/cepa/scripts/orca-send.sh
 - lines: cepa_send_obox_note refused branch
 - title: A refused message whose move fails says to paste while its copy stays pending
+- resolved: 2026-12-31, refactor/formulation/remove-coord-path (PR #179) — surface deleted: cepa 1.68.0 removed the coord: address, its outbox and its drain; not fixed
 
 **Problem:**
 The same file as finding #25's second half of the 2026-11-02 review: the copy stays in <repo>/, the drain shows it as pending, and the ending says paste.
@@ -238,7 +242,7 @@ The same file as finding #25's second half of the 2026-11-02 review: the copy st
 Deferred: already shard item 4 (the fix needs a choice: delete the copy or mark it).
 
 ### 11
-- status: deferred
+- status: completed
 - severity: P3
 - agent: silent-failure-hunter
 - category: Silent failure
@@ -247,6 +251,7 @@ Deferred: already shard item 4 (the fix needs a choice: delete the copy or mark 
 - file: plugins/cepa/scripts/orca-outbox.sh
 - lines: live_handles
 - title: The drain has no hasLivePty guard
+- resolved: 2026-12-31, refactor/formulation/remove-coord-path (PR #179) — surface deleted: cepa 1.68.0 removed the coord: address, its outbox and its drain; not fixed
 
 **Problem:**
 If Orca drops the key, the drain labels a live handle "not live now" instead of "liveness unknown". It shows more, never less.
@@ -255,7 +260,7 @@ If Orca drops the key, the drain labels a live handle "not live now" instead of 
 Deferred (shard item 8): mirror the sender's own-row guard, which needs the drain's own handle in the terminal list.
 
 ### 12
-- status: deferred
+- status: completed
 - severity: P3
 - agent: silent-failure-hunter, pr-test-analyzer
 - category: Silent failure
@@ -264,6 +269,7 @@ Deferred (shard item 8): mirror the sender's own-row guard, which needs the drai
 - file: plugins/cepa/scripts/orca-send.sh
 - lines: CEPA_ORCA_RESOLVE_DEADLINE
 - title: A bad deadline value falls back to 90 with no word, and has no case
+- resolved: 2026-12-31, refactor/formulation/remove-coord-path (PR #179) — surface deleted: cepa 1.68.0 removed the coord: address, its outbox and its drain; not fixed
 
 **Problem:**
 `0`, `abc` or `91` are ignored silently (by design: the variable only shortens), and no case pins the validation or the 90 default.
@@ -272,7 +278,7 @@ Deferred (shard item 8): mirror the sender's own-row guard, which needs the drai
 Deferred (shard item 9): a case per bad value and a mutant on the regex; the ceiling and the default need a 90 s wait or a test hook.
 
 ### 13
-- status: deferred
+- status: completed
 - severity: P3
 - agent: pr-test-analyzer
 - category: Test coverage
@@ -281,6 +287,7 @@ Deferred (shard item 9): a case per bad value and a mutant on the regex; the cei
 - file: scripts/check-orca-outbox.sh
 - lines: PRUNE, RESOLVE, HEALTH, DRAIN legs
 - title: Smaller coverage gaps remain in the new legs
+- resolved: 2026-12-31, refactor/formulation/remove-coord-path (PR #179) — surface deleted: cepa 1.68.0 removed the coord: address, its outbox and its drain; not fixed
 
 **Problem:**
 No case pins the prune's `-type f`, depth and age bound, the guard's `claimed` leg, a chained send-then-health for the new reasons, a multibyte or exact-boundary cap, or ack-then-show of the rest.
@@ -289,7 +296,7 @@ No case pins the prune's `-type f`, depth and age bound, the guard's `claimed` l
 Deferred (shard item 10), with the case and mutant the reviewer named for each.
 
 ### 14
-- status: deferred
+- status: completed
 - severity: P3
 - agent: security-sentinel
 - category: Security
@@ -298,6 +305,7 @@ Deferred (shard item 10), with the case and mutant the reviewer named for each.
 - file: plugins/cepa/scripts/orca-outbox.sh
 - lines: THE CAP
 - title: A same-user flood with early stamps can delay real messages
+- resolved: 2026-12-31, refactor/formulation/remove-coord-path (PR #179) — surface deleted: cepa 1.68.0 removed the coord: address, its outbox and its drain; not fixed
 
 **Problem:**
 The order is the name's stamp, which the sender chooses; files of about 60 KB each take a turn apiece. Not silent (the `more` line), and it needs same-uid write access.

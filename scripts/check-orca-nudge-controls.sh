@@ -246,6 +246,7 @@ SEND_MUTANTS = [
     ('send-nudge-any-target', 'nudge) [[ $cepa_send_target == term_* || $cepa_send_type == reply ]] \\', 'nudge) true \\', {"BOT read back from the bot's chat", "BOT send to a bot's chat counts", 'BOT with no recipient is read back from its chat', "BOTRUN send stored for the bot's Run counts", 'CHAIN with nudge says it is not needed', 'FOLLOWUP with nudge says it is not needed', 'FRESH with nudge says it is not needed', 'READBACK dispatch send rewritten to a follow-up', 'SELFSEND another chat of the bot sends', 'STORE nudge to a dispatch address is sent as no-nudge', 'STORE nudge to a run address is sent as no-nudge'}),
     # 1.68.0 THE RETIRED COORD ADDRESS.
     ('send-coord-generic-reason', '[[ $cepa_send_target != coord:* ]] \\\n', 'true \\\n', {'SENDREF coord address', 'SENDREF coord address with nudge', 'SENDREF coord address escalation', 'SENDREF coord address with shell text'}),
+    ('send-coord-alert-invalid', '|coord:[A-Za-z0-9_-]{1,100}|bot:[A-Za-z0-9_][A-Za-z0-9._-]{0,104})$ ]] || tgt=invalid', '|bot:[A-Za-z0-9_][A-Za-z0-9._-]{0,104})$ ]] || tgt=invalid', {'ALERT refused coord send names the repo it was for'}),
     ('send-coord-ending-generic', '  if [[ $cepa_send_target =~ ^coord:([A-Za-z0-9_-]{1,100})$ ]]; then', '  if false; then', {'SENDREF coord address', 'SENDREF coord address with nudge', 'SENDREF coord address escalation'}),
     ('send-coord-ending-loose', '^coord:([A-Za-z0-9_-]{1,100})$ ]]; then', '^coord:(.+)$ ]]; then', {'SENDREF coord address with shell text'}),
     # L36 #20: every send carries a request id, so its vsock retry replays.
@@ -726,8 +727,12 @@ HEALTH_MUTANTS = [
     ('health-repoless-bot-unnamed', ' and target == "bot:%s-bot" % repo', ' and False', {'HEALTH one repo-less ack clears it in the other session it names', "HEALTH repo-less file targeting this repo's bot is shown in its main checkout", "HEALTH repo-less file targeting this repo's bot is shown to the bot"}),
     ('health-repoless-bot-any-checkout', '    return main and not norepo and repo != "unknown"', '    return not norepo and repo != "unknown"', {"HEALTH repo-less file targeting this repo's bot is not shown in a linked worktree"}),
     ('health-repoless-bot-any-repo', ' and target == "bot:%s-bot" % repo', ' and target.startswith("bot:")', {"HEALTH repo-less file targeting another repo's bot is not shown"}),
-    # 1.68.0 THE RETIRED OUTBOX ALERTS: skipped, and still a known shape.
-    ('health-retired-outbox-shown', '        continue   # header, THE RETIRED OUTBOX ALERTS', '        pass', {'HEALTH retired outbox alert files are skipped'}),
+    # 1.68.0 THE RETIRED OUTBOX: its alert files are skipped and still a known
+    # shape; a message file left there is a note; its ack markers are dead.
+    ('health-left-outbox-silent', 'if left:\n    notes.append(', 'if False:\n    notes.append(', {'HEALTH a message left in the retired outbox is a note in the main checkout', 'HEALTH a message left in the retired outbox is a note for a bot'}),
+    ('health-left-outbox-lane', 'left = []\nif main:', 'left = []\nif True:', {'HEALTH a linked worktree gets no retired outbox note'}),
+    ('health-dead-outbox-acks-kept', '    if n.startswith("outbox:"):\n        return True', '    if False:\n        return True', {'HEALTH DEAD ACKS a marker whose alert file is gone is pruned (markers)'}),
+    ('health-retired-outbox-shown', '        continue   # header, THE RETIRED OUTBOX', '        pass', {'HEALTH retired outbox alert files are skipped'}),
     ('health-retired-outbox-unshaped', '|outbox_(ambiguous|mismatch|unreadable|pruned)", "time"', '", "time"', {'HEALTH retired outbox alert files are skipped'}),
     ('health-retired-outbox-any-kind', '|outbox_(ambiguous|mismatch|unreadable|pruned)", "time"', '|outbox_[a-z]+", "time"', {'HEALTH an outbox alert kind no cepa wrote is an unknown shape'}),
     ('health-old-coord-target-unshaped', '|coord:[A-Za-z0-9_-]{1,100}"', '"', {'HEALTH an old send alert to a coord address is shown', 'HEALTH retired outbox alert files are skipped'}),

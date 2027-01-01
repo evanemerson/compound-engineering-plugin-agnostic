@@ -588,6 +588,10 @@ def run(args, show_json=None, ps_json=None, show_rc=0, ps_rc=0,
     if "CEPA_ORCA_ALERT_DIR" not in (env_extra or {}):
         env["CEPA_ORCA_ALERT_DIR"] = ALERTS
         shutil.rmtree(ALERTS, ignore_errors=True)
+    # Nor the real outbox: orca-health.sh notes a file left there (THE RETIRED
+    # OUTBOX), so a live one would show in HEALTH cases.
+    if "CEPA_ORCA_OUTBOX_DIR" not in (env_extra or {}):
+        env["CEPA_ORCA_OUTBOX_DIR"] = os.path.join(TMP, "no-outbox")
     if path is not None:
         env["PATH"] = path
     for f in ("err", "ps", "rc", "rcu", "rs", "wl"):
@@ -2485,6 +2489,10 @@ if LEGS in ("all", "send"):
     alert_case("ALERT unchecked values are replaced", 4,
                ("send_refused", "unknown", "invalid", "status", "the target is not a term_ handle, run:, dispatch: or bot: address"),
                me="term_x; rm", target="coord@main $(id)", typ="status", mode="no-nudge")
+    alert_case("ALERT refused coord send names the repo it was for", 4,
+               ("send_refused", H, "coord:dpc-pro", "handoff",
+                "a coord: address no longer exists (cepa 1.68.0); send to the bot that coordinates that repo as bot:<name>"),
+               target="coord:dpc-pro", typ="handoff", mode="no-nudge")
     alert_case("ALERT worker_done failure names its dispatch", 5,
                ("send_failed", H, "dispatch:ctx_abcdef123456", "worker_done", 'Orca did not return "ok": true (run_required)'),
                argv=["orca-ide", "dispatch:ctx_abcdef123456", "worker_done", "succeeded", "task_abcdef123456"], osend_rc=1,
@@ -2834,7 +2842,7 @@ if LEGS in ("all", "health"):
     (ok if good else miss)("HEALTH repo-less ack by the bot it targets marks _shared" if good else
                            "HEALTH repo-less ack by the bot it targets marks _shared: %r"
                            % sorted(os.listdir(os.path.join(HDIR, "acked"))))
-    # THE RETIRED OUTBOX ALERTS (1.68.0): an `outbox_*` file that 1.67.x or
+    # THE RETIRED OUTBOX (1.68.0): an `outbox_*` file that 1.67.x or
     # older wrote is skipped, never an unknown shape; a send alert of that
     # time whose target is a `coord:` address is still read.
     OF = "999880-OuTbOx12.alert"
@@ -2855,6 +2863,20 @@ if LEGS in ("all", "health"):
     health("HEALTH a retired outbox ack key is refused", 4,
            ["ORCA health refused: not an alert key: outbox:hrepo:pruned:" + OF],
            args=["orca-ide", "ack", "outbox:hrepo:pruned:" + OF], calls_want=[])
+    # A message file left in the retired outbox is a note for a main checkout
+    # or bot: the count by repo, never a file name or a body.
+    OBOX = os.path.join(TMP, "left-outbox")
+    for d, n in (("dpc-pro-docs", "20261228T065615Z-hxsdy1oy.md"), ("dpc-pro-docs", "20261221T070637Z-60EEk2RI.md"),
+                 ("hrepo", ".new.abcdefgh"), ("bad name", "20261221T070637Z-60EEk2RI.md")):
+        os.makedirs(os.path.join(OBOX, d), exist_ok=True)
+        open(os.path.join(OBOX, d, n), "w").write("SECRET-BODY\n")
+    LEFT = (" (unread coord: messages left in the retired outbox, which nothing reads now: dpc-pro-docs 2; tell each "
+            "repo's bot)")
+    health("HEALTH a message left in the retired outbox is a note in the main checkout", 0, [HOK + LEFT], cwd=HREPO,
+           env_extra={"CEPA_ORCA_OUTBOX_DIR": OBOX})
+    health("HEALTH a message left in the retired outbox is a note for a bot", 0, [HOK + LEFT], cwd=TMP,
+           args=["orca-ide", "repo:hrepo", RUN], env_extra={"CEPA_ORCA_OUTBOX_DIR": OBOX})
+    health("HEALTH a linked worktree gets no retired outbox note", 0, [HOK], env_extra={"CEPA_ORCA_OUTBOX_DIR": OBOX})
     # A worktree named like the shared ack directory acks as unknown.
     SHWT = os.path.join(TMP, "_shared")
     if not os.path.isdir(SHWT):
@@ -3167,7 +3189,8 @@ if LEGS in ("all", "health"):
     GONE = "999870-GoNe1234.alert"
     hdead("HEALTH DEAD ACKS a marker whose alert file is gone is pruned",
           (["send-failed:" + AF], [], [AF]), files={AF: afile()},
-          acked=["send-failed:" + GONE, "send-failed:" + AF])
+          acked=["send-failed:" + GONE, "send-failed:" + AF, "outbox:hrepo:20261221T070637Z-60EEk2RI.md",
+                 "outbox:hrepo:pruned:" + AF])
     def hshared(*keys):
         os.makedirs(os.path.join(HDIR, "acked", "_shared"))
         for k in keys:

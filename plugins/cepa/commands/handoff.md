@@ -800,7 +800,8 @@ the operator actually pastes into a fresh session. Requirements:
   worker reports to the same coordinator. Never write one this session was
   not given. Like the name line, it lives only in the block, not in the
   saved file. A coordinator that starts the next worker from this prompt
-  rewrites the line to its own handle (rule 2).
+  rewrites the line to its own handle (rule 2). A bot writes
+  `bot:<its own name>` there (rule 9).
 - **A coordinator's prompt carries its Orca Run** (punch-list L45). Under
   Orca, a coordinator (§10) writes its named Run, as `cepa:autonomy` §12b
   rule 2 defines it. When it has no `Orca Run:` line, created Run or
@@ -831,10 +832,8 @@ the operator actually pastes into a fresh session. Requirements:
 - **Another repo's coordinator is named by its bot, not by a handle.**
   When the prompt tells the next session to send to another repo's
   coordinator, it names the target `bot:<name>` (`cepa:autonomy` §12b
-  rule 1), with the bot's own name as this session's prompt, the operator or
-  `bot list` gave it. When no name is known, say so in the prompt; never
-  build one from the repo's name, and never write a `coord:<repo>` address
-  (removed in 1.68.0).
+  rule 1, which says where the name comes from). When no name is known, say
+  so in the prompt. Never write a `coord:<repo>` address (removed in 1.68.0).
 - **Absolute repo path and exact starting SHA** in the first lines after it.
 - **Same content as the saved file**, not a summary of it — with one
   exception: the name line above lives only in the block. The saved file is

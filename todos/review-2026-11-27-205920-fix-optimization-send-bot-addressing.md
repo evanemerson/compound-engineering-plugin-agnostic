@@ -19,8 +19,8 @@ summary:
   ready: 0
   skipped: 1
   applied: 11
-  deferred: 6
-  completed: 0
+  deferred: 4
+  completed: 2
 agents_skipped:
   - agent: security-sentinel
     rule: "no auth, PHI or secrets in diff; injection paths covered by adversarial and python reviewers"
@@ -183,7 +183,7 @@ terminal resolver. Case "a paused bot is not the coordinator"; mutant
 bot-paused-counts.
 
 ### 6
-- status: deferred
+- status: completed
 - severity: P2
 - agent: reliability-reviewer
 - category: Reliability
@@ -192,6 +192,7 @@ bot-paused-counts.
 - file: plugins/cepa/scripts/orca-send.sh
 - lines: THE BOT FIRST resolver, `*)` arm
 - title: an unreadable bot list falls back to the terminal coord@main
+- resolved: 2026-12-31, refactor/formulation/remove-coord-path (PR #179) — surface deleted: cepa 1.68.0 removed the coord: address, its outbox and its drain; not fixed
 
 **Problem:**
 A timed-out or `ok:false` bot list goes to the terminal coord@main. When a bot
@@ -204,7 +205,7 @@ and C6 still needs terminal coordinators. The options for coord@main are in
 residual 6.
 
 ### 7
-- status: deferred
+- status: completed
 - severity: P2
 - agent: adversarial-reviewer
 - category: Design
@@ -213,6 +214,7 @@ residual 6.
 - file: plugins/cepa/scripts/orca-send.sh
 - lines: THE BOT FIRST, delivered move
 - title: a <repo>-bot wins over a live terminal coord@main, and its delivery is filed as drained
+- resolved: 2026-12-31, refactor/formulation/remove-coord-path (PR #179) — surface deleted: cepa 1.68.0 removed the coord: address, its outbox and its drain; not fixed
 
 **Problem:**
 A stale pilot bot named `<repo>-bot` takes `coord:` mail from a live terminal

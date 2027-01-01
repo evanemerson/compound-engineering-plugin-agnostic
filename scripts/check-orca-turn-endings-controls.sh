@@ -305,8 +305,10 @@ MUTANTS += [
      {"REPORT: rule 2 holds (`agent launch`, a pasted prompt), line 1 of the worker's prompt is its name and line 2 is exactly `Report to: <the coordinator's ORCA_TERMINAL_HANDLE>`."}),
     ("report-coord-not-awaiting", "skill", "     The coordinator then awaits the report under rule 8. When", "     When",
      {"REPORT: rule 2 holds The coordinator then awaits the report under rule 8."}),
-    ("report-handle-guessed", "skill", "the coordinator writes no such line and\n     says so", "the coordinator guesses a handle and\n     says so",
-     {"REPORT: rule 2 holds When `ORCA_TERMINAL_HANDLE` is unset, the coordinator writes no such line and says so in its report"}),
+    ("report-handle-guessed", "skill", "coordinator writes no such line and\n     says so", "coordinator guesses a handle and\n     says so",
+     {"REPORT: rule 2 holds When `ORCA_TERMINAL_HANDLE` is unset and the session is not a bot, the coordinator writes no such line and says so in its report"}),
+    ("report-bot-no-line", "skill", "writes `Report to: bot:<its own name>` (rule 9). Rule 1's", "writes no line (rule 9). Rule 1's",
+     {"REPORT: rule 2 holds A bot has no such handle and writes `Report to: bot:<its own name>` (rule 9)."}),
     ("report-target-refused", "skill", "counts as a handle the\n     operator gave.", "is not a target.",
      {"REPORT: rule 1 holds A `Report to:` line on line 2 of the session's own prompt (rule 2) counts as a handle the operator gave."}),
     # §12c: a relayed `Report to:` line must not become a target.

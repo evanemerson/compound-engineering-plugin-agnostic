@@ -623,7 +623,8 @@ cepa_send_alert() {
   me=${cepa_send_me:-}
   [[ $me =~ ^(term_[0-9a-f-]{36}|orca_session_id:[0-9a-f-]{36})$ ]] || me=unknown
   tgt=$cepa_send_target
-  [[ $tgt =~ ^(msg_[0-9a-f]{6,32}|term_[0-9a-f-]{36}|run:[A-Za-z0-9_-]{1,64}|dispatch:[A-Za-z0-9_-]{1,64}|bot:[A-Za-z0-9_][A-Za-z0-9._-]{0,104})$ ]] || tgt=invalid
+  # coord: is here so a refused one still names the repo it was for.
+  [[ $tgt =~ ^(msg_[0-9a-f]{6,32}|term_[0-9a-f-]{36}|run:[A-Za-z0-9_-]{1,64}|dispatch:[A-Za-z0-9_-]{1,64}|coord:[A-Za-z0-9_-]{1,100}|bot:[A-Za-z0-9_][A-Za-z0-9._-]{0,104})$ ]] || tgt=invalid
   typ=$cepa_send_type
   [[ $typ =~ ^[a-z_]{1,20}$ ]] || typ=invalid
   why=$(LC_ALL=C; printf '%s' "${why:0:300}" | tr -c ' -~' '?')

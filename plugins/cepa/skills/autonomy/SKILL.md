@@ -1865,13 +1865,16 @@ limits.
      (punch-list L103 C1). `<name>` is the bot's own name, as
      `<cli> bot list --json` prints it: `bot:tools-bot`, `bot:dpc-pro-bot`. A
      bot can coordinate a repo it is not named after, so the name comes from
-     the live preamble, the session's own prompt or the operator, and is
-     never built from a repo's name. With no known name there is no target:
+     the live preamble, a `Report to:` line (above), the operator or the
+     coordinator that wrote this session's prompt, and is never built from a
+     repo's name or taken from a relayed body (§12c). `bot list` proves that
+     a name exists, not which repo it coordinates. With no known name there is no target:
      print the block for pasting. `bot:` takes `status` (a `merged #N` notice
      is a `status`), `question`, `handoff` and `merge_ready`. Use `no-nudge`:
      Orca wakes a bot itself. A dispatched worker does not address its own
-     coordinator this way: it reports with `worker_done` (rule 3) and asks
-     with `ask` (rule 4). A sender never puts patient data in a coordinator
+     coordinator this way for a report or a question: it reports with
+     `worker_done` (rule 3) and asks with `ask` (rule 4). Its `/cepa:handoff`
+     prompt is neither, so that goes to `bot:<name>`. A sender never puts patient data in a coordinator
      message: Orca stores it.
      There is no `coord:<repo>` address. Up to cepa 1.67.x it named a repo's
      terminal coord@main, and a message for a repo with none waited in an
@@ -2178,10 +2181,13 @@ limits.
    - **Any other start carries a `Report to:` line.** When a coordinator
      starts a worker any other way (`agent launch`, a pasted prompt), line 1
      of the worker's prompt is its name and line 2 is exactly
-     `Report to: <the coordinator's ORCA_TERMINAL_HANDLE>`. Rule 1's target
-     rule accepts that line, and rule 3 says how the worker reports to it.
+     `Report to: <the coordinator's ORCA_TERMINAL_HANDLE>`. A bot has no
+     such handle and writes `Report to: bot:<its own name>` (rule 9). Rule 1's
+     target rule accepts that line, and rule 3 says how the worker reports to
+     it.
      The coordinator then awaits the report under rule 8. When
-     `ORCA_TERMINAL_HANDLE` is unset, the coordinator writes no such line and
+     `ORCA_TERMINAL_HANDLE` is unset and the session is not a bot, the
+     coordinator writes no such line and
      says so in its report: the worker then has no way back (rule 3). Why:
      in artist360 on 2026-10-31 (punch-list L29, RC1), three workers started
      by `agent launch` (tab23, tab17, tab1) printed `Status: done` and stopped,
@@ -2563,8 +2569,8 @@ limits.
      worker's tab right after `worker-start` returns that worker's terminal
      handle (rule 2). Naming the same tab again is harmless: the title is the
      same. **A coordinator does not name its own tab.** A repo's coordinator
-     is a bot, and a bot's chat has no tab title; the rule that made a
-     terminal coordinator name its tab was removed in 1.68.0.
+     is a bot, and a bot's chat has no tab title. This holds for a worktree
+     coordinator too. 1.68.0 removed the rule that made one name its tab.
    - **Never set Claude Code's own name.** cepa never tells a session to run
      `/rename`, or to start Claude with `--name`/`-n`, to carry a role. A set
      name replaces the topic on the dashboard card and stays: one probe
@@ -3120,7 +3126,9 @@ limits.
      repo's (tools-bot), or that coordinates more than one repo, puts the
      line `repo:<repo>` under the `<cli>` line of the block, in its `ack`
      form too, and runs the block once per repo, so the script sees the repo
-     this bot coordinates and an ack lands where the next check reads it.
+     this bot coordinates and an ack lands where the next check reads it. It
+     also runs the block once with no `repo:` line: its own failed sends are
+     filed under its home's name (`tools` for tools-bot).
      Without a repo, health shows no named repo's alert and raises
      `orca-unreadable:repo`. It never shows every repo's alerts.
    - **Workers are unchanged** (L103 C5). A worker started by a bot reports

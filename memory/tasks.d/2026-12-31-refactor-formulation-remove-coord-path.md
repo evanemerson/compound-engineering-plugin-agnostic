@@ -16,15 +16,29 @@ docs/plans/2026-11-27-fleet-bots-design.md section 5.9 (Task 9 Step 2).
   20261228T065615Z-hxsdy1oy.md, PR #62; `ls ~/.local/state/cepa/outbox/*/*.md`).
   Pass them to that repo's bot, then the operator can delete the directory.
   A session that loaded 1.67.x before the update still writes there until it
-  restarts.
+  restarts. orca-health.sh notes the count per repo while a file is there.
+  The 7-day prune went with the writer, so bodies stay until the directory
+  is deleted: keep this line open until then.
 - [ ] P3 — plugins/cepa/scripts/orca-health.sh `names_me()` — a repo-less
   alert file whose target is a bot is matched as `bot:<repo>-bot`. A bot not
   named after its repo (tools-bot with `repo:compound-engineering`) is not
-  matched, so that file shows only to its sender. Older than this branch; a
-  fix needs the bot's own name as an input.
-- [ ] P3 — plugins/cepa/scripts/orca-health.sh — the shape entry for retired
-  `outbox_*` alert files and the `coord:` target can go once no such file is
-  left in the alert directory (20 on 2026-12-31).
+  matched, so that file shows only to its sender. Its own failed sends are
+  filed under `tools`; rule 9 now has it run the block once with no `repo:`.
+  Older than this branch; a fix needs the bot's own name as an input.
+- [ ] P3 — plugins/cepa/scripts/orca-health.sh — THE RETIRED OUTBOX (the
+  shape entry for `outbox_*` alert files, the `coord:` target and the note on
+  left message files) can go once the outbox directory is deleted and no such
+  alert file is left (20 on 2026-12-31).
+- [ ] P2 — plugins/cepa/scripts/orca-send.sh, THE BOT ADDRESS — a send to a
+  paused bot prints `Orca send stored`, exit 0. The `coord:` route skipped a
+  paused bot; a direct `bot:` send never checked. First measure what Orca does
+  with mail to a paused bot, then read `bot list` and say so. Needs an owner
+  who may pause a bot.
+- [ ] P3 — plugins/cepa/scripts/orca-send.sh `cepa_send_ending` — a failed
+  `bot:` send always says to paste into `bot:<name>`. For a name Orca does not
+  know it could name `bot list --json`; for a send the inbox shows as stored it
+  could say to check first, since a paste would give the work twice. Older than
+  this branch (L104).
 
 ## Learnings
 
